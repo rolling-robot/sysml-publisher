@@ -14,6 +14,24 @@
 //   sysml-rep:[python]         error: e has no python representation of its
 //                              own (inherited ones do not count)
 // Errors: sysml-rep:Other[] (no language), sysml-rep:Nothing[ocl].
+//
+// sysml-rep::[<element>][<language>] (MC-27): the same representations,
+// each parsed as AsciiDoc into an open block of role sysml-rep.
+//
+// On R::Manual's page:
+//   sysml-rep::[adoc]      both adoc representations in order, parsed: the
+//                          paragraph "The torque is Manual's own." —
+//                          sysml-name:[] inside describes the page's
+//                          element, unlinked on its own page — the list
+//                          first, second, then "Another paragraph."; the
+//                          "a < b" is escaped as text
+//   sysml-rep::["adoc"]    the same (the language may be quoted)
+// On R::Engine's page:
+//   sysml-rep::Manual[adoc]   Manual's representations; the sysml-name
+//                             inside describes this page's element, so
+//                             "The torque is Engine's own." unlinked
+// Errors: sysml-rep::Engine[] (no language), sysml-rep::Engine[ocl]
+// (no representation in it), sysml-rep::Nothing[adoc].
 package R {
     part def <E> Engine {
         rep language "adoc"
@@ -29,5 +47,18 @@ package R {
     part def Other {
         rep language "ocl"
             /* self.mass > 0 and a < b */
+    }
+    part def Manual {
+        rep language "adoc"
+            /*
+            The torque is sysml-name:[]'s own, a < b.
+
+            - first
+            - second
+            */
+        rep language "adoc"
+            /* Another paragraph. */
+        rep language "python"
+            /* torque = 9.8 */
     }
 }

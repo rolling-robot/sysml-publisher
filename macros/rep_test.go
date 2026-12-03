@@ -50,3 +50,69 @@ func TestRepErrors(t *testing.T) {
 		})
 	}
 }
+
+// The block macro sysml-rep::[<element>][<language>] (MC-27): the same
+// representations the inline one shows, each parsed as AsciiDoc into an
+// open block of role sysml-rep; macros in the body describe the page's
+// element.
+func TestRepBlock(t *testing.T) {
+	tr, ad := setupFixture(t, "rep")
+	t.Run("both representations in order", func(t *testing.T) {
+		out, err := ad.Convert("sysml-rep::[adoc]", &asciidoctor.Options{Attributes: Attributes(pageAt(t, tr, "R/Manual").ID)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(out, `<div class="openblock sysml-rep">`) {
+			t.Errorf("output %q is not an open block of role sysml-rep", out)
+		}
+		for _, want := range []string{
+			// The macro inside describes the page's element, unlinked on
+			// its own page (MC-5, MC-18); the "a < b" is escaped text.
+			"<p>The torque is Manual's own, a &lt; b.</p>",
+			"<p>first</p>", "<p>second</p>",
+			"<p>Another paragraph.</p>",
+		} {
+			if !strings.Contains(out, want) {
+				t.Errorf("output %q does not contain %q", out, want)
+			}
+		}
+		if got := strings.Count(out, "<ul>"); got != 1 {
+			t.Errorf("output %q has %d lists, want 1", out, got)
+		}
+	})
+	t.Run("quoted language", func(t *testing.T) {
+		out, err := ad.Convert(`sysml-rep::["adoc"]`, &asciidoctor.Options{Attributes: Attributes(pageAt(t, tr, "R/Manual").ID)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(out, "Another paragraph.") {
+			t.Errorf("output %q does not contain %q", out, "Another paragraph.")
+		}
+	})
+	t.Run("another element, macros see the page's element", func(t *testing.T) {
+		out, err := ad.Convert("sysml-rep::Manual[adoc]", &asciidoctor.Options{Attributes: Attributes(pageAt(t, tr, "R/Engine").ID)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if want := "<p>The torque is Engine's own, a &lt; b.</p>"; !strings.Contains(out, want) {
+			t.Errorf("output %q does not contain %q", out, want)
+		}
+	})
+}
+
+func TestRepBlockErrors(t *testing.T) {
+	tr, ad := setupFixture(t, "rep")
+	cases := []struct{ name, page, src, want string }{
+		{"no language", "R/Engine", "sysml-rep::Engine[]",
+			"R::Engine: sysml-rep::Engine[]: no language named; write sysml-rep::[<element>][<language>]"},
+		{"no representation in the language", "R/Engine", "sysml-rep::Engine[ocl]",
+			`R::Engine: sysml-rep::Engine[ocl]: R::Engine has no representation in language "ocl"`},
+		{"unknown element", "R/Engine", "sysml-rep::Nothing[adoc]",
+			`R::Engine: sysml-rep::Nothing[adoc]: the model has no element named "Nothing"`},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			mustFail(t, ad, c.src, Attributes(pageAt(t, tr, c.page).ID), c.want)
+		})
+	}
+}

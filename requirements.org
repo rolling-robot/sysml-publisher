@@ -324,6 +324,16 @@ Rules every AsciiDoc macro of the tool follows; AM-1 is the first macro.
   declaration order. The body is inserted as plain text, escaped, not read
   as AsciiDoc. Inherited representations do not count. A missing language,
   or an element without a representation in it, shall fail the macro (MC-19).
+- MC-27 :: The block macro =sysml-rep::[<element>][<language>]= shall be
+  replaced by the body of the textual representation in =<language>= that
+  the element owns, read as MC-16 reads it (the page's element without a
+  target, else the element the target names, MC-15; the language compared
+  in any letter case; several representations in declaration order;
+  inherited ones do not count), each body parsed as AsciiDoc into an open
+  block in declaration order; macros in them still describe the page's
+  element. This is the second reading of model text as AsciiDoc, with
+  =sysml-doc= (MC-10). A missing language, or an element without a
+  representation in it, shall fail the macro (MC-19).
 
 - MC-17 :: The block macro =sysml-iface-ends::[<element>][]= shall be
   replaced by a bullet list of the ends of an interface or connection: the

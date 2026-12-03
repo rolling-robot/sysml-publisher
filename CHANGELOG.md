@@ -3,6 +3,12 @@
 ## Unreleased
 
 ### Added
+- The block macro `sysml-rep::[<element>][<language>]` (MC-27): the
+  representation in that language that the element owns, the same read as
+  the inline `sysml-rep`, but each body parsed as AsciiDoc into one open
+  block, so markup in the representation works and `sysml-` macros in it
+  run and describe the page's element. This is the second reading of model
+  text as AsciiDoc, with `sysml-doc` (MC-10).
 - The block macro `sysml-requirement::[<element>][]` (MC-26): the details of a
   requirement — its name as a paragraph, its text (its docs, parsed as
   AsciiDoc), the requirements it derives from, what satisfies it, its

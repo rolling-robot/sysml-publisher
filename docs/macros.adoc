@@ -166,6 +166,54 @@ part def Engine {
 The page of `Engine` reads "Power: `power = torque * speed`", the backquotes
 setting it in a monospace font.
 
+== sysml-rep block form
+
+Block macro, on a line of its own. Replaced by the same representation the
+inline `sysml-rep` shows, but each body parsed as AsciiDoc, so markup in the
+representation works — lists, tables, styles — and `sysml-` macros in it run
+and describe the page's element. The content is put in a block with the role
+`sysml-rep`.
+
+* `sysml-rep::[<language>]` inserts the representation in that language that
+  the page's element owns.
+* `sysml-rep::<element>[<language>]` inserts the one the named element owns.
+  The element is read as for `sysml-name`, see <<naming>>.
+
+The language is compared in any letter case and may be quoted. Several
+representations in the language are inserted in the order they are declared,
+in one block. Only the element's own representations count, not inherited
+ones. A missing language, or an element without a representation in it, fails
+the macro (<<failures>>).
+
+One markup caveat: a representation inserted this way is parsed as content
+blocks, not as a document, so a `=` section heading line does not become a
+heading; it stays a paragraph.
+
+Syntax:: `sysml-rep::[<language>]`, `sysml-rep::<element>[<language>]`
+Attributes:: the language, first and only positional attribute
+
+Example:
+
+[source,sysml]
+----
+part def Manual {
+    rep language "adoc"
+        /*
+        The torque is sysml-name:[]'s own.
+
+        - oil cooled
+        - air cooled
+        */
+    rep language "python"
+        /* torque = 9.8 */
+}
+----
+
+On the page of `Manual`, `sysml-rep::[adoc]` shows the paragraph with the
+part's name and the list as real markup. On the page of another element,
+`sysml-rep::Manual[adoc]` shows the same, with the name describing that
+page's element.
+
 == sysml-qualified-name
 
 Inline macro. Replaced by the qualified name of the page's element, written as

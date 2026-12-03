@@ -107,6 +107,7 @@ func Register(ctx context.Context, ad *asciidoctor.Asciidoctor, m *sysml.Model, 
 	g := ad.Extensions().Group("sysml")
 	registerName(g, e)
 	registerRep(g, e)
+	registerRepBlock(g, e)
 	registerQualifiedName(g, e)
 	registerShortName(g, e)
 	registerMembersList(g, e)
