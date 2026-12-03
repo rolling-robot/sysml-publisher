@@ -233,12 +233,21 @@ func (md *metadataIndex) value(u, attr string) (string, error) {
 }
 
 // valueOf is the id of the expression a feature's value is, "" when none.
+// The export gives the value expression as the feature's owned member, an
+// element of an expression metaclass beside the multiplicity member every
+// usage owns (AGENTS.md §13); the `value` property answers nothing.
 func (md *metadataIndex) valueOf(feature string) (string, error) {
-	p, err := md.m.Props(md.ctx, feature, "value")
+	mem, err := md.m.Members(md.ctx, feature)
 	if err != nil {
 		return "", err
 	}
-	return p.Ref("value").ID, nil
+	for _, m := range mem {
+		if m.Metaclass == "Multiplicity" {
+			continue
+		}
+		return m.ID, nil
+	}
+	return "", nil
 }
 
 // valueText is how a value is shown: a string without its quotes, anything
