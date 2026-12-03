@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- The block macro `sysml-satisfies::[<element>][]` (MC-32), the reverse of
+  `sysml-satisfied-by`: the requirements the element satisfies — every
+  satisfy assertion whose satisfier (its `by`, else its owner) is the
+  element, each linked to its page. Any element can satisfy, so the target
+  need not be a requirement. The requirements come from the same shared
+  requirement index (MC-3), which now also maps each element to the
+  requirements it satisfies.
+
 ## 0.6.0 — 2026-12-03
 
 ### Added

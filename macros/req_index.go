@@ -3,10 +3,11 @@
 
 package macros
 
-// The requirement relationship macros (MC-28..MC-31): four small block
+// The requirement relationship macros (MC-28..MC-32): small block
 // macros, one per relationship a requirement takes part in, for the user to
 // compose on the requirement's page — derived_from.go, derives.go,
-// satisfied_by.go and assumptions.go. They share the machinery of this
+// satisfied_by.go and assumptions.go — and the reverse of satisfied-by,
+// satisfies.go, on the satisfier's page. They share the machinery of this
 // file: the reqIndex, the whole-model reverse index of requirements to the
 // satisfies asserting them and the requirements they derive from, built on
 // first use and shared by every page (MC-3), and the target and list
@@ -115,9 +116,10 @@ type satisfy struct {
 
 // reqIndex is the whole-model reverse index of requirements to the
 // satisfies asserting them and the requirements they derive from, built on
-// first use and shared by every page (MC-3, MC-28..MC-31).
+// first use and shared by every page (MC-3, MC-28..MC-32).
 type reqIndex struct {
 	satisfies  map[string][]satisfy // requirement id -> its satisfies
+	satisfying map[string][]string  // element id -> the requirement ids it satisfies
 	upstream   map[string][]string  // requirement id -> what it derives from
 	downstream map[string][]string  // requirement id -> what derives from it
 }
@@ -143,6 +145,13 @@ func (idx reqIndex) satisfiers(id string) []string {
 	return out
 }
 
+// satisfied is the ids of the requirements the element satisfies: the
+// requirements of every satisfy whose satisfier (its by) or, when none is
+// written, whose owner is the element; a requirement satisfied twice once.
+func (idx reqIndex) satisfied(id string) []string {
+	return idx.satisfying[id]
+}
+
 // reqs is the requirement index, built on first use: one query for every
 // SatisfyRequirementUsage, one for every ConnectionUsage, the derivation
 // connections among them read once with their ends.
@@ -152,6 +161,7 @@ func (e *env) reqs() (reqIndex, error) {
 	}
 	idx := reqIndex{
 		satisfies:  map[string][]satisfy{},
+		satisfying: map[string][]string{},
 		upstream:   map[string][]string{},
 		downstream: map[string][]string{},
 	}
@@ -186,6 +196,13 @@ func (e *env) reqs() (reqIndex, error) {
 			sat.owner = o.ID
 		}
 		idx.satisfies[req] = append(idx.satisfies[req], sat)
+		sid := sat.satisfier
+		if sid == "" {
+			sid = sat.owner
+		}
+		if sid != "" && !slices.Contains(idx.satisfying[sid], req) {
+			idx.satisfying[sid] = append(idx.satisfying[sid], req)
+		}
 	}
 	cons, err := e.m.Query(e.ctx, opensysml.Query{Where: opensysml.InstanceOf("ConnectionUsage")})
 	if err != nil {

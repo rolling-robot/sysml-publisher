@@ -75,6 +75,10 @@ package System {
             == Avionics diagram
 
             sysml-view::avionicsInterfaces[]
+
+            == Requirements satisfied
+
+            sysml-satisfies::[]
             */
             attribute serial : String default "UAV-001";
             attribute autonomous : Boolean default true;
@@ -245,6 +249,12 @@ package System {
             part battery : Battery {
                 doc /*
                 The twelve-cell pack powers the motor and the avionics.
+                */
+                rep language "asciidoc"
+                /*
+                == Requirements satisfied
+
+                sysml-satisfies::[]
                 */
                 @PartMetadata {
                     owner = "pete";

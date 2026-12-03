@@ -120,7 +120,7 @@ sysml/                      public: reads the model the Service parsed (Query, P
 macros/                     public: the sysml-* AsciiDoc macros, one file per macro;
                             names.go (element lookup), kinds.go (metaclass names),
                             req_index.go (requirement satisfies and
-                            derivations, MC-28..MC-31);
+                            derivations, MC-28..MC-32);
                             example_test.go (use from another module)
 views/                      public: renders views for sysml-view through the Service, with Graphviz's dot
 model/                      the user's model (default input);
@@ -486,6 +486,7 @@ view: it parses a model, `sysml.Open`s it, registers with a map as
 | `sysml-derived-from::[<element>][]` | block | `reqIndex` (Query `SatisfyRequirementUsage` + `ConnectionUsage` typed `DerivationConnections::Derivation`, `connectorEnds`), `nameTarget` | ulist of the requirements the target derives from (derivation connections' source ends), linked; empty → line dropped (MC-12); no target: the page's element (MC-15); a non-requirement target fails (MC-28) |
 | `sysml-derives::[<element>][]` | block | `reqIndex`, `nameTarget` | ulist of the requirements derived from the target (derivation connections' target ends), linked; empty → line dropped; no target: the page's element; a non-requirement target fails (MC-29) |
 | `sysml-satisfied-by::[<element>][]` | block | `reqIndex`, `nameTarget` | ulist of each satisfy's `satisfyingFeature`, else its owner, deduped, linked; empty → line dropped; no target: the page's element; a non-requirement target fails (MC-30) |
+| `sysml-satisfies::[<element>][]` | block | `reqIndex`, `nameTarget` | ulist of the requirements whose satisfy's satisfier-or-owner is the target (MC-30's reverse), linked; empty → line dropped; no target: the page's element; the target need not be a requirement (MC-32) |
 | `sysml-assumptions::[<element>][]` | block | `Props` (`assumedConstraint`), `Model.Name`, `Model.Docs`, `nameTarget` | ulist of the target's `assume constraint` members, each `name: doc`, escaped text, the name alone while OpenSysML exports no assumption docs, §13 17; no items → line dropped; no target: the page's element; a non-requirement target fails (MC-31) |
 
 Failure policy (MC-19): a macro that cannot do what the user wrote leaves

@@ -1,8 +1,8 @@
-// The requirement macros' fixture (MC-28..MC-31): sysml-derived-from,
-// sysml-derives, sysml-satisfied-by and sysml-assumptions, composed by the
-// user in the requirement's own asciidoc representation. The // notes state
-// what each conversion shows; the tests in macros/requirement_test.go check
-// them.
+// The requirement macros' fixture (MC-28..MC-32): sysml-derived-from,
+// sysml-derives, sysml-satisfied-by, sysml-satisfies and
+// sysml-assumptions, composed by the user in the requirement's own asciidoc
+// representation. The // notes state what each conversion shows; the tests
+// in macros/*_test.go check them.
 package Model {
 	// a satisfy's part, with a page to link to
 	part a {
@@ -109,6 +109,9 @@ sysml-derives::Nothing[]
 		connect 'x<y' to req2;
 
 	// Satisfies: one naming its satisfier, one asserting its owner.
+	// sysml-satisfies on a's page lists req (linked); by probe, on any
+	// page, lists req as text when the page is req's own (MC-18); req2
+	// satisfies nothing, so its macro line is dropped (MC-12).
 	satisfy req by a;
 	part probe {
 		satisfy req;
