@@ -48,4 +48,8 @@ func TestRequirementMacrosFailures(t *testing.T) {
 		mustFail(t, ad, name+"::Nothing[]", page,
 			`Model::req: `+name+`::Nothing[]: the model has no element named "Nothing"`)
 	}
+	// sysml-satisfies takes any element as target, so only the unknown
+	// name fails it.
+	mustFail(t, ad, "sysml-satisfies::Nothing[]", page,
+		`Model::req: sysml-satisfies::Nothing[]: the model has no element named "Nothing"`)
 }

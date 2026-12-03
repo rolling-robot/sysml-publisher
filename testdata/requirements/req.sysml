@@ -109,9 +109,11 @@ sysml-derives::Nothing[]
 		connect 'x<y' to req2;
 
 	// Satisfies: one naming its satisfier, one asserting its owner.
-	// sysml-satisfies on a's page lists req (linked); by probe, on any
-	// page, lists req as text when the page is req's own (MC-18); req2
-	// satisfies nothing, so its macro line is dropped (MC-12).
+	// sysml-satisfies on a's page lists req with its documentation after
+	// the name (linked); doc=false, or the positional false, leaves the
+	// name alone; by probe, on any page, lists req as text when the page
+	// is req's own (MC-18); req2 satisfies nothing, so its macro line is
+	// dropped (MC-12); a doc value that is neither true nor false fails.
 	satisfy req by a;
 	part probe {
 		satisfy req;

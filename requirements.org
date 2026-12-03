@@ -533,7 +533,13 @@ Rules every AsciiDoc macro of the tool follows; AM-1 is the first macro.
   MC-30, shall be replaced by a bullet list of the requirements the element
   satisfies: for every =SatisfyRequirementUsage= of the whole model whose
   satisfier — the feature written in its =by=, else the element that owns
-  the satisfy — is the element, each linked to its page (MC-18). Without a
+  the satisfy — is the element, each linked to its page (MC-18) and
+  followed by the requirement's documentation as escaped plain text; a
+  requirement with no name shows its documentation alone, one with no
+  readable documentation its name alone. The documentation is shown by
+  default and left off by the =doc=false= attribute, written named
+  (=[doc=false]=) or as the first positional one (=[false]=); a =doc= value
+  that is neither =true= nor =false= fails the macro (MC-19). Without a
   target the page's element is used (MC-15). Any element can satisfy, so
   the target is not checked to be a requirement. An empty list drops the
   macro line (MC-12); a target that names no element fails the macro

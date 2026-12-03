@@ -912,10 +912,17 @@ what the element satisfies — the requirements of every `satisfy` assertion
 whose satisfier is the element, whether written in the satisfy's `by` or
 owned by it (`satisfy req;` inside `part probe`). Written on the part's
 page, it answers "which requirements does this part satisfy?". Every name
-links to the requirement's page when it has one. Any element can satisfy,
-so the target need not be a requirement.
+links to the requirement's page when it has one, and the requirement's
+documentation follows the name as escaped plain text. Any element can
+satisfy, so the target need not be a requirement.
 
-Syntax:: `sysml-satisfies::[]`, `sysml-satisfies::<element>[]`
+By default the documentation is shown; the `doc=false` attribute leaves it
+off, leaving the name alone. The attribute is also taken positionally
+(`sysml-satisfies::uav[false]`); a value that is neither `true` nor `false`
+fails the macro.
+
+Syntax:: `sysml-satisfies::[]`, `sysml-satisfies::<element>[]`,
+`sysml-satisfies::<element>[[doc=false]]`
 
 === sysml-assumptions
 

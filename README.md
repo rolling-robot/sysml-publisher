@@ -461,7 +461,7 @@ the element that owns the representation.
 | `sysml-derived-from::[<requirement>][]` | block | the requirements a requirement derives from |
 | `sysml-derives::[<requirement>][]` | block | the requirements derived from it |
 | `sysml-satisfied-by::[<requirement>][]` | block | what satisfies it: each `satisfy`'s `by` feature, else the part the satisfy belongs to |
-| `sysml-satisfies::[<element>][]` | block | the reverse: the requirements the element satisfies |
+| `sysml-satisfies::[<element>][]` | block | the reverse: the requirements the element satisfies, each with its documentation (`doc=false` hides it) |
 | `sysml-assumptions::[<requirement>][]` | block | its `assume constraint` members, as `name: doc` |
 | `sysml-catalog::[]` | block | on a view's page, a table of the elements the view exposes that carry the view's filter metadata: a Name column and one per metadata attribute |
 | `sysml-iface-ends::[<interface>][depth=<n>\|all][name=short\|long]` | block | the ends of an interface or connection, source first: `engine.air`; `depth` shows the last n segments of the port's qualified path (`engine::air`), `all` all of it; `name=long` names each segment by its name (short names are the default) |
