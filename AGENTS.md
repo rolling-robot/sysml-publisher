@@ -118,7 +118,9 @@ internal/site/page.html.tmpl
 sysml/                      public: reads the model the Service parsed (Query, Props, element facts, Evaluate,
                             RenderView)
 macros/                     public: the sysml-* AsciiDoc macros, one file per macro;
-                            names.go (element lookup), kinds.go (metaclass names);
+                            names.go (element lookup), kinds.go (metaclass names),
+                            req_index.go (requirement satisfies and
+                            derivations, MC-28..MC-31);
                             example_test.go (use from another module)
 views/                      public: renders views for sysml-view through the Service, with Graphviz's dot
 model/                      the user's model (default input)

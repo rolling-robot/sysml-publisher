@@ -3,136 +3,27 @@
 
 package macros
 
-// The requirement macros (MC-28..MC-31): four small block macros, one per
-// relationship a requirement takes part in, for the user to compose on the
-// requirement's page. They share the reqIndex, the whole-model reverse
-// index of requirements to the satisfies asserting them and the
-// requirements they derive from, built on first use and shared by every
-// page (MC-3). Each macro's target must be a requirement; a list with
-// nothing to show drops the macro line (MC-12); a target that names no
-// element, or that is not a requirement, fails the macro (MC-19).
+// The requirement relationship macros (MC-28..MC-31): four small block
+// macros, one per relationship a requirement takes part in, for the user to
+// compose on the requirement's page — derived_from.go, derives.go,
+// satisfied_by.go and assumptions.go. They share the machinery of this
+// file: the reqIndex, the whole-model reverse index of requirements to the
+// satisfies asserting them and the requirements they derive from, built on
+// first use and shared by every page (MC-3), and the target and list
+// builders. Each macro's target must be a requirement; a list with nothing
+// to show drops the macro line (MC-12); a target that names no element, or
+// that is not a requirement, fails the macro (MC-19).
 
 import (
 	"errors"
 	"fmt"
 	"html"
 	"slices"
-	"strings"
 
 	"github.com/Open-MBEE/OpenSysML/client/opensysml"
 	asciidoctor "github.com/rolling-robot/asciidoctorg"
 	"github.com/rolling-robot/sysml-publisher/sysml"
 )
-
-// DerivedFrom is the block macro sysml-derived-from::[<element>][], replaced
-// by a bullet list of the requirements the element derives from: the source
-// ends of the derivation connections whose target end is the element
-// (MC-28), each linked to its page (MC-18).
-const DerivedFrom = "sysml-derived-from"
-
-// DerivedFromRole is the role of the list, for styling.
-const DerivedFromRole = "sysml-derived-from"
-
-// Derives is the block macro sysml-derives::[<element>][], replaced by a
-// bullet list of the requirements derived from the element: the target ends
-// of the derivation connections whose source end is the element (MC-29),
-// each linked (MC-18).
-const Derives = "sysml-derives"
-
-// DerivesRole is the role of the list, for styling.
-const DerivesRole = "sysml-derives"
-
-// SatisfiedBy is the block macro sysml-satisfied-by::[<element>][],
-// replaced by a bullet list of what satisfies the element: for every
-// satisfy usage asserting it, the feature written in its by, else the
-// element that owns the satisfy (`satisfy req;` in a part asserts its
-// subject) (MC-30), each linked (MC-18).
-const SatisfiedBy = "sysml-satisfied-by"
-
-// SatisfiedByRole is the role of the list, for styling.
-const SatisfiedByRole = "sysml-satisfied-by"
-
-// Assumptions is the block macro sysml-assumptions::[<element>][], replaced
-// by a bullet list of the element's assumption constraints, each as its
-// name, a colon and its documentation as escaped plain text, the name alone
-// when it has no readable documentation (MC-31; OpenSysML exports no docs
-// of assume/require constraint members yet, AGENTS.md §13, 17).
-const Assumptions = "sysml-assumptions"
-
-// AssumptionsRole is the role of the list, for styling.
-const AssumptionsRole = "sysml-assumptions"
-
-func registerDerivedFrom(g *asciidoctor.ExtensionGroup, e *env) {
-	registerReqList(g, e, DerivedFrom, DerivedFromRole,
-		func(idx reqIndex, id string) []string { return idx.upstream[id] })
-}
-
-func registerDerives(g *asciidoctor.ExtensionGroup, e *env) {
-	registerReqList(g, e, Derives, DerivesRole,
-		func(idx reqIndex, id string) []string { return idx.downstream[id] })
-}
-
-func registerSatisfiedBy(g *asciidoctor.ExtensionGroup, e *env) {
-	registerReqList(g, e, SatisfiedBy, SatisfiedByRole,
-		func(idx reqIndex, id string) []string { return idx.satisfiers(id) })
-}
-
-// registerReqList registers one of the list macros over reqIndex: the
-// target is resolved as reqTarget, and the list holds one item per id pick
-// answers, linked (MC-18); no id, the macro line is dropped (MC-12).
-func registerReqList(g *asciidoctor.ExtensionGroup, e *env, name, role string, pick func(reqIndex, string) []string) {
-	block(g, e, name, nil, nil,
-		func(c call[asciidoctor.StructuralNode]) (asciidoctor.StructuralNode, error) {
-			id, err := reqTarget(c, e)
-			if err != nil {
-				return nil, err
-			}
-			idx, err := e.reqs()
-			if err != nil {
-				return nil, err
-			}
-			return reqList(c, e, role, pick(idx, id))
-		})
-}
-
-func registerAssumptions(g *asciidoctor.ExtensionGroup, e *env) {
-	block(g, e, Assumptions, nil, nil,
-		func(c call[asciidoctor.StructuralNode]) (asciidoctor.StructuralNode, error) {
-			id, err := reqTarget(c, e)
-			if err != nil {
-				return nil, err
-			}
-			assumed, err := e.m.Props(e.ctx, id, "assumedConstraint")
-			if err != nil {
-				return nil, err
-			}
-			var items []string
-			for _, a := range assumed.Refs("assumedConstraint") {
-				text, err := e.assumptionText(a.ID)
-				if err != nil {
-					return nil, err
-				}
-				if text != "" {
-					items = append(items, passthrough(text))
-				}
-			}
-			if len(items) == 0 {
-				return nil, nil // nothing to list; the macro line is dropped
-			}
-			list, err := asciidoctor.CreateList(c.parent, "ulist", asciidoctor.Attributes{"role": AssumptionsRole})
-			if err != nil {
-				return nil, err
-			}
-			for _, item := range items {
-				li, err := asciidoctor.CreateListItem(list, item)
-				if err != nil {
-					return nil, err
-				}
-				list.AddItem(li)
-			}
-			return list, nil
-		})
-}
 
 // reqTarget is the requirement the macro's target names: the page's element
 // without a target (MC-2), else the element the target names (MC-15). A
@@ -185,6 +76,24 @@ func reqList(c call[asciidoctor.StructuralNode], e *env, role string, ids []stri
 	return list, nil
 }
 
+// registerReqList registers one of the list macros over reqIndex: the
+// target is resolved as reqTarget, and the list holds one item per id pick
+// answers, linked (MC-18); no id, the macro line is dropped (MC-12).
+func registerReqList(g *asciidoctor.ExtensionGroup, e *env, name, role string, pick func(reqIndex, string) []string) {
+	block(g, e, name, nil, nil,
+		func(c call[asciidoctor.StructuralNode]) (asciidoctor.StructuralNode, error) {
+			id, err := reqTarget(c, e)
+			if err != nil {
+				return nil, err
+			}
+			idx, err := e.reqs()
+			if err != nil {
+				return nil, err
+			}
+			return reqList(c, e, role, pick(idx, id))
+		})
+}
+
 // isRequirement is whether elements of metaclass type are requirements. A
 // SatisfyRequirementUsage is one: it is a RequirementUsage that also asserts
 // satisfaction, and it inherits the requirement's representations (PG-7),
@@ -195,34 +104,6 @@ func isRequirement(metaclass string) bool {
 		return true
 	}
 	return false
-}
-
-// assumptionText is one assumption constraint's text: its name, a colon and
-// the doc bodies, escaped plain text, when it has a name; the docs alone
-// when it has none; "" when it has neither.
-func (e *env) assumptionText(id string) (string, error) {
-	name, err := e.m.Name(e.ctx, id)
-	if err != nil {
-		return "", err
-	}
-	docs, err := e.m.Docs(e.ctx, id)
-	if err != nil {
-		return "", err
-	}
-	if name == "" && len(docs) == 0 {
-		return "", nil
-	}
-	var parts []string
-	if name != "" {
-		parts = append(parts, html.EscapeString(name))
-	}
-	for _, d := range docs {
-		parts = append(parts, html.EscapeString(d))
-	}
-	if len(parts) == 1 {
-		return parts[0], nil
-	}
-	return parts[0] + ": " + strings.Join(parts[1:], " "), nil
 }
 
 // satisfy is one assertion that a requirement is satisfied.
