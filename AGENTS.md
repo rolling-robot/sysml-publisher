@@ -123,7 +123,9 @@ macros/                     public: the sysml-* AsciiDoc macros, one file per ma
                             derivations, MC-28..MC-31);
                             example_test.go (use from another module)
 views/                      public: renders views for sysml-view through the Service, with Graphviz's dot
-model/                      the user's model (default input)
+model/                      the user's model (default input);
+                            libraries/Adoc.sysml the #adoc documentation
+                            library (PG-7, §13 20)
 testdata/<case>/            fixture models, one folder per test case
 docs/macros.adoc            user reference for the macros
 docs/example/               generated site of the multi-file UAV model in model/, linked from README.md
@@ -232,9 +234,12 @@ and reads only the elements that get pages and their surroundings.
   and their owners are documented. Others → warning (PG-4).
 - **Inheritance** (PG-7): one Query for `Usage`/`Definition`; for each, a
   BFS over `Model.Generals` (every owned specialization: typing,
-  subclassification, subsetting, redefinition, reference subsetting)
-  collects the representations of reached elements, nearest first, each
-  once, cycle-safe (OpenSysML rejects specialization cycles anyway). No
+  subclassification, subsetting, redefinition, reference subsetting, plus
+  the derived `type` answer, which carries the specializations semantic
+  metadata implies — `#adoc`'s base, SysML v2 §7.27 — since the implied
+  relationship exports nowhere, §13, 20) collects the representations of
+  reached elements, nearest first, each once, cycle-safe (OpenSysML
+  rejects specialization cycles anyway). No
   query asks "what specializes X" across subsetting (§13, 2), hence the
   walk.
 - **Pages**: documented elements and their owners up to the tops are kept
@@ -1029,3 +1034,16 @@ re-checked since; the workarounds still pass the tests.
     form lists the view's own attributes (an `attribute depth = 1;` in the
     view) among the rows too. The tool renders what the service gives
     (DS-4); no workaround, and `docs/example` shows the folded diagram.
+20. **Implied specializations of semantic metadata export for usages
+    only** (seen on the current checkout, 2026-12-03). The base type of a
+    `SemanticMetadata` annotation (`#adoc part p;`, SysML v2 §7.27) makes
+    the annotated element specialize it: a usage subsets the plural feature
+    the definition binds, a definition subclassifies its type
+    (`internal/semantic/semantics/metadata.go`). `ElementProperties` of an
+    annotated **usage** shows nothing new (`ownedSpecialization` stays
+    empty), but the derived `type` carries the base (`Adoc::AdocPart`), so
+    `Model.Generals` reads it there. An annotated **definition**'s implied
+    subclassification is visible in no read: `type`, `ownedSpecialization`
+    and `general` are all empty, so `#adoc part def PD;` keeps no
+    representation and gets no page until the export answers it.
+    Reproduce: `testdata/adoc/`, `TestSemanticMetadataInheritance`.

@@ -158,7 +158,12 @@ func (m *Model) Representations(ctx context.Context, id string) ([]Representatio
 
 // Generals are the ids of the elements the element specializes directly,
 // through any specialization it owns (typing, subclassification,
-// subsetting, redefinition, reference subsetting), in declaration order.
+// subsetting, redefinition, reference subsetting) and, for a usage, the
+// specializations its semantic metadata's base type implies (SysML v2
+// §7.27): the API's derived `type` answer carries those, since the implied
+// specialization relationship itself exports nowhere (AGENTS.md §13), so
+// #adoc's base reaches the tree's inheritance walk. In declaration order,
+// owned specializations first, each once.
 // A standard-library element's are not read, and are none: reading any
 // library element makes OpenSysML build its library document's element
 // form, seconds per document (AGENTS.md §13), and the library has no pages.
@@ -166,11 +171,18 @@ func (m *Model) Generals(ctx context.Context, id string) ([]string, error) {
 	if !m.Contains(id) {
 		return nil, nil
 	}
-	p, err := m.Props(ctx, id, "ownedSpecialization")
+	p, err := m.Props(ctx, id, "ownedSpecialization", "type")
 	if err != nil {
 		return nil, err
 	}
 	var out []string
+	seen := map[string]bool{}
+	add := func(g string) {
+		if g != "" && g != p.Element.ID && !seen[g] {
+			seen[g] = true
+			out = append(out, g)
+		}
+	}
 	for _, s := range p.Refs("ownedSpecialization") {
 		sp, err := m.Props(ctx, s.ID, "general")
 		if errors.Is(err, ErrNoSuchElement) {
@@ -181,9 +193,10 @@ func (m *Model) Generals(ctx context.Context, id string) ([]string, error) {
 		if err != nil {
 			return nil, err
 		}
-		if g := sp.Ref("general").ID; g != "" && g != p.Element.ID {
-			out = append(out, g)
-		}
+		add(sp.Ref("general").ID)
+	}
+	for _, t := range p.Refs("type") {
+		add(t.ID)
 	}
 	return out, nil
 }

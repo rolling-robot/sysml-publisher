@@ -3,6 +3,24 @@
 ## Unreleased
 
 ### Added
+- The `#adoc` documentation library, `model/libraries/Adoc.sysml`: the
+  user-defined keyword `#adoc` for parts, actions, requirements and
+  interfaces, and the asciidoc page skeletons the keyword brings. Writing
+  `#adoc` on an element annotates it with `metadata def <adoc> AdocMetadata
+  :> SemanticMetadata` (SysML v2 §7.27), whose base type makes the element
+  specialize the matching abstract definition — `AdocPart`, `AdocAction`,
+  `AdocRequirement` or `AdocInterface` — and inherit its asciidoc
+  representation, so an annotated element's page shows the skeleton without
+  the model writing any representation of its own. A definition's implied
+  subclassification exports nowhere yet (AGENTS.md §13, 20), so an annotated
+  definition gets no skeleton until the export answers it.
+### Changed
+- The inheritance walk follows the API's derived `type` answer in addition
+  to the owned specializations (PG-7): a usage's `type` carries the types
+  its semantic metadata's base type implies, so `#adoc` reaches the pages
+  of the annotated usages.
+
+### Added
 - The block macro `sysml-rep::[<element>][<language>]` (MC-27): the
   representation in that language that the element owns, the same read as
   the inline `sysml-rep`, but each body parsed as AsciiDoc into one open

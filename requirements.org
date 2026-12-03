@@ -117,6 +117,13 @@
   once, even when reached through several specializations, nearest
   specialization first, looking the same as the element's own
   representations: with no label naming the element that owns it.
+  A specialization is one the element owns, or one the base type of
+  semantic metadata annotating it implies (SysML v2 §7.27): the implied
+  relationship exports nowhere, so the walk follows the API's derived
+  =type= answer, which carries what a usage inherits through subsetting
+  implied by =#adoc= and its kind. A definition's implied subclassification
+  is visible in no read yet (AGENTS.md §13), so an annotated definition
+  inherits nothing until the export includes it.
 - PG-8 :: The title of a documented element's page shall be the AsciiDoc
   document title (the ~= Title~ header line) that Asciidoctor produces for
   the first of the page's representations, in page order (PG-2), that has
