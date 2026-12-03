@@ -5,8 +5,8 @@ write the documentation inside the model, as AsciiDoc textual representations
 (`rep language "asciidoc"`), and the tool gives every documented element a page,
 arranged as the model's containment tree, with that tree as a navigation
 sidebar on every page. Small `sysml-*` macros pull live data from the model into
-the text: names, `doc` comments, member lists, metadata tables and evaluated
-attribute values with their units.
+the text: names, `doc` comments, member lists, metadata tables, evaluated
+attribute values with their units, and the relationships of a requirement.
 
 The tool does not parse the model itself and does not hold one in memory: it
 sends the files' text to a [sysml-grpc](https://github.com/Open-MBEE/OpenSysML)
@@ -471,6 +471,39 @@ part def Pump {
 On `Pump`'s page this gives the heading "Pump P1" (if `Pump` is declared
 `part def <P1> Pump`), the doc comment, "Flow rate: 50 L/min", and the list
 flowRate, inlet (FluidPort), outlet (FluidPort).
+
+A requirement's page is composed the same way: the requirement states its page
+in its own representation, and one small macro per relationship fills it in:
+
+```sysml
+requirement <'R-1'> cruiseRange {
+    rep language "asciidoc"
+        /*
+        = Cruise range
+
+        sysml-doc::[]
+
+        *Assumptions*
+        sysml-assumptions::[]
+
+        *Satisfied by*
+        sysml-satisfied-by::[]
+        */
+    doc /* The vehicle shall cruise 135000 m. */
+    assume constraint massKnown {
+        doc /* The take-off mass is known to 1 kg. */
+    }
+}
+
+connection deriveLongRange : DerivationConnections::Derivation
+    connect cruiseRange to longRange;
+```
+
+The page of `cruiseRange` shows its doc, the assumption
+"massKnown: The take-off mass is known to 1 kg.", and the satisfying parts;
+on `longRange`'s page, `sysml-derived-from::[]` shows `cruiseRange`. Leave a
+section out by not writing its macro, order them, and interleave your own
+prose.
 
 The full reference, with every option, rule and example, is
 [docs/macros.adoc](docs/macros.adoc).
