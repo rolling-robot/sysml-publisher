@@ -421,11 +421,17 @@ the element that owns the representation.
 | `sysml-qualified-name:[<element>]` | inline | its qualified name, `System::uavSystem::uav::wing` |
 | `sysml-short-name:[<element>]` | inline | its short name, the `<W>` in `part def <W> Wheel` |
 | `sysml-rep:[<element>][<language>]` | inline | the body of the element's representation in another language, as plain text |
+| `sysml-rep::[<element>][<language>]` | block | the body of the element's representation in that language, read as AsciiDoc: its markup renders and the macros in it run and describe the page's element |
 | `sysml-value:<attribute>[]` | inline | the attribute's value with its unit, `8 kg`; also another element's attribute (`System::uavSystem::uav::battery`) by a qualified or relative name, or a feature chain (`battery.voltage`); a metadata attribute: `@m::owner` |
 | `sysml-doc::[<element>][]` | block | the element's `doc` comments |
 | `sysml-members-list::[]` | block | a list of its members with their types |
 | `sysml-members-list::<element>[]` | block | its members typed by, subclassing or subsetting `<element>` |
 | `sysml-members-list::<kind>[]` | block | its members of one kind: `partUsage`, `interfaceUsage`, ... |
+| `sysml-derived-from::[<requirement>][]` | block | the requirements a requirement derives from |
+| `sysml-derives::[<requirement>][]` | block | the requirements derived from it |
+| `sysml-satisfied-by::[<requirement>][]` | block | what satisfies it: each `satisfy`'s `by` feature, else the part the satisfy belongs to |
+| `sysml-assumptions::[<requirement>][]` | block | its `assume constraint` members, as `name: doc` |
+| `sysml-catalog::[]` | block | on a view's page, a table of the elements the view exposes that carry the view's filter metadata: a Name column and one per metadata attribute |
 | `sysml-iface-ends::[<interface>][depth=<n>\|all][name=short\|long]` | block | the ends of an interface or connection, source first: `engine.air`; `depth` shows the last n segments of the port's qualified path (`engine::air`), `all` all of it; `name=long` names each segment by its name (short names are the default) |
 | `sysml-ifaces::[<element>][name=short\|long]` | block | the interfaces and connections the element's ports are on: `i1 -> y`, or `i3 -> y, z` for the other parts |
 | `sysml-metadata-table::<metadata def>[]` | block | a table of that metadata's attributes on the element |
@@ -434,9 +440,9 @@ the element that owns the representation.
 
 Inline macros go anywhere in text; block macros go on a line of their own.
 Without a target, `sysml-name`, `sysml-qualified-name`, `sysml-short-name`,
-`sysml-doc` and `sysml-rep` describe the page's element; give them an element
-(`sysml-name:battery[]`, `sysml-doc::UavDefinitions::UavPart[]`) to describe that
-one instead.
+`sysml-doc`, `sysml-rep` and the four requirement macros describe the page's
+element; give them an element (`sysml-name:battery[]`,
+`sysml-doc::UavDefinitions::UavPart[]`) to describe that one instead.
 Where a macro takes an element, name it as SysML would: by qualified name,
 by a name relative to the page's element, or by a name only one element has;
 short names work in every part of a name (`UavDefinitions::up` for
