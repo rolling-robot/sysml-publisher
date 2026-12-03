@@ -863,61 +863,64 @@ The page of `aircraft` shows the interconnection diagram of `engine` and
 `airConditioner`, joined by `airDuct`, titled Wiring. The view library
 imports (`Views`, `StandardViewDefinitions`) make the `render` kinds known.
 
-== sysml-requirement
+== Requirement macros
 
-Block macro, on a line of its own. Replaced by the details of a requirement:
-its name as a paragraph, then, each in a list of its own, the facts about it.
-The details are placed in an open block with the role `sysml-requirement`, for
-styling.
+Four small block macros, one per relationship a requirement takes part in,
+for you to compose on the requirement's page. Each is replaced by a bullet
+list with the role of its macro (`sysml-derived-from` and so on), for
+styling. `sysml-doc::[]` shows the requirement's text (see
+`sysml-doc`).
 
-With no target it describes the page's element; with a target, the requirement
-the target names (`sysml-requirement::range[]`), read as for `sysml-name` (see
-<<naming>>). A target that names no element, or that is not a requirement,
-fails the macro (<<failures>>).
+With no target each macro describes the page's element; with a target, the
+requirement the target names (`sysml-satisfied-by::range[]`), read as for
+`sysml-name` (see <<naming>>). A target that names no element, or that is
+not a requirement, fails the macro (<<failures>>). An empty list drops the
+macro line, so a requirement without a relationship shows nothing there.
 
-The name paragraph is left out when the requirement has no name (an unnamed
-requirement shows its text alone). Each section after the name is left out
-when its list is empty, and can be hidden with one of five boolean attributes;
-each is shown unless its value is `false`, `off` or `no`:
+=== sysml-derived-from
 
-[cols="1,3"]
-|===
-|Attribute |Section
+Block macro, on a line of its own. The requirements this one derives from:
+the source ends of the requirement derivation connections
+(`connection … : DerivationConnections::Derivation connect upstream to this;`)
+whose target end is it. Every name links to its element's page when it has
+one.
 
-|`text`
-|The requirement text: each `doc` it owns, parsed as AsciiDoc like
-`sysml-doc` parses docs.
+Syntax:: `sysml-derived-from::[]`, `sysml-derived-from::<requirement>[]`
 
-|`upstream`
-|Derived from: the requirements this one derives from — the source ends of
-the requirement derivation connections
-(`connection … : RequirementDerivation::Derivation connect upstream to this;`)
-whose target end is it.
+=== sysml-derives
 
-|`satisfiedBy`
-|Satisfied by: for every `satisfy` assertion of the whole model that names
-this requirement, the feature written in its `by`, or the part the satisfy
-belongs to when it writes none (`satisfy req;` inside `part probe`).
+Block macro, on a line of its own. The requirements that derive from this
+one: the target ends of the derivation connections whose source end is it.
+Every name links to its element's page when it has one.
 
-|`assumptions`
-|Assumptions: each `assume constraint` of the requirement as
-`name: documentation`. An assumption without a name shows its documentation
-alone, one without either shows nothing.
+Syntax:: `sysml-derives::[]`, `sysml-derives::<requirement>[]`
 
-|`derived`
-|Derived requirements: the requirements that derive from this one — the
-target ends of the derivation connections whose source end is it.
-|===
+=== sysml-satisfied-by
 
-Every name in a list links to its element's page when it has one.
+Block macro, on a line of its own. What satisfies the requirement: for
+every `satisfy` assertion of the whole model that names it, the feature
+written in its `by`, or the part the satisfy belongs to when it writes
+none (`satisfy req;` inside `part probe`). Every name links to its
+element's page when it has one.
 
-A requirement with nothing to show at all — no name, no text, no list — gives
-nothing, so the macro disappears.
+Syntax:: `sysml-satisfied-by::[]`, `sysml-satisfied-by::<requirement>[]`
 
-Syntax:: `sysml-requirement::[]`, `sysml-requirement::<requirement>[]`,
-`sysml-requirement::<requirement>[text=false,upstream=false,satisfiedBy=false,assumptions=false,derived=false]`
+=== sysml-assumptions
 
-Example:
+Block macro, on a line of its own. The requirement's `assume constraint`
+members, each as `name: documentation`, escaped plain text. An assumption
+without a name shows its documentation alone, one without either shows
+nothing and no item.
+
+OpenSysML does not yet export the documentation of `assume`/`require`
+constraint members, so an assumption currently shows its name alone; the
+documentation appears when the export includes it.
+
+Syntax:: `sysml-assumptions::[]`, `sysml-assumptions::<requirement>[]`
+
+=== A requirement's page composed of the macros
+
+A requirement states its page in its own textual representation:
 
 [source,sysml]
 ----
@@ -929,7 +932,13 @@ package Rover {
 			/*
 			= Range
 
-			sysml-requirement::[]
+			sysml-doc::[]
+
+			*Assumptions*
+			sysml-assumptions::[]
+
+			*Satisfied by*
+			sysml-satisfied-by::[]
 			*/
 		doc /* The rover shall traverse 20 km. */
 		assume constraint massKnown {
@@ -938,10 +947,19 @@ package Rover {
 	}
 
 	requirement <'S-1'> dailyRange {
+		rep language "asciidoc"
+			/*
+			= Daily range
+
+			sysml-doc::[]
+
+			*Derived from*
+			sysml-derived-from::[]
+			*/
 		doc /* The rover shall drive 500 m per sol. */
 	}
 
-	connection deriveDailyRange : RequirementDerivation::Derivation
+	connection deriveDailyRange : DerivationConnections::Derivation
 		connect range to dailyRange;
 
 	part rover {
@@ -950,8 +968,8 @@ package Rover {
 }
 ----
 
-The page of `range` shows: "range"; "The rover shall traverse 20 km.";
-*Satisfied by* with `battery`; *Assumptions* with "massKnown: The mass is
-known to 1 kg."; and *Derived requirements* with `dailyRange`, each name
-linked to its page. On `dailyRange`'s page, the same macro with
-`sysml-requirement::range[]` shows *Derived from* with `range` instead.
+The page of `range` shows: the heading "Range"; "The rover shall traverse
+20 km."; *Assumptions* with "massKnown: The mass is known to 1 kg."; and
+*Satisfied by* with `battery`, each name linked to its page. On
+`dailyRange`'s page, *Derived from* shows `range` instead. Leave a section
+out by not writing its macro, order them, and interleave your own prose.

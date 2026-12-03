@@ -1,5 +1,8 @@
-// The sysml-requirement macro's fixture (MC-26). The // notes state what
-// each conversion shows; the tests in macros/requirement_test.go check them.
+// The requirement macros' fixture (MC-28..MC-31): sysml-derived-from,
+// sysml-derives, sysml-satisfied-by and sysml-assumptions, composed by the
+// user in the requirement's own asciidoc representation. The // notes state
+// what each conversion shows; the tests in macros/requirement_test.go check
+// them.
 package Model {
 	// a satisfy's part, with a page to link to
 	part a {
@@ -7,18 +10,31 @@ package Model {
 		*/
 	}
 
-	// The requirement the details are shown of: a named and an unnamed
+	// The requirement the lists are shown of: a named and an unnamed
 	// assumption, a required constraint (not an assumption), a satisfy
 	// naming its satisfier, one asserting its owner, and a requirement
 	// derived from it.
 	requirement <'R-1'> req {
 		rep language "adoc" /*= The requirement req
 
-sysml-requirement::[]
+sysml-doc::[]
 
-sysml-requirement::[text=false,assumptions=false]
-sysml-requirement::a[]
-sysml-requirement::Nothing[]
+*Derived from*
+sysml-derived-from::[]
+
+*Derived requirements*
+sysml-derives::[]
+
+*Satisfied by*
+sysml-satisfied-by::[]
+
+*Assumptions*
+sysml-assumptions::[]
+
+sysml-satisfied-by::a[]
+sysml-satisfied-by::probe[]
+
+sysml-derives::Nothing[]
 */
 		doc /*The system shall do X.*/
 		assume constraint {
@@ -32,14 +48,15 @@ sysml-requirement::Nothing[]
 		}
 	}
 
-	// Derived from req and deriving req2, so its details show one
-	// requirement derived from and one deriving it, and the satisfy whose
-	// subject is its owner.
+	// Derived from req and deriving req2: its derived-from lists req, its
+	// derives lists req2.
 	requirement <'R-2'> 'derived' {
 		rep language "adoc" /*= The derived requirement
 
-sysml-requirement::[]
-sysml-requirement::Model::req[upstream=false,derived=false]
+sysml-derived-from::[]
+sysml-derives::[]
+sysml-satisfied-by::[]
+sysml-assumptions::[]
 */
 		doc /*The derived shall do Y.*/
 	}
@@ -47,26 +64,39 @@ sysml-requirement::Model::req[upstream=false,derived=false]
 	requirement <'R-3'> req2 {
 		rep language "adoc" /*= Req2
 
-sysml-requirement::'derived'[]
+sysml-derived-from::[]
+
+sysml-derives::'derived'[]
+
+sysml-assumptions::[]
+
+sysml-satisfied-by::a[]
+
+sysml-derived-from::a[]
+
+sysml-derives::Nothing[]
 */
 		doc /*Req2 shall do Z.*/
 	}
 
-	// An unnamed requirement: no name paragraph, the text alone.
+	// An unnamed requirement.
 	requirement {
-		rep language "adoc" /*sysml-requirement::[]*/
+		rep language "adoc" /*sysml-satisfied-by::[]*/
 		doc /*An unnamed shall not.*/
 	}
 
-	// A requirement with no name, no text and no relationships: nothing to
-	// show, the macro line is dropped.
+	// A requirement with no name, no text and no relationships.
 	requirement {
-		rep language "adoc" /*sysml-requirement::[]*/
+		rep language "adoc" /*sysml-assumptions::[]*/
 	}
 
-	// A name with markup characters, escaped in the details.
+	// A name with markup characters, escaped in the lists; its assumption
+	// shows the escaping.
 	requirement <'Q-1'> 'x<y' {
 		doc /*Escaped shall be.*/
+		assume constraint aq {
+			doc /*escaped assumption.*/
+		}
 	}
 
 	// Derivation, in either notation: the source end is the requirement
@@ -75,6 +105,8 @@ sysml-requirement::'derived'[]
 		connect req to 'derived';
 	#RequirementDerivation::derivation connection der2
 		connect 'derived' to req2;
+	connection der3 : DerivationConnections::Derivation
+		connect 'x<y' to req2;
 
 	// Satisfies: one naming its satisfier, one asserting its owner.
 	satisfy req by a;

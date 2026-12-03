@@ -119,7 +119,10 @@ func Register(ctx context.Context, ad *asciidoctor.Asciidoctor, m *sysml.Model, 
 	registerValue(g, e)
 	registerView(g, e)
 	registerCatalog(g, e)
-	registerRequirement(g, e)
+	registerDerivedFrom(g, e)
+	registerDerives(g, e)
+	registerSatisfiedBy(g, e)
+	registerAssumptions(g, e)
 	if err := g.Register(); err != nil {
 		return nil, fmt.Errorf("registering the sysml macros: %w", err)
 	}
@@ -146,7 +149,7 @@ type env struct {
 	connIndex *connIndex
 	// reqIdx is the whole-model reverse index of requirements to the
 	// satisfies asserting them and the requirements they derive from, made
-	// on first use, by reqs (MC-26); nil until then.
+	// on first use, by reqs (MC-28..MC-31); nil until then.
 	reqIdx *reqIndex
 }
 

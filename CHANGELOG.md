@@ -9,19 +9,24 @@
   block, so markup in the representation works and `sysml-` macros in it
   run and describe the page's element. This is the second reading of model
   text as AsciiDoc, with `sysml-doc` (MC-10).
-- The block macro `sysml-requirement::[<element>][]` (MC-26): the details of a
-  requirement — its name as a paragraph, its text (its docs, parsed as
-  AsciiDoc), the requirements it derives from, what satisfies it, its
-  assumption constraints, and the requirements derived from it. Five boolean
-  attributes (`text`, `upstream`, `satisfiedBy`, `assumptions`, `derived`)
-  show or hide the sections after the name; each is shown unless set to
-  `false`, `off` or `no`, and a section with nothing to show is left out.
+- Four small requirement relationship macros, to compose on a requirement's
+  page in its own AsciiDoc representation, one bullet list each, replacing
+  the removed `sysml-requirement` (MC-28..MC-31):
+  `sysml-derived-from::[<element>][]` — the requirements it derives from;
+  `sysml-derives::[<element>][]` — the requirements derived from it;
+  `sysml-satisfied-by::[<element>][]` — what satisfies it (each satisfy's
+  `by` feature, else the satisfy's owner); `sysml-assumptions::[<element>][]`
+  — its `assume constraint` members as `name: doc`. An empty list drops the
+  macro line; a target that is not a requirement fails with a warning.
   The satisfies and the derivation connections are found by one reverse
   index over the model, built on first use and shared by every page (MC-3).
-  Assumption documentation is shown when the service exports it; OpenSysML
-  currently exports the docs of `assume`/`require` constraints of a
-  requirement to nowhere (AGENTS.md §13, 17), so an assumption shows its
+  OpenSysML currently exports the docs of `assume`/`require` constraints of
+  a requirement to nowhere (AGENTS.md §13, 17), so an assumption shows its
   name alone.
+### Removed
+- The block macro `sysml-requirement::[<element>][]` (MC-26): its details are
+  now composed of the four relationship macros above and `sysml-doc::[]`,
+  written in the requirement's own representation (see `docs/macros.adoc`).
 
 ## 0.5.0 — 2026-11-22
 
