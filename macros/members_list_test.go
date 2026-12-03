@@ -24,15 +24,15 @@ func TestMembersList(t *testing.T) {
 	}{
 		{"all members with types", "M/pd", "sysml-members-list::[]", []string{
 			"mass (Real)",
-			"a*b*&#43;&#43;&#43;c",
-			`<a href="sub/index.html">sub</a>`,
+			"a*b*&#43;&#43;&#43;c (Port)",
+			`<a href="sub/index.html">sub</a> (Part)`,
 			"Unnamed (other)",
 			"wheels (Wheel)",
 			"front (Wheel)",
 			"spare (Sport)",
 			"Racing",
 			"both (Sport)",
-			"link",
+			"link (BinaryInterface)",
 		}},
 		{"typed, subclasses and subsets at any depth", "M/pd", "sysml-members-list::Wheel[]",
 			[]string{"wheels", "front", "spare", "Racing", "both"}},
@@ -53,7 +53,7 @@ func TestMembersList(t *testing.T) {
 		{"kind, interface", "M/pd", "sysml-members-list::InterfaceUsage[]", []string{"link"}},
 		{"kind, lower case", "M/pd", "sysml-members-list::attributeusage[]", []string{"mass"}},
 		{"kind without members", "M/pd", "sysml-members-list::ActionUsage[]", nil},
-		{"the page's element's members only", "M/leaf", "sysml-members-list::[]", []string{"q"}},
+		{"the page's element's members only", "M/leaf", "sysml-members-list::[]", []string{"q (Port)"}},
 		{"no members", "M/pd/sub", "sysml-members-list::[]", nil},
 		{"relative name inside the page's element", "M/Car", "sysml-members-list::front[]", nil},
 		{"redefinition of a subset, by plain name", "M/Car", "sysml-members-list::wheels[]", []string{"front"}},
@@ -114,15 +114,15 @@ func TestMembers(t *testing.T) {
 	}
 	want := []string{
 		"mass AttributeUsage [Real]",
-		"a*b*+++c PortUsage []",
-		"sub PartUsage []",
+		"a*b*+++c PortUsage [Port]",
+		"sub PartUsage [Part]",
 		"Unnamed PartUsage [other]",
 		"wheels PartUsage [Wheel]",
 		"front PartUsage [Wheel]",
 		"spare PartUsage [Sport]",
 		"Racing PartDefinition []",
 		"both PartUsage [Sport]",
-		"link InterfaceUsage []",
+		"link InterfaceUsage [BinaryInterface]",
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("members:\n got %q\nwant %q", got, want)

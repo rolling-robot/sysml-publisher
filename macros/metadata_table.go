@@ -235,17 +235,19 @@ func (md *metadataIndex) value(u, attr string) (string, error) {
 // valueOf is the id of the expression a feature's value is, "" when none.
 // The export gives the value expression as the feature's owned member, an
 // element of an expression metaclass beside the multiplicity member every
-// usage owns (AGENTS.md §13); the `value` property answers nothing.
+// usage owns and beside any nested feature (a def attribute's
+// `attribute order` child is an owned member too); the `value` property
+// answers nothing. An expression metaclass is a Literal* or an *Expression
+// (the SysML v2 abstract syntax); no *Usage is either.
 func (md *metadataIndex) valueOf(feature string) (string, error) {
 	mem, err := md.m.Members(md.ctx, feature)
 	if err != nil {
 		return "", err
 	}
 	for _, m := range mem {
-		if m.Metaclass == "Multiplicity" {
-			continue
+		if strings.HasPrefix(m.Metaclass, "Literal") || strings.HasSuffix(m.Metaclass, "Expression") {
+			return m.ID, nil
 		}
-		return m.ID, nil
 	}
 	return "", nil
 }

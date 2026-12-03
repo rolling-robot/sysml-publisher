@@ -1000,3 +1000,29 @@ re-checked since; the workarounds still pass the tests.
     `sysml-requirement` (MC-26) shows an assumption's name alone, and reads
     `Model.Docs` per assumption, so the docs appear without a change here
     once the export includes them.
+18. **Value expressions are owned members; untyped usages get their base
+    type** (seen on the current checkout, 2026-12-03, ~500 commits past the
+    pinned develop). Two export shape changes, both visible through
+    `ElementProperties`:
+    - A feature's `value` property answers nothing; its value expression is
+      now the feature's owned member (id suffix `_pvalue`, an element of an
+      expression metaclass such as `LiteralString` or
+      `OperatorExpression`), beside the multiplicity member (§13, 10) and any
+      nested feature (a def attribute's `attribute order` child is an
+      owned member too, metaclass `AttributeUsage`). Workaround:
+      `metadataIndex.valueOf` reads `ownedMember` and takes the first
+      member whose metaclass is a value expression (`Literal*` or
+      `*Expression`; no `*Usage` is either).
+    - A usage with no written type answers its implicit base type in
+      `type`: an untyped `port` gives `[Port]`, an untyped `part` `[Part]`,
+      an untyped `interface` `[BinaryInterface]` — as §13, 16 gives written
+      typings and inherited ones. `sysml-members-list` follows the API's
+      answer (DS-4); the members-list fixture notes and tests were
+      updated.
+19. **RenderView honors a view's `depth`** (seen on the current checkout,
+    2026-12-03). A view's diagram folds the parts deeper than `depth` under
+    a stub ("nested deeper than 1 level; not shown") where the pinned
+    develop ignored the attribute and drew the whole exposed tree; its data
+    form lists the view's own attributes (an `attribute depth = 1;` in the
+    view) among the rows too. The tool renders what the service gives
+    (DS-4); no workaround, and `docs/example` shows the folded diagram.
