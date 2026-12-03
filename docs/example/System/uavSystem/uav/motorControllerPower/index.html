@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>motorControllerPower — Model documentation</title>
+<link rel="stylesheet" href="../../../../assets/asciidoctor.css">
+<link rel="stylesheet" href="../../../../assets/layout.css">
+<script src="../../../../assets/sort.js" defer></script>
+<script src="../../../../assets/sidebar.js" defer></script>
+</head>
+<body class="article">
+<div class="layout">
+<aside class="sidebar" aria-label="Page tree">
+<nav>
+<a class="home" href="../../../../index.html">Model documentation</a>
+
+<ul>
+<li class="empty"><details data-branch="UavDefinitions"><summary><a href="../../../../UavDefinitions/index.html">UavDefinitions</a></summary>
+<ul>
+<li><a href="../../../../UavDefinitions/UavPart/index.html">UavPart (up)</a></li>
+<li><a href="../../../../UavDefinitions/Battery/index.html">Battery ()</a></li>
+<li><a href="../../../../UavDefinitions/PowerDistribution/index.html">PowerDistribution ()</a></li>
+<li><a href="../../../../UavDefinitions/Bec/index.html">Bec ()</a></li>
+<li><a href="../../../../UavDefinitions/MotorController/index.html">MotorController ()</a></li>
+<li><a href="../../../../UavDefinitions/Motor/index.html">Motor ()</a></li>
+<li><a href="../../../../UavDefinitions/Propeller/index.html">Propeller ()</a></li>
+<li><a href="../../../../UavDefinitions/FlightController/index.html">FlightController ()</a></li>
+<li><a href="../../../../UavDefinitions/Imu/index.html">Imu ()</a></li>
+<li><a href="../../../../UavDefinitions/Gps/index.html">Gps ()</a></li>
+<li><a href="../../../../UavDefinitions/Antenna/index.html">Antenna ()</a></li>
+<li><a href="../../../../UavDefinitions/CommandReceiver/index.html">CommandReceiver ()</a></li>
+<li><a href="../../../../UavDefinitions/DataReceiver/index.html">DataReceiver ()</a></li>
+<li><a href="../../../../UavDefinitions/Operator/index.html">Operator ()</a></li>
+</ul>
+</details></li>
+<li class="empty"><details data-branch="Adoc"><summary><a href="../../../../Adoc/index.html">Adoc</a></summary>
+<ul>
+<li><a href="../../../../Adoc/AdocPart/index.html">AdocPart ()</a></li>
+<li><a href="../../../../Adoc/AdocAction/index.html">AdocAction ()</a></li>
+<li><a href="../../../../Adoc/AdocRequirement/index.html">AdocRequirement</a></li>
+<li><a href="../../../../Adoc/AdocInterface/index.html">AdocInterface</a></li>
+<li><a href="../../../../Adoc/adocParts/index.html">adocParts ()</a></li>
+<li><a href="../../../../Adoc/adocActions/index.html">adocActions ()</a></li>
+<li><a href="../../../../Adoc/adocRequirements/index.html">adocRequirements</a></li>
+<li><a href="../../../../Adoc/adocInterfaces/index.html">adocInterfaces</a></li>
+</ul>
+</details></li>
+<li class="empty"><details data-branch="Payloads"><summary><a href="../../../../Payloads/index.html">Payloads</a></summary>
+<ul>
+<li><a href="../../../../Payloads/Payload/index.html">Payload (PL)</a></li>
+<li><a href="../../../../Payloads/CameraPayload/index.html">CameraPayload (CP)</a></li>
+<li><a href="../../../../Payloads/PayloadRadio/index.html">PayloadRadio (PR)</a></li>
+</ul>
+</details></li>
+<li class="empty"><details data-branch="System" open><summary><a href="../../../index.html">System</a></summary>
+<ul>
+<li><details data-branch="System/uavSystem" open><summary><a href="../../index.html">uavSystem (us)</a></summary>
+<ul>
+<li><details data-branch="System/uavSystem/uav" open><summary><a href="../index.html">uav (U1)</a></summary>
+<ul>
+<li><a href="../fuselage/index.html">fuselage ()</a></li>
+<li><details data-branch="System/uavSystem/uav/wing"><summary><a href="../wing/index.html">wing (W)</a></summary>
+<ul>
+<li><a href="../wing/left/index.html">left (LW)</a></li>
+<li><a href="../wing/right/index.html">right (RW)</a></li>
+</ul>
+</details></li>
+<li><a href="../tail/index.html">tail ()</a></li>
+<li><a href="../landingGear/index.html">landingGear ()</a></li>
+<li><a href="../motor/index.html">motor ()</a></li>
+<li><a href="../propeller/index.html">propeller ()</a></li>
+<li><a href="../battery/index.html">battery ()</a></li>
+<li><a href="../powerDistribution/index.html">powerDistribution ()</a></li>
+<li><a href="../bec/index.html">bec ()</a></li>
+<li><a href="../motorController/index.html">motorController ()</a></li>
+<li><a href="../flightController/index.html">flightController ()</a></li>
+<li><a href="../imu/index.html">imu ()</a></li>
+<li><a href="../gps/index.html">gps ()</a></li>
+<li><details data-branch="System/uavSystem/uav/payloadBay"><summary><a href="../payloadBay/index.html">payloadBay ()</a></summary>
+<ul>
+<li><a href="../payloadBay/payload/index.html">payload ()</a></li>
+</ul>
+</details></li>
+<li><a href="../payloadRadio/index.html">payloadRadio ()</a></li>
+<li><a href="../commandAntenna/index.html">commandAntenna ()</a></li>
+<li><a href="../dataAntenna/index.html">dataAntenna ()</a></li>
+<li><a href="../batteryPower/index.html">batteryPower</a></li>
+<li><a href="../becPower/index.html">becPower</a></li>
+<li><a href="index.html" aria-current="page">motorControllerPower</a></li>
+<li><a href="../motorPower/index.html">motorPower</a></li>
+<li><a href="../flightControllerPower/index.html">flightControllerPower</a></li>
+<li><a href="../imuPower/index.html">imuPower</a></li>
+<li><a href="../gpsPower/index.html">gpsPower</a></li>
+<li><a href="../payloadRadioPower/index.html">payloadRadioPower</a></li>
+<li><a href="../payloadPower/index.html">payloadPower</a></li>
+<li><a href="../canBusLink/index.html">canBusLink</a></li>
+<li><a href="../payloadDataLink/index.html">payloadDataLink</a></li>
+<li><a href="../payloadRfLink/index.html">payloadRfLink</a></li>
+</ul>
+</details></li>
+<li><details data-branch="System/uavSystem/remoteControl"><summary><a href="../../remoteControl/index.html">remoteControl (RC)</a></summary>
+<ul>
+<li><a href="../../remoteControl/commandReceiver/index.html">commandReceiver ()</a></li>
+<li><a href="../../remoteControl/dataReceiver/index.html">dataReceiver ()</a></li>
+<li><a href="../../remoteControl/operator/index.html">operator (O)</a></li>
+</ul>
+</details></li>
+<li><a href="../../commandLink/index.html">commandLink</a></li>
+<li><a href="../../dataLink/index.html">dataLink</a></li>
+<li><a href="../../operatorLink/index.html">operatorLink</a></li>
+</ul>
+</details></li>
+<li><a href="../../../flightEndurance/index.html">flightEndurance</a></li>
+<li><a href="../../../missionDistance/index.html">missionDistance</a></li>
+<li><a href="../../../rechargeTime/index.html">rechargeTime</a></li>
+</ul>
+</details></li>
+<li class="empty"><details data-branch="UavKinds"><summary><a href="../../../../UavKinds/index.html">UavKinds</a></summary>
+<ul>
+<li><a href="../../../../UavKinds/uav/index.html">uav (U)</a></li>
+</ul>
+</details></li>
+</ul>
+</nav>
+</aside>
+<main id="content">
+<h1>motorControllerPower</h1>
+<p class="qualified-name">System::uavSystem::uav::motorControllerPower</p>
+<section class="rep inherited">
+<div class="sect1">
+<h2 id="_ends">Ends</h2>
+<div class="sectionbody">
+<div class="ulist sysml-iface-ends">
+<ul>
+<li>
+<p><a href="../powerDistribution/index.html">powerDistribution</a>.motorController</p>
+</li>
+<li>
+<p><a href="../motorController/index.html">motorController</a>.powerIn</p>
+</li>
+</ul>
+</div>
+</div>
+</div>
+</section>
+</main>
+<div class="sidebar-resize" role="separator" aria-orientation="vertical" aria-label="Resize the sidebar" title="Drag to resize the sidebar; double-click to restore"></div>
+</div>
+</body>
+</html>
