@@ -41,8 +41,9 @@ go run ./cmd/sysml-grpc        # serves localhost:50051 until you stop it
 sysml-publish -api localhost:50051
 ```
 
-Put a model in `./model`. The example in this repository is a five-file
-fixed-wing UAV model, one top-level package per file. The snippets below are
+Put a model in `./model`. The example in this repository is a fixed-wing UAV
+model in five files plus `libraries/Adoc.sysml`, the `#adoc` documentation
+library (see below). The snippets below are
 shortened: the full files are in [`model/`](model/).
 
 `model/definitions.sysml` holds the shared part template and the component
@@ -176,6 +177,18 @@ The remaining files are `payloads.sysml` (a generic `Payload`, a
 `links.sysml` (the `RfPort`, `ConsolePort`, `CanPort` and `PowerPort`
 definitions).
 
+`model/libraries/Adoc.sysml` is the `#adoc` documentation library: writing
+`#adoc` on a part, action, requirement or interface annotates it with the
+library's `AdocMetadata` metadata definition, whose base type makes the
+element specialize the library's abstract definition of its kind — and
+inherit that definition's asciidoc page skeleton, so an annotated element's
+page documents itself without the model writing any representation:
+
+```sysml
+#adoc part def Battery :> Part;
+#adoc part powerPack : Battery;   // powerPack's page shows the skeleton
+```
+
 Run it and open the result:
 
 ```sh
@@ -186,7 +199,7 @@ xdg-open site/index.html              # or open it in any browser
 (Or run `sysml-publish -api local` and skip starting the service yourself:
 the tool starts one for the run and stops it after.)
 
-You get 53 pages, one per documented element plus the empty package ancestors,
+You get 61 pages, one per documented element plus the empty package ancestors,
 arranged as the model's containment tree:
 
 - `site/UavDefinitions/UavPart/index.html`, titled "UavPart (up)": the
@@ -357,6 +370,11 @@ The tree, shortened to the pages the example discusses:
 ```
 site/
 ├── index.html                      landing page: the whole tree
+├── Adoc/                           the #adoc library's own pages
+│   ├── index.html                  page of the Adoc package
+│   ├── AdocPart/index.html         the part skeleton's definition
+│   ├── AdocRequirement/index.html
+│   └── adocParts/index.html        the plural feature, typed by AdocPart
 ├── UavDefinitions/
 │   ├── index.html                  page of UavDefinitions
 │   ├── UavPart/index.html          page of UavDefinitions::UavPart
@@ -605,11 +623,11 @@ Everything the tool reports goes to stderr as log records (here for the UAV
 model, with the composite warning and one of the figure warnings):
 
 ```
-level=INFO msg="model loaded" folder=model files=5 elements=395 warnings=0 duration=3.224110373s
+level=INFO msg="model loaded" folder=model files=6 elements=405 warnings=0 duration=3.224110373s
 level=INFO msg="page written" element=System::uavSystem::uav::wing empty=false path=docs/example/System/uavSystem/uav/wing/index.html
 level=WARN msg="model/system.sysml:119: System::uavSystem::uav::wing: sysml-value:size[]: size is composite; shown as [composite]"
 level=WARN msg="model/definitions.sysml:66: UavDefinitions::UavPart: sysml-fig::[]: has no ports; a figure needs at least one"
-level=INFO msg="site published" pages=53 landing=docs/example/index.html duration=52.88812304s
+level=INFO msg="site published" pages=61 landing=docs/example/index.html duration=52.88812304s
 ```
 
 Exit status:
