@@ -124,7 +124,6 @@ views/                      public: renders views for sysml-view through the Ser
 model/                      the user's model (default input)
 testdata/<case>/            fixture models, one folder per test case
 docs/macros.adoc            user reference for the macros
-docs/opensysml-issues.md    detailed descriptions of the OpenSysML issues (§13)
 docs/example/               generated site of the multi-file UAV model in model/, linked from README.md
 requirements.org            requirements, decisions, open questions
 ```
@@ -888,9 +887,6 @@ Problems met in OpenSysML while working on this tool: one entry each, with
 the version, what was seen, how to reproduce it, and the workaround used
 here. Add an entry whenever a new one is found; mark it **fixed in <version>**
 rather than deleting it, and drop the workaround once `go.mod` has the fix.
-An entry needing more than a paragraph (a full reproduction, the suspected
-code, the impact) is written out in `docs/opensysml-issues.md`, one section
-per entry, and the index entry here points at it.
 "develop" means the commit `go.mod` pins (`6f9622b8a9`, 2026-11-10). The
 entries were found at `e074d3f40c` (2026-11-09) or earlier and have not been
 re-checked since; the workarounds still pass the tests.
@@ -988,8 +984,8 @@ re-checked since; the workarounds still pass the tests.
     `sysx:mappingValues` only, which `GetElementProperties` does not
     expose. Updated the fixture notes, the test and MC-12's example.
 17. **Docs of `assume`/`require` constraint members are not exported**
-    (seen on the current checkout, 2026-12-03; detailed description in
-    `docs/opensysml-issues.md`). A `doc` written in the body of
+    (seen on the current checkout, 2026-12-03; re-checked the same day
+    against `533687675d`). A `doc` written in the body of
     `assume constraint … { doc /* … */ }` or `require constraint …` is
     nowhere readable: the all-elements `Query` lists no `Documentation`
     element owned by the constraint, `ElementProperties` answers
