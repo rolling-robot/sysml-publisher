@@ -477,6 +477,40 @@ Rules every AsciiDoc macro of the tool follows; AM-1 is the first macro.
   ends whose parts have no common ancestor fails the macro (MC-19). The site
   carries =assets/mermaid.min.js= and a page loads it only when the page
   shows a figure; a site with no figure carries no asset.
+- MC-26 :: The block macro =sysml-requirement::[<element>][]= shall be
+  replaced, when the target is a requirement (a =RequirementUsage=, a
+  =RequirementDefinition=, or the =SatisfyRequirementUsage= a requirement's
+  page inherits; without a target the page's element is used, named as MC-15
+  says), by the requirement's details in one block: the requirement's name as
+  a paragraph, linked to its page (MC-18) when it has one and is not the page
+  the macro is on, left out when it has none; then, each shown or hidden by
+  one of the five boolean attributes =text=, =upstream=, =satisfiedBy=,
+  =assumptions= and =derived= — shown when the attribute is absent or set
+  bare, hidden when its value is =false=, =off= or =no=, shown by anything
+  else — a section left out when its list is empty:
+  - the requirement's text: each doc it owns, parsed as AsciiDoc as
+    =sysml-doc= parses docs (MC-10), gated by =text=;
+  - the requirements it derives from: the source ends of the
+    =DerivationConnections::Derivation= (or =RequirementDerivation::Derivation=)
+    connections whose target end is the requirement, each linked, gated by
+    =upstream=;
+  - what satisfies it: for every =SatisfyRequirementUsage= of the whole model
+    whose =satisfiedRequirement= is the requirement, the feature written in
+    its =by=, or the element that owns the satisfy when no =by= is written
+    (`satisfy req;` in a part), each linked, gated by =satisfiedBy=;
+  - its assumption constraints: the requirement's =assumedConstraint=, each
+    as its name, a colon and its documentation as escaped plain text, the
+    name alone when it has no readable documentation, gated by =assumptions=;
+  - the requirements derived from it: the target ends of the derivation
+    connections whose source end is the requirement, each linked, gated by
+    =derived=.
+  The satisfies and the derivation connections are found by searching the
+  model once, a reverse index of requirements to satisfies and derivation
+  ends built on first use and shared by every page (MC-3). A requirement
+  with nothing to show — no name, no text, no section content — drops the
+  macro line (MC-12). A target that names no element, or that is not a
+  requirement, fails the macro (MC-19); the macro as written in the warning
+  carries the boolean attributes set on the call.
 * Open questions
 - TBD-9 :: (Decided: 3, behind the interface macros.Views, with =dot
   -Tsvg= for the layout as in 1; MC-21.)

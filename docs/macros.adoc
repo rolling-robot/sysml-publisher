@@ -814,3 +814,96 @@ package Aircraft {
 The page of `aircraft` shows the interconnection diagram of `engine` and
 `airConditioner`, joined by `airDuct`, titled Wiring. The view library
 imports (`Views`, `StandardViewDefinitions`) make the `render` kinds known.
+
+== sysml-requirement
+
+Block macro, on a line of its own. Replaced by the details of a requirement:
+its name as a paragraph, then, each in a list of its own, the facts about it.
+The details are placed in an open block with the role `sysml-requirement`, for
+styling.
+
+With no target it describes the page's element; with a target, the requirement
+the target names (`sysml-requirement::range[]`), read as for `sysml-name` (see
+<<naming>>). A target that names no element, or that is not a requirement,
+fails the macro (<<failures>>).
+
+The name paragraph is left out when the requirement has no name (an unnamed
+requirement shows its text alone). Each section after the name is left out
+when its list is empty, and can be hidden with one of five boolean attributes;
+each is shown unless its value is `false`, `off` or `no`:
+
+[cols="1,3"]
+|===
+|Attribute |Section
+
+|`text`
+|The requirement text: each `doc` it owns, parsed as AsciiDoc like
+`sysml-doc` parses docs.
+
+|`upstream`
+|Derived from: the requirements this one derives from — the source ends of
+the requirement derivation connections
+(`connection … : RequirementDerivation::Derivation connect upstream to this;`)
+whose target end is it.
+
+|`satisfiedBy`
+|Satisfied by: for every `satisfy` assertion of the whole model that names
+this requirement, the feature written in its `by`, or the part the satisfy
+belongs to when it writes none (`satisfy req;` inside `part probe`).
+
+|`assumptions`
+|Assumptions: each `assume constraint` of the requirement as
+`name: documentation`. An assumption without a name shows its documentation
+alone, one without either shows nothing.
+
+|`derived`
+|Derived requirements: the requirements that derive from this one — the
+target ends of the derivation connections whose source end is it.
+|===
+
+Every name in a list links to its element's page when it has one.
+
+A requirement with nothing to show at all — no name, no text, no list — gives
+nothing, so the macro disappears.
+
+Syntax:: `sysml-requirement::[]`, `sysml-requirement::<requirement>[]`,
+`sysml-requirement::<requirement>[text=false,upstream=false,satisfiedBy=false,assumptions=false,derived=false]`
+
+Example:
+
+[source,sysml]
+----
+package Rover {
+	part battery;
+
+	requirement <'M-1'> range {
+		rep language "asciidoc"
+			/*
+			= Range
+
+			sysml-requirement::[]
+			*/
+		doc /* The rover shall traverse 20 km. */
+		assume constraint massKnown {
+			doc /* The mass is known to 1 kg. */
+		}
+	}
+
+	requirement <'S-1'> dailyRange {
+		doc /* The rover shall drive 500 m per sol. */
+	}
+
+	connection deriveDailyRange : RequirementDerivation::Derivation
+		connect range to dailyRange;
+
+	part rover {
+		satisfy range by battery;
+	}
+}
+----
+
+The page of `range` shows: "range"; "The rover shall traverse 20 km.";
+*Satisfied by* with `battery`; *Assumptions* with "massKnown: The mass is
+known to 1 kg."; and *Derived requirements* with `dailyRange`, each name
+linked to its page. On `dailyRange`'s page, the same macro with
+`sysml-requirement::range[]` shows *Derived from* with `range` instead.

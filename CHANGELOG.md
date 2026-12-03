@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- The block macro `sysml-requirement::[<element>][]` (MC-26): the details of a
+  requirement — its name as a paragraph, its text (its docs, parsed as
+  AsciiDoc), the requirements it derives from, what satisfies it, its
+  assumption constraints, and the requirements derived from it. Five boolean
+  attributes (`text`, `upstream`, `satisfiedBy`, `assumptions`, `derived`)
+  show or hide the sections after the name; each is shown unless set to
+  `false`, `off` or `no`, and a section with nothing to show is left out.
+  The satisfies and the derivation connections are found by one reverse
+  index over the model, built on first use and shared by every page (MC-3).
+  Assumption documentation is shown when the service exports it; OpenSysML
+  currently exports the docs of `assume`/`require` constraints of a
+  requirement to nowhere (AGENTS.md §13, 17), so an assumption shows its
+  name alone.
+
 ## 0.5.0 — 2026-11-22
 
 ### Changed

@@ -222,6 +222,16 @@ func (x *nameIndex) qualifiedName(id string) (string, error) {
 	return x.m.QualifiedName(x.ctx, id)
 }
 
+// qualifiedNameOr is the element's qualified (or positional) name, or its
+// id when that cannot be read: what messages name it by.
+func (x *nameIndex) qualifiedNameOr(id string) string {
+	qn, err := x.qualifiedName(id)
+	if err != nil || qn == "" {
+		return id
+	}
+	return qn
+}
+
 // splitQualified splits a qualified name at "::" outside quotes and unquotes
 // each segment: Vehicles::'front wheel' gives Vehicles, front wheel.
 func splitQualified(name string) []string {

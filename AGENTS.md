@@ -124,6 +124,7 @@ views/                      public: renders views for sysml-view through the Ser
 model/                      the user's model (default input)
 testdata/<case>/            fixture models, one folder per test case
 docs/macros.adoc            user reference for the macros
+docs/opensysml-issues.md    detailed descriptions of the OpenSysML issues (§13)
 docs/example/               generated site of the multi-file UAV model in model/, linked from README.md
 requirements.org            requirements, decisions, open questions
 ```
@@ -475,6 +476,7 @@ view: it parses a model, `sysml.Open`s it, registers with a map as
 | `sysml-metadata-table::<def>[]` | block | `metadataIndex` (`Props`) | table per MetadataUsage; bound value, else def value, else "(no value)"; supertypes' attributes after own |
 | `sysml-view::[<view>][]` | block | `nameIndex` (`ViewUsage`), `Views` | the host's `Views` renders the view by qualified name (`Registry.SetViews`; none: failure); diagram → image block (`CreateImageBlock`), target the SVG as a `data:image/svg+xml;base64,` URI, alt the view's name; table → table, header row first; both with role and `AttrView` (the qualified name), written by the output's converter as links are (MC-18; `ViewSVG` gives another converter the SVG) and the `.Title` written above set on the block itself, since the parser drops a block macro's attributes; no target: the page's element, must be a view; a name that is no view → "X is a PartUsage, not a view" |
 | `sysml-value:<feature>[]` | inline | `Model.Evaluate` | target must be a feature reference (`featureRefRx`: names, `::`, `.`), not an expression, or `[<element>::]@<metadata>::<attribute>` (`parseMetadataRef`, value read as `sysml-metadata-table` does, not evaluated); OpenSysML evaluates it with the page element as subject; units formatted; composite → `[composite]` + warning |
+| `sysml-requirement::[<element>][]` | block | `reqIndex` (Query `SatisfyRequirementUsage` + `ConnectionUsage` typed `DerivationConnections::Derivation`, `connectorEnds`), `Model.Docs`, `Props` (`assumedConstraint`), `nameTarget` | the requirement's details (MC-26): name as a paragraph (linked, skipped when unnamed), then five sections each gated by a boolean attribute and left out when empty — text (docs, parsed as AsciiDoc; `text`), derived from (derivation connections' source ends; `upstream`), satisfied by (each satisfy's `satisfyingFeature`, else its owner; `satisfiedBy`), assumptions (name: doc, escaped text, the name alone while OpenSysML exports no assumption docs, §13 17; `assumptions`), derived requirements (target ends; `derived`); an attribute is shown unless its value is `false`, `off` or `no`; nothing to show → macro line dropped; a non-requirement target fails |
 
 Failure policy (MC-19): a macro that cannot do what the user wrote leaves
 a placeholder and a warning, and the run succeeds; there is no flag to turn
@@ -884,6 +886,9 @@ Problems met in OpenSysML while working on this tool: one entry each, with
 the version, what was seen, how to reproduce it, and the workaround used
 here. Add an entry whenever a new one is found; mark it **fixed in <version>**
 rather than deleting it, and drop the workaround once `go.mod` has the fix.
+An entry needing more than a paragraph (a full reproduction, the suspected
+code, the impact) is written out in `docs/opensysml-issues.md`, one section
+per entry, and the index entry here points at it.
 "develop" means the commit `go.mod` pins (`6f9622b8a9`, 2026-11-10). The
 entries were found at `e074d3f40c` (2026-11-09) or earlier and have not been
 re-checked since; the workarounds still pass the tests.
@@ -980,3 +985,18 @@ re-checked since; the workarounds still pass the tests.
     answer (DS-4); the written typings are in api-json's
     `sysx:mappingValues` only, which `GetElementProperties` does not
     expose. Updated the fixture notes, the test and MC-12's example.
+17. **Docs of `assume`/`require` constraint members are not exported**
+    (seen on the current checkout, 2026-12-03; detailed description in
+    `docs/opensysml-issues.md`). A `doc` written in the body of
+    `assume constraint … { doc /* … */ }` or `require constraint …` is
+    nowhere readable: the all-elements `Query` lists no `Documentation`
+    element owned by the constraint, `ElementProperties` answers
+    `documentation`, `ownedComment` and `ownedMember` empty, and the query
+    `documentation` property is `""`. A plain `constraint` in the same
+    requirement, an `attribute`, a constraint owned by a part and the
+    requirement's own `doc` all export theirs. The reflective layer supports
+    the read (`deriveElementDocumentation`); the element form does not
+    synthesize the `Documentation` elements. Workaround: none —
+    `sysml-requirement` (MC-26) shows an assumption's name alone, and reads
+    `Model.Docs` per assumption, so the docs appear without a change here
+    once the export includes them.

@@ -118,6 +118,7 @@ func Register(ctx context.Context, ad *asciidoctor.Asciidoctor, m *sysml.Model, 
 	registerValue(g, e)
 	registerView(g, e)
 	registerCatalog(g, e)
+	registerRequirement(g, e)
 	if err := g.Register(); err != nil {
 		return nil, fmt.Errorf("registering the sysml macros: %w", err)
 	}
@@ -142,6 +143,10 @@ type env struct {
 	// connIndex is the whole-model reverse index of ports to connections,
 	// made on first use, by conns (MC-23); nil until then.
 	connIndex *connIndex
+	// reqIdx is the whole-model reverse index of requirements to the
+	// satisfies asserting them and the requirements they derive from, made
+	// on first use, by reqs (MC-26); nil until then.
+	reqIdx *reqIndex
 }
 
 func newEnv(ctx context.Context, m *sysml.Model, pages Pages, warn Warn) *env {
