@@ -39,7 +39,7 @@ package UavDefinitions {
     part def <up> UavPart {
         rep language "asciidoc"
         /*
-        = sysml-name:[] (sysml-short-name:[])
+        = sysml-name:[]
 
         sysml-doc::[]
 

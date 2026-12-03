@@ -14,7 +14,7 @@ package Payloads {
         */
         rep language "asciidoc"
         /*
-        = sysml-name:[] (sysml-short-name:[])
+        = sysml-name:[]
 
         sysml-doc::[]
 

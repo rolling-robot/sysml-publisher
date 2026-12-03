@@ -35,7 +35,7 @@ library package Adoc {
 		doc /* The adoc skeleton of a part's page. */
 		rep language "asciidoc"
 		/*
-		= sysml-name:[] (sysml-short-name:[])
+		= sysml-name:[]
 
 		sysml-doc::[]
 
@@ -49,7 +49,7 @@ library package Adoc {
 		doc /* The adoc skeleton of an action's page. */
 		rep language "asciidoc"
 		/*
-		= sysml-name:[] (sysml-short-name:[])
+		= sysml-name:[]
 
 		sysml-doc::[]
 
