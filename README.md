@@ -189,6 +189,9 @@ page documents itself without the model writing any representation:
 #adoc part powerPack : Battery;   // powerPack's page shows the skeleton
 ```
 
+The example uses it: the UAV's power and payload interfaces, and its three
+requirements, are documented with `#adoc` alone.
+
 Run it and open the result:
 
 ```sh
@@ -199,11 +202,17 @@ xdg-open site/index.html              # or open it in any browser
 (Or run `sysml-publish -api local` and skip starting the service yourself:
 the tool starts one for the run and stops it after.)
 
-You get 61 pages, one per documented element plus the empty package ancestors,
+You get 75 pages, one per documented element plus the empty package ancestors,
 arranged as the model's containment tree:
 
 - `site/UavDefinitions/UavPart/index.html`, titled "UavPart (up)": the
   definition whose representation every part inherits.
+- `site/System/uavSystem/uav/becPower/index.html`: a power interface
+  documented by `#adoc` alone — the library's interface skeleton, its two
+  ends linked to their pages.
+- `site/System/flightEndurance/index.html`: a requirement documented by
+  `#adoc`: the skeleton composed of the requirement macros — satisfied by
+  `uav`, the `calmAir` assumption, and `missionDistance` derived from it.
 - `site/UavDefinitions/Battery/index.html`: the battery definition with its
   electrical data, and `site/System/uavSystem/uav/battery/index.html`: the
   same representation filled in for the part, with its metadata bindings.
@@ -401,9 +410,13 @@ site/
 │       │   ├── powerDistribution/index.html
 │       │   ├── bec/index.html
 │       │   ├── motorController/index.html
-│       │   └── payloadRadio/index.html
+│       │   ├── payloadRadio/index.html
+│       │   └── becPower/index.html  a power interface, documented by #adoc
 │       ├── remoteControl/index.html
-│       └── commandLink/index.html
+│       ├── commandLink/index.html
+│       ├── flightEndurance/index.html  a #adoc requirement
+│       ├── missionDistance/index.html
+│       └── rechargeTime/index.html
 ├── assets/                         asciidoctor.css, layout.css, sidebar.js,
 │                                   sort.js, and mermaid.min.js when a page
 │                                   shows a figure
@@ -501,10 +514,10 @@ requirement <'R-1'> cruiseRange {
 
         sysml-doc::[]
 
-        *Assumptions*
+        == Assumptions
         sysml-assumptions::[]
 
-        *Satisfied by*
+        == Satisfied by
         sysml-satisfied-by::[]
         */
     doc /* The vehicle shall cruise 135000 m. */
@@ -623,11 +636,11 @@ Everything the tool reports goes to stderr as log records (here for the UAV
 model, with the composite warning and one of the figure warnings):
 
 ```
-level=INFO msg="model loaded" folder=model files=6 elements=405 warnings=0 duration=3.224110373s
+level=INFO msg="model loaded" folder=model files=6 elements=433 warnings=0 duration=3.224110373s
 level=INFO msg="page written" element=System::uavSystem::uav::wing empty=false path=docs/example/System/uavSystem/uav/wing/index.html
 level=WARN msg="model/system.sysml:119: System::uavSystem::uav::wing: sysml-value:size[]: size is composite; shown as [composite]"
 level=WARN msg="model/definitions.sysml:66: UavDefinitions::UavPart: sysml-fig::[]: has no ports; a figure needs at least one"
-level=INFO msg="site published" pages=61 landing=docs/example/index.html duration=52.88812304s
+level=INFO msg="site published" pages=75 landing=docs/example/index.html duration=52.88812304s
 ```
 
 Exit status:

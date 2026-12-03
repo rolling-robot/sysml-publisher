@@ -10,7 +10,8 @@ import (
 )
 
 // The macro on the page's requirement and by target (MC-28). The // notes
-// in testdata/requirements state the expectations.
+// in testdata/requirements state the expectations. A satisfy usage is
+// no page to convert on since it asserts rather than documents (PG-7).
 func TestDerivedFrom(t *testing.T) {
 	tr, ad := setupFixture(t, "requirements")
 	t.Run("an escaped name in the list", func(t *testing.T) {
@@ -33,12 +34,6 @@ func TestDerivedFrom(t *testing.T) {
 	})
 	t.Run("nothing to derive from drops the line", func(t *testing.T) {
 		out := convert(t, tr, ad, "Model/req", "sysml-derived-from::[]")
-		if out != "" {
-			t.Errorf("output %q, want nothing: the macro line is dropped", out)
-		}
-	})
-	t.Run("a satisfy usage is no requirement to derive from", func(t *testing.T) {
-		out := convert(t, tr, ad, "Model/unnamed-3", "sysml-derived-from::[]")
 		if out != "" {
 			t.Errorf("output %q, want nothing: the macro line is dropped", out)
 		}

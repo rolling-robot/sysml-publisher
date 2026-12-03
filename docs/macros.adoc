@@ -934,10 +934,10 @@ package Rover {
 
 			sysml-doc::[]
 
-			*Assumptions*
+			== Assumptions
 			sysml-assumptions::[]
 
-			*Satisfied by*
+			== Satisfied by
 			sysml-satisfied-by::[]
 			*/
 		doc /* The rover shall traverse 20 km. */
@@ -953,7 +953,7 @@ package Rover {
 
 			sysml-doc::[]
 
-			*Derived from*
+			== Derived from
 			sysml-derived-from::[]
 			*/
 		doc /* The rover shall drive 500 m per sol. */
@@ -969,7 +969,8 @@ package Rover {
 ----
 
 The page of `range` shows: the heading "Range"; "The rover shall traverse
-20 km."; *Assumptions* with "massKnown: The mass is known to 1 kg."; and
-*Satisfied by* with `battery`, each name linked to its page. On
-`dailyRange`'s page, *Derived from* shows `range` instead. Leave a section
+20 km."; an *Assumptions* section with "massKnown: The mass is known to
+1 kg."; and a *Satisfied by* section with `battery`, each name linked to
+its page. On `dailyRange`'s page, the *Derived from* section shows `range`
+instead. Leave a section
 out by not writing its macro, order them, and interleave your own prose.

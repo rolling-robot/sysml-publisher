@@ -123,7 +123,9 @@
   =type= answer, which carries what a usage inherits through subsetting
   implied by =#adoc= and its kind. A definition's implied subclassification
   is visible in no read yet (AGENTS.md §13), so an annotated definition
-  inherits nothing until the export includes it.
+  inherits nothing until the export includes it. A satisfy usage is
+  skipped by the walk: it asserts its requirement rather than documenting
+  it, so the requirement's skeleton does not give it a page of its own.
 - PG-8 :: The title of a documented element's page shall be the AsciiDoc
   document title (the ~= Title~ header line) that Asciidoctor produces for
   the first of the page's representations, in page order (PG-2), that has

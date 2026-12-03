@@ -68,16 +68,16 @@ library package Adoc {
 
 		sysml-doc::[]
 
-		*Derived from*
+		== Derived from
 		sysml-derived-from::[]
 
-		*Satisfied by*
+		== Satisfied by
 		sysml-satisfied-by::[]
 
-		*Assumptions*
+		== Assumptions
 		sysml-assumptions::[]
 
-		*Derived requirements*
+		== Derived requirements
 		sysml-derives::[]
 		*/
 	}

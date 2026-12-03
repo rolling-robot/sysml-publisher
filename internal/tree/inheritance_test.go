@@ -37,6 +37,17 @@ func TestSemanticMetadataInheritance(t *testing.T) {
 		}
 	})
 
+	t.Run("a satisfy usage takes no page from the skeleton", func(t *testing.T) {
+		// The satisfy references the annotated requirement r, so its
+		// derived type would carry AdocRequirement; the walk skips it
+		// (PG-7).
+		for _, n := range tr.Pages {
+			if n.Unnamed {
+				t.Errorf("unnamed page %q: the satisfy got one from the skeleton", n.Dir)
+			}
+		}
+	})
+
 	t.Run("an annotated definition gets no representation and no page yet", func(t *testing.T) {
 		// PD's implied subclassification of AdocPart exports nowhere
 		// (AGENTS.md §13), so it keeps no representation; an element with

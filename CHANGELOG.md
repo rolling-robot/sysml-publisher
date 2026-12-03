@@ -13,7 +13,9 @@
   representation, so an annotated element's page shows the skeleton without
   the model writing any representation of its own. A definition's implied
   subclassification exports nowhere yet (AGENTS.md §13, 20), so an annotated
-  definition gets no skeleton until the export answers it.
+  definition gets no skeleton until the export answers it. The example
+  model's power and payload interfaces and its three requirements are
+  documented with `#adoc` alone.
 ### Changed
 - The inheritance walk follows the API's derived `type` answer in addition
   to the owned specializations (PG-7): a usage's `type` carries the types

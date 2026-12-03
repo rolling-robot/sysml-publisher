@@ -168,12 +168,20 @@ func (b *builder) collectReps() error {
 // collectInherited finds the usages and definitions that inherit AsciiDoc
 // representations: no query asks "what specializes X" across subsetting
 // and redefinition (AGENTS.md §13), so each one's generals are followed.
+// A satisfy usage is skipped: it asserts its requirement rather than
+// documenting it, and would otherwise take a page of its own showing the
+// requirement's skeleton, reached through the reference the shorthand
+// writes (`satisfy req;`); its relationships are the requirement macros'
+// to show, on the requirement's page (PG-7).
 func (b *builder) collectInherited() error {
 	types, err := b.m.Query(b.ctx, opensysml.Query{Where: opensysml.InstanceOf("Usage", "Definition")})
 	if err != nil {
 		return err
 	}
 	for _, e := range types {
+		if e.Type == "SatisfyRequirementUsage" {
+			continue
+		}
 		id, err := b.id(e)
 		if err != nil {
 			return err

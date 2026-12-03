@@ -19,11 +19,13 @@ func TestSatisfiedBy(t *testing.T) {
 		if got := paragraphs(out); !reflect.DeepEqual(got, want) {
 			t.Errorf("paragraphs = %q\nwant %q", got, want)
 		}
-		// The satisfying parts link to their pages (MC-18).
-		for _, href := range []string{`<a href="../a/index.html">a</a>`, `<a href="../probe/index.html">probe</a>`} {
-			if !strings.Contains(out, href) {
-				t.Errorf("output %q lacks the link %q", out, href)
-			}
+		// The satisfying parts link to their pages (MC-18); `probe` has no
+		// page (it documents nothing but the satisfy), so it shows as text.
+		if !strings.Contains(out, `<a href="../a/index.html">a</a>`) {
+			t.Errorf("output %q lacks the link to a's page", out)
+		}
+		if strings.Contains(out, `<a href="../probe/index.html">`) {
+			t.Errorf("output %q links probe, which has no page", out)
 		}
 	})
 	t.Run("a requirement with no relationships drops the line", func(t *testing.T) {

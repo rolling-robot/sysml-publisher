@@ -19,6 +19,10 @@ package Model {
 		part p1;
 		part p2;
 		#adoc interface i connect p1 to p2;
+
+		// A satisfy asserts its requirement: the requirement's skeleton
+		// gives it no page (PG-7).
+		satisfy r;
 	}
 
 	// An unannotated usage typed by an adoc definition: it inherits the

@@ -4,6 +4,7 @@ package System {
     private import UavDefinitions::*;
     private import Views::*;
     private import StandardViewDefinitions::*;
+    private import Adoc::*;
 
     part <us> uavSystem {
         doc /*
@@ -380,23 +381,23 @@ package System {
                 attribute :>> gain = 5;
             }
 
-            interface batteryPower connect (battery.powerOut, powerDistribution.battery);
+            #adoc interface batteryPower connect (battery.powerOut, powerDistribution.battery);
 
-            interface becPower connect (powerDistribution.bec, bec.powerIn);
+            #adoc interface becPower connect (powerDistribution.bec, bec.powerIn);
 
-            interface motorControllerPower connect (powerDistribution.motorController, motorController.powerIn);
+            #adoc interface motorControllerPower connect (powerDistribution.motorController, motorController.powerIn);
 
-            interface motorPower connect (motorController.motor, motor.powerIn);
+            #adoc interface motorPower connect (motorController.motor, motor.powerIn);
 
-            interface flightControllerPower connect (bec.flightController, flightController.powerIn);
+            #adoc interface flightControllerPower connect (bec.flightController, flightController.powerIn);
 
-            interface imuPower connect (bec.imu, imu.powerIn);
+            #adoc interface imuPower connect (bec.imu, imu.powerIn);
 
-            interface gpsPower connect (bec.gps, gps.powerIn);
+            #adoc interface gpsPower connect (bec.gps, gps.powerIn);
 
-            interface payloadRadioPower connect (bec.payloadRadio, payloadRadio.powerIn);
+            #adoc interface payloadRadioPower connect (bec.payloadRadio, payloadRadio.powerIn);
 
-            interface payloadPower connect (bec.payload, payloadBay.payload.powerIn);
+            #adoc interface payloadPower connect (bec.payload, payloadBay.payload.powerIn);
 
             interface canBusLink connect (flightController.can, imu.can, gps.can, payloadRadio.can, motorController.can) {
                 rep language "asciidoc"
@@ -417,9 +418,15 @@ package System {
                 */
             }
 
-            interface payloadDataLink connect (payloadBay.payload.data, payloadRadio.data);
+            #adoc interface payloadDataLink connect (payloadBay.payload.data, payloadRadio.data);
 
-            interface payloadRfLink connect (payloadRadio.rf, dataAntenna.rf);
+            #adoc interface payloadRfLink connect (payloadRadio.rf, dataAntenna.rf);
+
+            /* The UAV satisfies the endurance and mission-distance
+             * requirements, the battery the recharge time. */
+            satisfy flightEndurance;
+            satisfy missionDistance;
+            satisfy rechargeTime by battery;
 
             view avionicsInterfaces {
                 expose uav;
@@ -561,4 +568,32 @@ package System {
             render asElementTable;
         }
     }
+
+    /* The requirements the UAV system shall meet, documented with #adoc:
+     * each page is the AdocRequirement skeleton, the requirement
+     * relationship macros composed. flightEndurance and missionDistance
+     * are satisfied by the UAV; rechargeTime by its battery. */
+
+    #adoc requirement flightEndurance {
+        doc /* The UAV shall stay airborne for at least 90 minutes on one
+             * battery charge. */
+        assume constraint calmAir {
+            doc /* The endurance holds in calm air, with no wind. */
+        }
+    }
+
+    #adoc requirement missionDistance {
+        doc /* The UAV shall cover at least 135 km in one mission without
+             * landing. */
+    }
+
+    #adoc requirement rechargeTime {
+        doc /* The UAV shall recharge its battery for the next mission
+             * within one hour. */
+    }
+
+    /* The mission distance derives from the flight endurance: the range
+     * follows from the endurance and the cruise speed. */
+    connection enduranceToRange : DerivationConnections::Derivation
+        connect flightEndurance to missionDistance;
 }
