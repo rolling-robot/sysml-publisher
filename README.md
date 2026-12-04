@@ -462,8 +462,7 @@ the element that owns the representation.
 | `sysml-derives::[<requirement>][]` | block | the requirements derived from it |
 | `sysml-satisfied-by::[<requirement>][]` | block | what satisfies it: each `satisfy`'s `by` feature, else the part the satisfy belongs to |
 | `sysml-satisfies::[<element>][]` | block | the reverse: the requirements the element satisfies, each with its documentation (`doc=false` hides it) |
-| `sysml-assumptions::[<requirement>][]` | block | its `assume constraint` members, as `name: doc` |
-| `sysml-catalog::[]` | block | on a view's page, a table of the elements the view exposes that carry the view's filter metadata: a Name column and one per metadata attribute |
+| `sysml-assumptions::[<requirement>][]` | block | its `assume constraint` members, as `name: doc` || `sysml-catalog::[]` | block | on a view's page, a table of the elements the view exposes that carry the view's filter metadata: a Name column and one per metadata attribute |
 | `sysml-iface-ends::[<interface>][depth=<n>\|all][name=short\|long]` | block | the ends of an interface or connection, source first: `engine.air`; `depth` shows the last n segments of the port's qualified path (`engine::air`), `all` all of it; `name=long` names each segment by its name (short names are the default) |
 | `sysml-ifaces::[<element>][name=short\|long]` | block | the interfaces and connections the element's ports are on: `i1 -> y`, or `i3 -> y, z` for the other parts |
 | `sysml-metadata-table::<metadata def>[]` | block | a table of that metadata's attributes on the element |
@@ -475,6 +474,15 @@ Without a target, `sysml-name`, `sysml-qualified-name`, `sysml-short-name`,
 `sysml-doc`, `sysml-rep` and the four requirement macros describe the page's
 element; give them an element (`sysml-name:battery[]`,
 `sysml-doc::UavDefinitions::UavPart[]`) to describe that one instead.
+
+The eight list macros — `sysml-members-list`, `sysml-iface-ends`,
+`sysml-ifaces`, `sysml-derived-from`, `sysml-derives`, `sysml-satisfied-by`,
+`sysml-satisfies` and `sysml-assumptions` — also take a `rep` attribute
+(first positional: `sysml-members-list::[adoc]`): each list item's text is
+then the item element's representation in that language, read as inline
+AsciiDoc — its own representation, else the nearest inherited one; an
+element without one keeps the default item text, and the macro warns. On
+`sysml-satisfies`, `rep` overrides `doc`.
 Where a macro takes an element, name it as SysML would: by qualified name,
 by a name relative to the page's element, or by a name only one element has;
 short names work in every part of a name (`UavDefinitions::up` for

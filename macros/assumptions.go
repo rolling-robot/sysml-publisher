@@ -21,7 +21,7 @@ const Assumptions = "sysml-assumptions"
 const AssumptionsRole = "sysml-assumptions"
 
 func registerAssumptions(g *asciidoctor.ExtensionGroup, e *env) {
-	block(g, e, Assumptions, nil, nil,
+	block(g, e, Assumptions, &asciidoctor.MacroOptions{PositionalAttributes: []string{"rep"}}, repWritten,
 		func(c call[asciidoctor.StructuralNode]) (asciidoctor.StructuralNode, error) {
 			id, err := reqTarget(c, e)
 			if err != nil {
@@ -31,15 +31,29 @@ func registerAssumptions(g *asciidoctor.ExtensionGroup, e *env) {
 			if err != nil {
 				return nil, err
 			}
+			rep := repOf(c.attrs)
 			var items []string
 			for _, a := range assumed.Refs("assumedConstraint") {
-				text, err := e.assumptionText(a.ID)
+				def, err := e.assumptionText(a.ID)
 				if err != nil {
 					return nil, err
 				}
-				if text != "" {
-					items = append(items, passthrough(text))
+				var text string
+				if rep.enabled() {
+					if text, err = rep.text(e, a.ID); err != nil {
+						return nil, err
+					}
+					if text == "" {
+						rep.missed()
+					}
 				}
+				if text == "" {
+					if def == "" {
+						continue // nothing at all: not listed, and not missed
+					}
+					text = passthrough(def)
+				}
+				items = append(items, text)
 			}
 			if len(items) == 0 {
 				return nil, nil // nothing to list; the macro line is dropped
@@ -54,6 +68,9 @@ func registerAssumptions(g *asciidoctor.ExtensionGroup, e *env) {
 					return nil, err
 				}
 				list.AddItem(li)
+			}
+			if msg := rep.warning(); msg != "" {
+				e.warn(Warning{Page: c.page.qualifiedName, Macro: c.macro, Message: msg})
 			}
 			return list, nil
 		})

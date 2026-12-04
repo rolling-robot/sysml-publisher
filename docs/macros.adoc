@@ -220,6 +220,57 @@ part's name and the list as real markup. On the page of another element,
 `sysml-rep::Manual[adoc]` shows the same, with the name describing that
 page's element.
 
+[[rep-attribute]]
+== The rep attribute of the list macros
+
+The eight list macros — `sysml-members-list`, `sysml-iface-ends`,
+`sysml-ifaces`, `sysml-derived-from`, `sysml-derives`,
+`sysml-satisfied-by`, `sysml-satisfies` and `sysml-assumptions` — take an
+attribute `rep` naming a representation language, written named
+(`sysml-members-list::[rep=adoc]`) or as the first positional one
+(`sysml-members-list::[adoc]`). With it, each list item's text is the
+representation in that language of the element the item is of — the
+member, the feature an end connects, the connection, the listed
+requirement or satisfier, the assumption — read as inline AsciiDoc, like
+the inline `sysml-rep` inserts a body: the body's markup — bold,
+monospace, links — is processed, its literal text stays escaped, and the
+`sysml-*` inline macros in it run. They describe the *page's* element, as
+in any representation; an item's body names its own element by the
+element's name.
+
+The item element's own representations come first; none, the nearest
+inherited ones — its specializations breadth first, nearest first. This is
+how `#adoc` members show their library representation. An element with no
+representation in the language, own or inherited, keeps its default item
+text, and the macro warns once, saying how many items fell back; a
+language no item has warns that none has a representation in it. Without
+`rep` the lists are as each macro gives them.
+
+On `sysml-satisfies`, `rep` overrides `doc`: the documentation attribute
+is ignored — not validated — and a fallback item shows the requirement's
+documentation as without it.
+
+Example:
+
+[source,sysml]
+----
+package Wheels {
+    part def Wheel {
+        rep language "adoc" /* *round* and a < b */
+    }
+    part def Frame;
+    part w : Wheel;
+    part f : Frame;
+}
+----
+
+On the page of `Wheels`, `sysml-members-list::[adoc]` lists
+`*round* and a < b` processed (`<strong>round</strong> and a &lt; b`), the
+name `Frame`, the inherited representation for `w`, and `f (Frame)` — and
+warns that 2 of 4 items have no representation in language "adoc".
+`sysml-members-list::[rep=java]` warns that no list item has a
+representation in language "java" and lists all members as without `rep`.
+
 == sysml-qualified-name
 
 Inline macro. Replaced by the qualified name of the page's element, written as
@@ -330,7 +381,8 @@ An empty list gives nothing: the macro line is dropped. The list has the role
 
 Syntax:: `sysml-members-list::[]`, `sysml-members-list::<element>[]`,
 `sysml-members-list::<kind>[]`
-Attributes:: none
+Attributes:: `rep` (also the first positional attribute): the language
+whose representation each item shows, see <<rep-attribute>>
 
 Example:
 
@@ -411,8 +463,9 @@ uses the name.
 Syntax:: `sysml-iface-ends::[]`, `sysml-iface-ends::<element>[]`,
 `sysml-iface-ends::<element>[depth=<n>|all]`,
 `sysml-iface-ends::<element>[name=short|long]`
-Attributes:: `depth` (also the first positional attribute): a positive
-number or `all`; `name`: `short` or `long`
+Attributes:: `depth`: a positive number or `all`, also the second
+positional attribute (`[adoc, 2]`) since `rep` took the first
+(<<rep-attribute>>); `name`: `short` or `long`
 
 Example:
 
@@ -462,7 +515,9 @@ else its name; `long` always uses the name.
 
 Syntax:: `sysml-ifaces::[]`, `sysml-ifaces::<element>[]`,
 `sysml-ifaces::<element>[name=short|long]`
-Attributes:: `name`: `short` or `long`
+Attributes:: `name`: `short` or `long`; `rep` (also the first positional
+attribute): the language whose representation each item shows, see
+<<rep-attribute>>
 
 Example:
 
@@ -883,6 +938,10 @@ requirement the target names (`sysml-satisfied-by::range[]`), read as for
 not a requirement, fails the macro (<<failures>>). An empty list drops the
 macro line, so a requirement without a relationship shows nothing there.
 
+All of them take the `rep` attribute (see <<rep-attribute>>): each item's
+text is then the listed requirement's or satisfier's representation in
+that language, read as inline AsciiDoc, instead of the linked name.
+
 === sysml-derived-from
 
 Block macro, on a line of its own. The requirements this one derives from:
@@ -892,6 +951,8 @@ whose target end is it. Every name links to its element's page when it has
 one.
 
 Syntax:: `sysml-derived-from::[]`, `sysml-derived-from::<requirement>[]`
+Attributes:: `rep` (also the first positional attribute), see
+<<rep-attribute>>
 
 === sysml-derives
 
@@ -900,6 +961,8 @@ one: the target ends of the derivation connections whose source end is it.
 Every name links to its element's page when it has one.
 
 Syntax:: `sysml-derives::[]`, `sysml-derives::<requirement>[]`
+Attributes:: `rep` (also the first positional attribute), see
+<<rep-attribute>>
 
 === sysml-satisfied-by
 
@@ -910,6 +973,8 @@ none (`satisfy req;` inside `part probe`). Every name links to its
 element's page when it has one.
 
 Syntax:: `sysml-satisfied-by::[]`, `sysml-satisfied-by::<requirement>[]`
+Attributes:: `rep` (also the first positional attribute), see
+<<rep-attribute>>
 
 === sysml-satisfies
 
@@ -923,12 +988,20 @@ documentation follows the name as escaped plain text. Any element can
 satisfy, so the target need not be a requirement.
 
 By default the documentation is shown; the `doc=false` attribute leaves it
-off, leaving the name alone. The attribute is also taken positionally
-(`sysml-satisfies::uav[false]`); a value that is neither `true` nor `false`
-fails the macro.
+off, leaving the name alone. A value that is neither `true` nor `false`
+fails the macro. The `rep` attribute (see <<rep-attribute>>) overrides
+`doc`: each item's text is then the requirement's representation in that
+language, an item without one falls back to the default text with the
+documentation, and an overridden `doc` value is ignored — not validated.
+Without `rep`, `doc` is also taken as the second positional attribute
+(`sysml-satisfies::uav[adoc, false]` names the language `adoc` and leaves
+`doc` unset); the first positional one is `rep`.
 
 Syntax:: `sysml-satisfies::[]`, `sysml-satisfies::<element>[]`,
 `sysml-satisfies::<element>[[doc=false]]`
+Attributes:: `rep` (also the first positional attribute), see
+<<rep-attribute>>; without `rep`: `doc` (`true` or `false`, also the
+second positional attribute)
 
 === sysml-assumptions
 
@@ -942,6 +1015,8 @@ constraint members, so an assumption currently shows its name alone; the
 documentation appears when the export includes it.
 
 Syntax:: `sysml-assumptions::[]`, `sysml-assumptions::<requirement>[]`
+Attributes:: `rep` (also the first positional attribute), see
+<<rep-attribute>>
 
 === A requirement's page composed of the macros
 

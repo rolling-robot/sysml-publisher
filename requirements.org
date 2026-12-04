@@ -285,6 +285,8 @@ Rules every AsciiDoc macro of the tool follows; AM-1 is the first macro.
   - A target that is neither an element nor a kind, or that several
     elements answer to, shall fail the macro (MC-19).
   - An empty list gives nothing.
+  - With the =rep= attribute (MC-33) each item's text shall be the
+    member's representation in that language instead.
 - MC-13 :: The block macro =sysml-metadata-table::<metadata def>[]= shall be
   replaced by a table of the attributes of that metadata on the page's
   element (MC-2): one row per attribute of the metadata def and of its
@@ -358,7 +360,8 @@ Rules every AsciiDoc macro of the tool follows; AM-1 is the first macro.
   its name only. The source end (the end named =source=, as in =connect a to b=
   and =connect (a, b)=) shall come first, the other ends in declaration
   order. An element without ends shall fail the macro (MC-19).
-  The attribute =depth= (=[depth=2]= or =[2]=) shall choose how much of the
+  The attribute =depth= (=[depth=2]=, or the second positional one
+  (=[adoc, 2]=) since =rep= took the first, MC-33) shall choose how much of the
   connected feature's path is shown: its qualified path (the owners of the
   feature chain's first element, then the chain), cut to its last =depth=
   segments and joined by =::= (1: =air=, 2: =engine::air=), or the whole
@@ -370,6 +373,9 @@ Rules every AsciiDoc macro of the tool follows; AM-1 is the first macro.
   default) its short name when it has one, else its name; =long= always the
   name. A value other than =short= or =long= shall fail the macro
   (MC-19).
+  With the =rep= attribute (MC-33) each item's text shall be the connected
+  feature's representation in that language instead; =depth= is the second
+  positional attribute then (=[adoc, 2]=), named =depth= as before.
 - MC-18 :: The text of =sysml-name=, =sysml-short-name= and
   =sysml-qualified-name= (MC-8, MC-9, MC-11) shall link to the page of the
   element it describes when that element has a page (PG-1, PG-6), with a
@@ -427,7 +433,9 @@ Rules every AsciiDoc macro of the tool follows; AM-1 is the first macro.
   with no owned ports, or with none that any connection references, drops the
   macro line (MC-12). The =name= attribute says how each part is named,
   =short= (the default) using its short name when it has one, =long= always
-  its name; a value other than the two fails the macro (MC-19). The model is
+  its name; a value other than the two fails the macro (MC-19). With the
+  =rep= attribute (MC-33) each item's text shall be the connection's
+  representation in that language instead. The model is
   searched once, a reverse index of ports to connections built on first use
   and shared by every page (MC-3). A target naming no element, or that is
   not part-like, fails the macro (MC-19).
@@ -508,13 +516,17 @@ Rules every AsciiDoc macro of the tool follows; AM-1 is the first macro.
   element, each linked to its page (MC-18). Without a target the page's
   element is used, named as MC-15 says. An empty list drops the macro line
   (MC-12); a target that names no element, or that is not a requirement,
-  fails the macro (MC-19).
+  fails the macro (MC-19). With the =rep= attribute (MC-33) each item's
+  text shall be the listed requirement's representation in that language
+  instead.
 - MC-29 :: The block macro =sysml-derives::[<element>][]= shall be replaced
   by a bullet list of the requirements derived from the element: the target
   ends of the derivation connections whose source end is the element, each
   linked to its page (MC-18). Without a target the page's element is used
   (MC-15). An empty list drops the macro line (MC-12); a target that names
-  no element, or that is not a requirement, fails the macro (MC-19).
+  no element, or that is not a requirement, fails the macro (MC-19). With
+  the =rep= attribute (MC-33) each item's text shall be the listed
+  requirement's representation in that language instead.
 - MC-30 :: The block macro =sysml-satisfied-by::[<element>][]= shall be
   replaced by a bullet list of what satisfies the element: for every
   =SatisfyRequirementUsage= of the whole model whose =satisfiedRequirement=
@@ -522,7 +534,9 @@ Rules every AsciiDoc macro of the tool follows; AM-1 is the first macro.
   the satisfy when no =by= is written (`satisfy req;` in a part), each
   linked to its page (MC-18). Without a target the page's element is used
   (MC-15). An empty list drops the macro line (MC-12); a target that names
-  no element, or that is not a requirement, fails the macro (MC-19).
+  no element, or that is not a requirement, fails the macro (MC-19). With
+  the =rep= attribute (MC-33) each item's text shall be the satisfier's
+  representation in that language instead.
 - MC-31 :: The block macro =sysml-assumptions::[<element>][]= shall be
   replaced by a bullet list of the element's =assumedConstraint=, each as
   its name, a colon and its documentation as escaped plain text, the
@@ -530,7 +544,11 @@ Rules every AsciiDoc macro of the tool follows; AM-1 is the first macro.
   readable documentation, nothing and no item when it has neither. Without
   a target the page's element is used (MC-15). A list with no items drops
   the macro line (MC-12); a target that names no element, or that is not a
-  requirement, fails the macro (MC-19).
+  requirement, fails the macro (MC-19). With the =rep= attribute (MC-33)
+  each item's text shall be the assumption's representation in that
+  language instead, an assumption with no representation falling back to
+  its name; an assumption with neither representation nor name gives no
+  item.
   The satisfies and the derivation connections of MC-28..MC-30 are found by
   searching the model once, a reverse index of requirements to satisfies
   and derivation ends built on first use and shared by every page (MC-3).
@@ -543,12 +561,39 @@ Rules every AsciiDoc macro of the tool follows; AM-1 is the first macro.
   requirement with no name shows its documentation alone, one with no
   readable documentation its name alone. The documentation is shown by
   default and left off by the =doc=false= attribute, written named
-  (=[doc=false]=) or as the first positional one (=[false]=); a =doc= value
-  that is neither =true= nor =false= fails the macro (MC-19). Without a
-  target the page's element is used (MC-15). Any element can satisfy, so
-  the target is not checked to be a requirement. An empty list drops the
+  (=[doc=false]=) or, since the =rep= attribute took the first positional
+  one (MC-33), as the second positional one (=[adoc, false]=); a =doc=
+  value that is neither =true= nor =false= fails the macro (MC-19). With
+  the =rep= attribute each item's text shall be the requirement's
+  representation in that language instead (MC-33); =rep= overrides =doc=:
+  an overridden =doc= attribute is ignored and not validated, and a
+  fallback item shows the documentation as without it. Without a target
+  the page's element is used (MC-15). Any element can satisfy, so the
+  target is not checked to be a requirement. An empty list drops the
   macro line (MC-12); a target that names no element fails the macro
   (MC-19). The requirements come from the same shared index (MC-3).
+- MC-33 :: The block macros =sysml-members-list= (MC-12), =sysml-iface-ends=
+  (MC-17), =sysml-ifaces= (MC-23), =sysml-derived-from= (MC-28),
+  =sysml-derives= (MC-29), =sysml-satisfied-by= (MC-30),
+  =sysml-assumptions= (MC-31) and =sysml-satisfies= (MC-32) take an
+  attribute =rep= naming a representation language, written named
+  (=[rep=adoc]=) or as the first positional one (=[adoc]=). With =rep=,
+  each list item's text shall be the representation in that language of
+  the element the item is of — the member (MC-12), the feature an end
+  connects (MC-17), the connection (MC-23), the listed requirement or
+  satisfier (MC-28..MC-30), the assumption (MC-31), the requirement
+  (MC-32) — read as inline AsciiDoc like =sysml-rep= inserts a body
+  (MC-16): the list item's own substitutions process the body's markup,
+  escape its literal text and run the =sysml-*= inline macros in it, which
+  describe the page's element (MC-5), not the item's. The element's own
+  representations come first; none, the nearest inherited ones: its
+  specializations breadth first, nearest first, each once (PG-7's walk).
+  An element with no representation in the language, own or inherited,
+  falls back to the item's default text (MC-12, MC-17, MC-23, MC-28..MC-32
+  as without =rep=), and the macro shall warn once (MC-19, MC-7), saying
+  how many items fell back; a language no item has warns that none has a
+  representation in it. Without =rep= the lists are as MC-12, MC-17,
+  MC-23 and MC-28..MC-32 give them.
 * Open questions
 - TBD-9 :: (Decided: 3, behind the interface macros.Views, with =dot
   -Tsvg= for the layout as in 1; MC-21.)

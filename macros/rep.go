@@ -72,15 +72,9 @@ func repBodies[P asciidoctor.Node](c call[P], e *env, hint string) ([]string, st
 			return nil, "", err
 		}
 	}
-	reps, err := e.m.Representations(e.ctx, id)
+	bodies, err := ownReps(e, id, language)
 	if err != nil {
 		return nil, "", err
-	}
-	var bodies []string
-	for _, r := range reps {
-		if strings.EqualFold(r.Language, language) {
-			bodies = append(bodies, strings.TrimSpace(r.Body))
-		}
 	}
 	if len(bodies) == 0 {
 		return nil, "", fmt.Errorf("%s has no representation in language %q", name, language)
@@ -88,11 +82,143 @@ func repBodies[P asciidoctor.Node](c call[P], e *env, hint string) ([]string, st
 	return bodies, name, nil
 }
 
+// ownReps are the bodies of the element's own representations in the
+// language, in declaration order, each trimmed.
+func ownReps(e *env, id, language string) ([]string, error) {
+	reps, err := e.m.Representations(e.ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	var bodies []string
+	for _, r := range reps {
+		if strings.EqualFold(r.Language, language) {
+			bodies = append(bodies, strings.TrimSpace(r.Body))
+		}
+	}
+	return bodies, nil
+}
+
 // repLanguage is the language attribute of a sysml-rep macro, unescaped
 // (inline macros run after special characters are escaped) and trimmed.
 func repLanguage(attrs map[string]any) string {
-	language, _ := attrs["language"].(string)
+	return attrLanguage(attrs, "language")
+}
+
+// repAttr is the rep attribute of a list macro (MC-33), unescaped and
+// trimmed; "" when the macro has none.
+func repAttr(attrs map[string]any) string {
+	return attrLanguage(attrs, "rep")
+}
+
+// attrLanguage is an attribute naming a representation language, unescaped
+// and trimmed.
+func attrLanguage(attrs map[string]any, key string) string {
+	language, _ := attrs[key].(string)
 	return strings.TrimSpace(html.UnescapeString(language))
+}
+
+// repWritten is the written form of a list macro whose only attribute is
+// rep: the macro as written, the language when given, [] otherwise.
+func repWritten(name, sep, target string, attrs map[string]any) string {
+	attrsText := "[]"
+	if language := repAttr(attrs); language != "" {
+		attrsText = "[" + language + "]"
+	}
+	return name + sep + target + attrsText
+}
+
+// repItems is the rep attribute of a list macro (MC-33): the language whose
+// representation each list item's text comes from, interpreted as inline
+// AsciiDoc like sysml-rep inserts a body (MC-16) — the list item's own
+// substitutions do the interpreting, so the text is the bodies raw. An item
+// whose element has no representation in the language, own or inherited,
+// falls back to the item's default text, and the macro warns once.
+type repItems struct {
+	language string // "" when the macro has no rep attribute
+	found    int    // items whose text came from a representation
+	missing  int    // items that fell back to their default text
+}
+
+// repOf is the macro call's rep attribute.
+func repOf(attrs map[string]any) *repItems {
+	return &repItems{language: repAttr(attrs)}
+}
+
+// enabled is whether the macro has a rep attribute naming a language.
+func (r *repItems) enabled() bool { return r.language != "" }
+
+// text is the list item's text from the element's representations in the
+// language: the bodies joined, raw, for the list item to substitute with
+// its normal substitutions — the reading sysml-rep gives a body (MC-16).
+// The answer is "" when the element has none: the caller falls back to the
+// item's default text and says so with missed.
+func (r *repItems) text(e *env, id string) (string, error) {
+	bodies, err := r.bodies(e, id)
+	if err != nil {
+		return "", err
+	}
+	if len(bodies) == 0 {
+		return "", nil
+	}
+	r.found++
+	return strings.Join(bodies, "\n"), nil
+}
+
+// missed says the item fell back to its default text, for the warning.
+func (r *repItems) missed() { r.missing++ }
+
+// warning is what the macro warns when items fell back (MC-19, MC-7),
+// nothing when every item asked came from a representation or none did.
+func (r *repItems) warning() string {
+	switch {
+	case r.missing == 0:
+		return ""
+	case r.found == 0:
+		return fmt.Sprintf("no list item has a representation in language %q", r.language)
+	default:
+		return fmt.Sprintf("%d of %d list items have no representation in language %q",
+			r.missing, r.found+r.missing, r.language)
+	}
+}
+
+// bodies are the element's representations in the language, own ones first;
+// none, the nearest inherited ones: its specializations breadth first,
+// nearest first, each once, the first reached element with one in the
+// language giving its bodies (PG-7's walk; Generals stops at library
+// elements without reading them, AGENTS §13, 13). OpenSysML rejects
+// specialization cycles; the visited set keeps the walk safe regardless.
+func (r *repItems) bodies(e *env, id string) ([]string, error) {
+	bodies, err := ownReps(e, id, r.language)
+	if err != nil || len(bodies) > 0 {
+		return bodies, err
+	}
+	seen := map[string]bool{id: true}
+	frontier := []string{id}
+	for len(frontier) > 0 {
+		var next []string
+		for _, id := range frontier {
+			generals, err := e.m.Generals(e.ctx, id)
+			if err != nil {
+				return nil, err
+			}
+			for _, gen := range generals {
+				if seen[gen] {
+					continue
+				}
+				seen[gen] = true
+				bodies, err := ownReps(e, gen, r.language)
+				if err != nil {
+					return nil, err
+				}
+				if len(bodies) > 0 {
+					return bodies, nil
+				}
+				next = append(next, gen)
+			}
+		}
+		frontier = next
+	}
+	return nil, nil
 }
 
 // registerRepBlock registers the block macro sysml-rep::[<element>][<language>],

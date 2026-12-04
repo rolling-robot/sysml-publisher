@@ -145,7 +145,7 @@ func TestIfaceEndsDepth(t *testing.T) {
 	}{
 		{"no depth: as written", "sysml-iface-ends::i1[]", []string{"ex.p", "y.p"}},
 		{"depth 1: the port", "sysml-iface-ends::i1[depth=1]", []string{"p", "p"}},
-		{"depth as the positional attribute", "sysml-iface-ends::i1[1]", []string{"p", "p"}},
+		{"depth as the second positional attribute", "sysml-iface-ends::i1[rep=x, 1]", []string{"p", "p"}},
 		{"depth 2: part and port", "sysml-iface-ends::i1[depth=2]", []string{"ex :: p", "y :: p"}},
 		{"depth 3: the owner of the part too", "sysml-iface-ends::i1[depth=3]", []string{"sys :: ex :: p", "sys :: y :: p"}},
 		{"all: the qualified path", "sysml-iface-ends::i1[depth=all]", []string{"I :: sys :: ex :: p", "I :: sys :: y :: p"}},

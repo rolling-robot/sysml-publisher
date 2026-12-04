@@ -30,10 +30,19 @@ const IfaceEnds = "sysml-iface-ends"
 const IfaceEndsRole = "sysml-iface-ends"
 
 func registerIfaceEnds(g *asciidoctor.ExtensionGroup, e *env) {
-	block(g, e, IfaceEnds, &asciidoctor.MacroOptions{PositionalAttributes: []string{"depth"}},
+	block(g, e, IfaceEnds, &asciidoctor.MacroOptions{PositionalAttributes: []string{"rep", "depth"}},
 		func(name, sep, target string, attrs map[string]any) string {
 			attrsText := ""
-			if depth := ifaceDepth(attrs); depth != "" {
+			if language := repAttr(attrs); language != "" {
+				attrsText = "[rep=" + language
+				if depth := ifaceDepth(attrs); depth != "" {
+					attrsText += ", depth=" + depth
+				}
+				if nm := ifaceAttrs(attrs, "name"); nm != "" {
+					attrsText += ", name=" + nm
+				}
+				attrsText += "]"
+			} else if depth := ifaceDepth(attrs); depth != "" {
 				attrsText = "[depth=" + depth + "]"
 			} else if nm, _ := attrs["name"].(string); nm != "" {
 				attrsText = "[name=" + strings.TrimSpace(nm) + "]"
@@ -68,20 +77,36 @@ func registerIfaceEnds(g *asciidoctor.ExtensionGroup, e *env) {
 			if len(ends) == 0 {
 				return nil, fmt.Errorf("%s has no ends; name an interface or connection", name)
 			}
+			rep := repOf(c.attrs)
 			list, err := asciidoctor.CreateList(c.parent, "ulist", asciidoctor.Attributes{"role": IfaceEndsRole})
 			if err != nil {
 				return nil, err
 			}
 			for _, end := range ends {
-				text, err := endText(c.parent, c.page, end, e, depth, segName)
-				if err != nil {
-					return nil, err
+				var text string
+				if rep.enabled() && len(end.path) > 0 {
+					// The item's element is the feature the end connects:
+					// its path's leaf.
+					if text, err = rep.text(e, end.path[len(end.path)-1]); err != nil {
+						return nil, err
+					}
+					if text == "" {
+						rep.missed()
+					}
+				}
+				if text == "" {
+					if text, err = endText(c.parent, c.page, end, e, depth, segName); err != nil {
+						return nil, err
+					}
 				}
 				item, err := asciidoctor.CreateListItem(list, text)
 				if err != nil {
 					return nil, err
 				}
 				list.AddItem(item)
+			}
+			if msg := rep.warning(); msg != "" {
+				e.warn(Warning{Page: c.page.qualifiedName, Macro: c.macro, Message: msg})
 			}
 			return list, nil
 		})

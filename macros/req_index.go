@@ -51,7 +51,7 @@ func reqTarget(c call[asciidoctor.StructuralNode], e *env) (string, error) {
 // reqList builds the ulist: one item per id, linked to the element's page
 // when it has one and is not the page the macro is on (MC-18). No id, no
 // list: the macro line is dropped (MC-12).
-func reqList(c call[asciidoctor.StructuralNode], e *env, role string, ids []string) (asciidoctor.StructuralNode, error) {
+func reqList(c call[asciidoctor.StructuralNode], e *env, role string, ids []string, rep *repItems) (asciidoctor.StructuralNode, error) {
 	if len(ids) == 0 {
 		return nil, nil
 	}
@@ -60,15 +60,26 @@ func reqList(c call[asciidoctor.StructuralNode], e *env, role string, ids []stri
 		return nil, err
 	}
 	for _, id := range ids {
-		name, err := e.names.name(id)
-		if err != nil {
-			return nil, err
+		var text string
+		if rep.enabled() {
+			if text, err = rep.text(e, id); err != nil {
+				return nil, err
+			}
+			if text == "" {
+				rep.missed()
+			}
 		}
-		text, err := e.linkTo(c.parent, c.page.id, id, html.EscapeString(name))
-		if err != nil {
-			return nil, err
+		if text == "" {
+			name, err := e.names.name(id)
+			if err != nil {
+				return nil, err
+			}
+			if text, err = e.linkTo(c.parent, c.page.id, id, html.EscapeString(name)); err != nil {
+				return nil, err
+			}
+			text = passthrough(text)
 		}
-		li, err := asciidoctor.CreateListItem(list, passthrough(text))
+		li, err := asciidoctor.CreateListItem(list, text)
 		if err != nil {
 			return nil, err
 		}
@@ -79,9 +90,10 @@ func reqList(c call[asciidoctor.StructuralNode], e *env, role string, ids []stri
 
 // registerReqList registers one of the list macros over reqIndex: the
 // target is resolved as reqTarget, and the list holds one item per id pick
-// answers, linked (MC-18); no id, the macro line is dropped (MC-12).
+// answers, linked (MC-18) or, with the rep attribute, showing the item's
+// representation (MC-33); no id, the macro line is dropped (MC-12).
 func registerReqList(g *asciidoctor.ExtensionGroup, e *env, name, role string, pick func(reqIndex, string) []string) {
-	block(g, e, name, nil, nil,
+	block(g, e, name, &asciidoctor.MacroOptions{PositionalAttributes: []string{"rep"}}, repWritten,
 		func(c call[asciidoctor.StructuralNode]) (asciidoctor.StructuralNode, error) {
 			id, err := reqTarget(c, e)
 			if err != nil {
@@ -91,7 +103,15 @@ func registerReqList(g *asciidoctor.ExtensionGroup, e *env, name, role string, p
 			if err != nil {
 				return nil, err
 			}
-			return reqList(c, e, role, pick(idx, id))
+			rep := repOf(c.attrs)
+			list, err := reqList(c, e, role, pick(idx, id), rep)
+			if err != nil {
+				return nil, err
+			}
+			if msg := rep.warning(); msg != "" {
+				e.warn(Warning{Page: c.page.qualifiedName, Macro: c.macro, Message: msg})
+			}
+			return list, nil
 		})
 }
 

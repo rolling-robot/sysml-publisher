@@ -10,8 +10,28 @@
   and the literal text stays escaped. Block markup in the body (a heading,
   a list) is not parsed; the block form `sysml-rep::` (MC-27) reads whole
   blocks.
+- `sysml-satisfies`' `doc` attribute is overridden by `rep`: with `rep`
+  given, `doc` is ignored — not validated — and a fallback item shows the
+  requirement's documentation as without it. Without `rep`, `doc` also
+  works as the second positional attribute (`[adoc, false]` names the
+  language and leaves `doc` unset); the first positional one is `rep` now,
+  so the old positional `doc=false` (`[false]`) names the language
+  `false`.
+- `sysml-iface-ends`' `depth` attribute is the second positional attribute
+  (`[adoc, 2]`) since `rep` took the first; the named `depth=` keeps
+  working, and the old positional depth (`[2]`) names the language `2`.
 
 ### Added
+- The `rep` attribute of the list macros (MC-33): `sysml-members-list`,
+  `sysml-iface-ends`, `sysml-ifaces`, `sysml-derived-from`, `sysml-derives`,
+  `sysml-satisfied-by`, `sysml-satisfies` and `sysml-assumptions` take
+  `rep=<language>` (also the first positional attribute), and each list
+  item's text becomes the item element's representation in that language,
+  read as inline AsciiDoc like `sysml-rep` inserts a body — the element's
+  own representation first, else the nearest inherited one, which is how
+  `#adoc` members show their library representation. An element without a
+  representation in the language, own or inherited, keeps the default item
+  text, and the macro warns once, saying how many items fell back.
 - The block macro `sysml-satisfies::[<element>][]` (MC-32), the reverse of
   `sysml-satisfied-by`: the requirements the element satisfies — every
   satisfy assertion whose satisfier (its `by`, else its owner) is the

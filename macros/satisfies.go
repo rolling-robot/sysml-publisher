@@ -18,9 +18,11 @@ import (
 // is (`satisfy req;` in a part asserts the part) (MC-32), each linked to
 // its page (MC-18), followed by the requirement's documentation as escaped
 // plain text, shown by default and left off by the doc=false attribute.
-// Any element can satisfy, so the target — the page's element without one,
-// else the element the target names (MC-15) — is not checked to be a
-// requirement.
+// With the rep attribute (MC-33) an item's text is the requirement's
+// representation instead, and doc is overridden: ignored, a fallback item
+// showing the documentation, doc notwithstanding. Any element can satisfy,
+// so the target — the page's element without one, else the element the
+// target names (MC-15) — is not checked to be a requirement.
 const Satisfies = "sysml-satisfies"
 
 // SatisfiesRole is the role of the list, for styling.
@@ -28,18 +30,32 @@ const SatisfiesRole = "sysml-satisfies"
 
 func registerSatisfies(g *asciidoctor.ExtensionGroup, e *env) {
 	block(g, e, Satisfies,
-		&asciidoctor.MacroOptions{PositionalAttributes: []string{"doc"}},
+		&asciidoctor.MacroOptions{PositionalAttributes: []string{"rep", "doc"}},
 		func(name, sep, target string, attrs map[string]any) string {
-			attrsText := "[]"
+			var parts []string
+			if language := repAttr(attrs); language != "" {
+				parts = append(parts, "rep="+language)
+			}
 			if v, _ := attrs["doc"].(string); strings.TrimSpace(v) != "" {
-				attrsText = "[doc=" + strings.TrimSpace(v) + "]"
+				parts = append(parts, "doc="+strings.TrimSpace(v))
+			}
+			attrsText := "[]"
+			if len(parts) > 0 {
+				attrsText = "[" + strings.Join(parts, ", ") + "]"
 			}
 			return name + sep + target + attrsText
 		},
 		func(c call[asciidoctor.StructuralNode]) (asciidoctor.StructuralNode, error) {
-			showDoc, err := parseSatisfiesDoc(c.attrs)
-			if err != nil {
-				return nil, err
+			rep := repOf(c.attrs)
+			showDoc := true
+			var err error
+			if !rep.enabled() {
+				// Without rep the doc attribute says whether the
+				// documentation is shown; with rep it is overridden and
+				// ignored, doc=false included.
+				if showDoc, err = parseSatisfiesDoc(c.attrs); err != nil {
+					return nil, err
+				}
 			}
 			id := c.page.id
 			if c.target != "" {
@@ -51,15 +67,23 @@ func registerSatisfies(g *asciidoctor.ExtensionGroup, e *env) {
 			if err != nil {
 				return nil, err
 			}
-			return satisfiesList(c, e, idx.satisfied(id), showDoc)
+			list, err := satisfiesList(c, e, idx.satisfied(id), showDoc, rep)
+			if err != nil {
+				return nil, err
+			}
+			if msg := rep.warning(); msg != "" {
+				e.warn(Warning{Page: c.page.qualifiedName, Macro: c.macro, Message: msg})
+			}
+			return list, nil
 		})
 }
 
-// satisfiesList builds the ulist: one item per requirement, linked to its
-// page when it has one and is not the page the macro is on (MC-18), with
-// the requirement's documentation after the name when showDoc. No
-// requirement, no list: the macro line is dropped (MC-12).
-func satisfiesList(c call[asciidoctor.StructuralNode], e *env, ids []string, showDoc bool) (asciidoctor.StructuralNode, error) {
+// satisfiesList builds the ulist: one item per requirement — with the rep
+// attribute its representation (MC-33), else its name linked to its page
+// when it has one and is not the page the macro is on (MC-18), with the
+// requirement's documentation after the name when showDoc. No requirement,
+// no list: the macro line is dropped (MC-12).
+func satisfiesList(c call[asciidoctor.StructuralNode], e *env, ids []string, showDoc bool, rep *repItems) (asciidoctor.StructuralNode, error) {
 	if len(ids) == 0 {
 		return nil, nil
 	}
@@ -68,11 +92,22 @@ func satisfiesList(c call[asciidoctor.StructuralNode], e *env, ids []string, sho
 		return nil, err
 	}
 	for _, id := range ids {
-		text, err := satisfiesItem(c, e, id, showDoc)
-		if err != nil {
-			return nil, err
+		var text string
+		if rep.enabled() {
+			if text, err = rep.text(e, id); err != nil {
+				return nil, err
+			}
+			if text == "" {
+				rep.missed()
+			}
 		}
-		li, err := asciidoctor.CreateListItem(list, passthrough(text))
+		if text == "" {
+			if text, err = satisfiesItem(c, e, id, showDoc); err != nil {
+				return nil, err
+			}
+			text = passthrough(text)
+		}
+		li, err := asciidoctor.CreateListItem(list, text)
 		if err != nil {
 			return nil, err
 		}

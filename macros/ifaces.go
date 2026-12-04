@@ -28,11 +28,18 @@ const Ifaces = "sysml-ifaces"
 const IfacesRole = "sysml-ifaces"
 
 func registerIfaces(g *asciidoctor.ExtensionGroup, e *env) {
-	block(g, e, Ifaces, nil,
+	block(g, e, Ifaces, &asciidoctor.MacroOptions{PositionalAttributes: []string{"rep"}},
 		func(name, sep, target string, attrs map[string]any) string {
-			attrsText := "[]"
+			var parts []string
+			if language := repAttr(attrs); language != "" {
+				parts = append(parts, "rep="+language)
+			}
 			if nm := ifaceAttrs(attrs, "name"); nm != "" {
-				attrsText = "[name=" + nm + "]"
+				parts = append(parts, "name="+nm)
+			}
+			attrsText := "[]"
+			if len(parts) > 0 {
+				attrsText = "[" + strings.Join(parts, ", ") + "]"
 			}
 			return name + sep + target + attrsText
 		},
@@ -68,24 +75,38 @@ func registerIfaces(g *asciidoctor.ExtensionGroup, e *env) {
 			if len(cons) == 0 {
 				return nil, nil // no connections; the macro line is dropped
 			}
+			rep := repOf(c.attrs)
 			list, err := asciidoctor.CreateList(c.parent, "ulist", asciidoctor.Attributes{"role": IfacesRole})
 			if err != nil {
 				return nil, err
 			}
 			for _, con := range cons {
-				partners, err := partnersOf(e, con, ports)
-				if err != nil {
-					return nil, err
+				var text string
+				if rep.enabled() {
+					if text, err = rep.text(e, con.id); err != nil {
+						return nil, err
+					}
+					if text == "" {
+						rep.missed()
+					}
 				}
-				text, err := ifaceText(c.parent, c.page, con, partners, e, segName)
-				if err != nil {
-					return nil, err
+				if text == "" {
+					partners, err := partnersOf(e, con, ports)
+					if err != nil {
+						return nil, err
+					}
+					if text, err = ifaceText(c.parent, c.page, con, partners, e, segName); err != nil {
+						return nil, err
+					}
 				}
 				item, err := asciidoctor.CreateListItem(list, text)
 				if err != nil {
 					return nil, err
 				}
 				list.AddItem(item)
+			}
+			if msg := rep.warning(); msg != "" {
+				e.warn(Warning{Page: c.page.qualifiedName, Macro: c.macro, Message: msg})
 			}
 			return list, nil
 		})

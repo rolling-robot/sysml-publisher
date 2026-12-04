@@ -32,12 +32,16 @@ func TestSatisfies(t *testing.T) {
 			t.Errorf("paragraphs = %q\nwant %q", got, want)
 		}
 	})
-	t.Run("the positional false hides the doc too", func(t *testing.T) {
+	t.Run("the positional false is a rep language now, so the doc stays", func(t *testing.T) {
 		out := convert(t, tr, ad, "Model/a", "sysml-satisfies::[false]")
-		want := []string{"req"}
+		want := []string{"req: The system shall do X."}
 		if got := paragraphs(out); !reflect.DeepEqual(got, want) {
 			t.Errorf("paragraphs = %q\nwant %q", got, want)
 		}
+		// rep is the first positional attribute: [false] names the
+		// language "false", which no requirement has, so every item falls
+		// back to its default text, documentation shown (MC-33).
+		wantWarnings(t, ad, `Model::a: sysml-satisfies::[rep=false]: no list item has a representation in language "false"`)
 	})
 	t.Run("the owner of a satisfy without a by, by target", func(t *testing.T) {
 		out := convert(t, tr, ad, "Model/req", "sysml-satisfies::probe[]")

@@ -24,7 +24,7 @@ const MembersList = "sysml-members-list"
 const MembersListRole = "sysml-members-list"
 
 func registerMembersList(g *asciidoctor.ExtensionGroup, e *env) {
-	block(g, e, MembersList, nil, nil,
+	block(g, e, MembersList, &asciidoctor.MacroOptions{PositionalAttributes: []string{"rep"}}, repWritten,
 		func(c call[asciidoctor.StructuralNode]) (asciidoctor.StructuralNode, error) {
 			n := c.page
 			all, err := members(e, n.id)
@@ -51,20 +51,34 @@ func registerMembersList(g *asciidoctor.ExtensionGroup, e *env) {
 			if len(members) == 0 {
 				return nil, nil // nothing to list; the macro line is dropped
 			}
+			rep := repOf(c.attrs)
 			list, err := asciidoctor.CreateList(c.parent, "ulist", asciidoctor.Attributes{"role": MembersListRole})
 			if err != nil {
 				return nil, err
 			}
 			for _, m := range members {
-				text, err := memberText(c.parent, n, m, e, c.target == "")
-				if err != nil {
-					return nil, err
+				var text string
+				if rep.enabled() {
+					if text, err = rep.text(e, m.id); err != nil {
+						return nil, err
+					}
+					if text == "" {
+						rep.missed()
+					}
+				}
+				if text == "" {
+					if text, err = memberText(c.parent, n, m, e, c.target == ""); err != nil {
+						return nil, err
+					}
 				}
 				item, err := asciidoctor.CreateListItem(list, text)
 				if err != nil {
 					return nil, err
 				}
 				list.AddItem(item)
+			}
+			if msg := rep.warning(); msg != "" {
+				e.warn(Warning{Page: n.qualifiedName, Macro: c.macro, Message: msg})
 			}
 			return list, nil
 		})
