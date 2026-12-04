@@ -82,11 +82,14 @@ func registerIfaces(g *asciidoctor.ExtensionGroup, e *env) {
 			}
 			for _, con := range cons {
 				var text string
+				fromRep := false
 				if rep.enabled() {
 					if text, err = rep.text(e, con.id); err != nil {
 						return nil, err
 					}
-					if text == "" {
+					if text != "" {
+						fromRep = true
+					} else {
 						rep.missed()
 					}
 				}
@@ -99,7 +102,7 @@ func registerIfaces(g *asciidoctor.ExtensionGroup, e *env) {
 						return nil, err
 					}
 				}
-				item, err := asciidoctor.CreateListItem(list, text)
+				item, err := addItem(list, con.id, text, fromRep)
 				if err != nil {
 					return nil, err
 				}

@@ -65,11 +65,14 @@ func registerMembersList(g *asciidoctor.ExtensionGroup, e *env) {
 			}
 			for _, m := range members {
 				var text string
+				fromRep := false
 				if rep.enabled() {
 					if text, err = rep.text(e, m.id); err != nil {
 						return nil, err
 					}
-					if text == "" {
+					if text != "" {
+						fromRep = true
+					} else {
 						rep.missed()
 					}
 				}
@@ -78,7 +81,7 @@ func registerMembersList(g *asciidoctor.ExtensionGroup, e *env) {
 						return nil, err
 					}
 				}
-				item, err := asciidoctor.CreateListItem(list, text)
+				item, err := addItem(list, m.id, text, fromRep)
 				if err != nil {
 					return nil, err
 				}

@@ -3,6 +3,23 @@
 ## Unreleased
 
 ### Changed
+- Macros in model text describe the element the text belongs to. The
+  `sysml-*` macros inside a representation body shown by the list macros'
+  `rep` attribute describe the item's element (the member, the connected
+  feature, the connection, the listed requirement, the assumption) — not
+  the page's element; a representation inherited from a specialization
+  shows with the macros describing the item's element, not the
+  representation's owner. The same holds for `sysml-rep:` and
+  `sysml-rep::` bodies (they describe the rep's element, the target or the
+  page's element without one) and for `sysml-doc` bodies (they describe
+  the element the docs belong to). Before, every macro without a target
+  in any body named the page's element, and relative targets were read
+  from it. The context still flows only through attributes: the item,
+  block or phrase node carries the element's id as `sysml-element`, and
+  the nearest attribute up the parent chain wins over the document's.
+  Macros inside an inline `sysml-rep:<target>[]` need an asciidoctorg
+  beyond v0.2.1 (its next release); the block and list-item contexts work
+  on v0.2.1 as well.
 - `sysml-members-list`'s target names the element whose members are shown
   (the page's element without one), and the new `filter` attribute (also the
   second positional attribute, after `rep`) names a SysML v2 element-filter

@@ -29,12 +29,13 @@ package R {
         // sysml-members-list::[adoc], in declaration order:
         //   Wheel: *round* and a < b, processed and escaped
         //   Frame: no representation, its own or inherited: the name
-        //   Skid:  the sysml-name in the body runs on the Parts page
+        //   Skid:  the sysml-name in the body names the item's element:
+        //          named R::Parts::Skid
         //   Mount: monospace
         //   w, s, m: their def's representations, inherited
         //   f: nothing to inherit, the name
-        // -> round and a < b | Frame | named R::Parts | w = 2 * pi r |
-        //    round and a < b | f | named R::Parts | w = 2 * pi r
+        // -> round and a < b | Frame | named R::Parts::Skid | w = 2 * pi r |
+        //    round and a < b | f | named R::Parts::s | w = 2 * pi r
         // and one warning: 2 of 8 list items have no representation in
         // language "adoc".
         // sysml-members-list::[java]: every item falls back to its

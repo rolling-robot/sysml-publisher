@@ -466,6 +466,18 @@ view: it parses a model, `sysml.Open`s it, registers with a map as
   model text in it is escaped and its markup processed — which is how the
   list macros' `rep` attribute (MC-33) interprets a representation body —
   while converted HTML needs `passthrough` and escaped text.
+- `pageElement` (`macros.go`) is the element whose context a macro runs in
+  (MC-2): the **nearest** `sysml-element` attribute up the parent chain —
+  a rep item's, a `sysml-doc`'s or a `sysml-rep`'s node, when the macro
+  runs in model text (MC-10, MC-16, MC-27, MC-33) — else the document
+  attribute, the page's element. (Ruby's `attr` fallback jumps self →
+  document, so the walk is done in Go.) Page context still flows only
+  through attributes (MC-5).
+- `addItem` (`rep.go`) creates a list macro's item; when the text came
+  from the element's representation (MC-33), it carries the element's id
+  as the `sysml-element` attribute, so the macros in the body describe the
+  element the item is of — the usage, when the representation is
+  inherited — not the page's.
 - `repItems` (`rep.go`) is the list macros' `rep` attribute (MC-33): the
   language whose representation each item's text is. `repOf(attrs)` reads
   the attribute, `text(e, id)` answers the element's bodies joined, raw,
@@ -494,11 +506,11 @@ view: it parses a model, `sysml.Open`s it, registers with a map as
 | Macro | Form | Reads | Notes |
 |---|---|---|---|
 | `sysml-name:[<element>]` | inline | `nameIndex`, `metadataIndex` | escaped text, linked to the element's page if it has one and it is not this page (MC-18); no target: page's element; target resolved by MC-15; `[<element>::]@<metadata>[::<attribute>]` gives the metadata def's or attribute's name (`nameTarget`) |
-| `sysml-rep:[<element>][<language>]` | inline | `Model.Representations`, `nameTarget` | body of the element's own representation in that language (case-insensitive, several joined), read as inline AsciiDoc (`subs=normal`: its markup processed, its literal text escaped, `sysml-*` inline macros in it run); target as `sysml-name` |
-| `sysml-rep::[<element>][<language>]` | block | `Model.Representations`, `nameTarget` | the same representations (MC-16's read), each body parsed as AsciiDoc (`ParseContent`) into one open block of role `sysml-rep`, in declaration order; macros in the body describe the page's element (MC-5); the second reading of model text as AsciiDoc, with `sysml-doc` (MC-10); headings do not parse (no section context); target as `sysml-name`, language first positional |
+| `sysml-rep:[<element>][<language>]` | inline | `Model.Representations`, `nameTarget` | body of the element's own representation in that language (case-insensitive, several joined), read as inline AsciiDoc (`subs=normal`: its markup processed, its literal text escaped, `sysml-*` inline macros in it run); the phrase node carries the element's id as `sysml-element`, so macros in the body describe the element the body belongs to (MC-16); target as `sysml-name` |
+| `sysml-rep::[<element>][<language>]` | block | `Model.Representations`, `nameTarget` | the same representations (MC-16's read), each body parsed as AsciiDoc (`ParseContent`) into one open block of role `sysml-rep`, in declaration order; the open block carries the element's id as `sysml-element`, so macros in the bodies describe the element the bodies belong to (MC-27); the second reading of model text as AsciiDoc, with `sysml-doc` (MC-10); headings do not parse (no section context); target as `sysml-name`, language first positional |
 | `sysml-short-name:[<element>]` | inline | `Model.ShortName` | empty when none; linked as `sysml-name`; target as `sysml-name` |
 | `sysml-qualified-name:[<element>]` | inline | `Model.QualifiedName` | positional name for unnamed; linked as `sysml-name`; target as `sysml-name` |
-| `sysml-doc::[<element>][]` | block | `Model.Docs` | each doc parsed as AsciiDoc (`ParseContent`) into an open block; target as `sysml-name`; macros in the docs still see the page's element |
+| `sysml-doc::[<element>][]` | block | `Model.Docs` | each doc parsed as AsciiDoc (`ParseContent`) into an open block; target as `sysml-name`; the block carries the element's id as `sysml-element`, so macros in the docs describe the element the docs belong to (MC-10) |
 | `sysml-members-list::[<element>][]` | block | `members` (`Model.Members`, `Model.Types`), `Model.Evaluate` | ulist of the element the target names' owned members (page's element without one) minus annotations and multiplicities (`notMembers`); links to members that have pages; no `filter`: all members with `(types)`; `filter=<expression>` (also the second positional, after `rep`): a SysML v2 element-filter expression judged per member as `expose` judges one — the service evaluates it with the member as the classified element, `@T` answered by conformance (an `InterfaceUsage` conforms to `PartUsage`); admitted members listed without types; a member the expression cannot judge is kept and the macro warns once; a kind name is no target (fails, says to write `filter="@SysML::<kind>"`); the verdicts memoized per (element, expression) on the `env`; a feature comparison reads the def's default, not the annotation binding (§13, 21); `rep` (first positional, MC-33): item text from the member's representation in that language, own first else nearest inherited, raw for the item's substitutions; a member without one falls back to the default text and the macro warns once |
 | `sysml-iface-ends::[<element>][]` | block | `Props` (`connectorEnds`: `ownedFeature`, `isEnd`, `ownedReferenceSubsetting`, `chainingFeature`), `nameTarget` | ulist of owned ends (`isEnd`): the connected feature from its `ReferenceSubsetting` (a `chainingFeature` path), segments linked; the end named `source` first; no ends → failure; `depth` (named or positional): last n segments of owners(chain[0]) + chain, ` :: `-joined, single quotes stripped, `all` the whole path; none: chain as written with `.`; `name` (default `short`): each segment by short name when it has one, else by name; `long` always by name; an end that connects nothing shows its name; `depth` is the second positional attribute since `rep` took the first; `rep` (first positional, MC-33): item text from the connected feature's (the end path's leaf) representation in that language, same fallback and warning |
 | `sysml-ifaces::[<element>][]` | block | `connIndex` (query `ConnectionUsage`/`InterfaceUsage`, then `connectorEnds`), `nameTarget`, `Model.Members` | ulist of the connections the target's owned `PortUsage` members are on: one item per connection, its name linked, ` -> `, then the distinct other ends' parts (owners of the leaf feature), linked, joined `, `; self-loop: connection alone (`i -> `); no ports or none referenced: line dropped; a target that is not a part (`PartUsage`/`PartDefinition`) fails; `name` (default `short`): each by short name when it has one, else by name; `long` always by name; `rep` (first positional, MC-33): item text from the connection's representation in that language, same fallback and warning |
@@ -579,8 +591,10 @@ message.
 1. **Per-page rendering (MC-3).** A representation is converted separately on
    every page that shows it; never cache converted HTML across pages unless
    the cache key includes the page.
-2. **Page context only through document attributes (MC-5).** Macros must not
-   hold "current page" state; read `sysml-element` via `pageElement`.
+2. **Element context only through attributes (MC-5).** Macros must not
+   hold "current page" state; read `sysml-element` via `pageElement`,
+   which takes the nearest attribute up the parent chain (a rep item's or
+   a rep/doc body's node) and falls back to the document's.
 3. **Escape everything that comes from the model.** Inline macros return text
    that Asciidoctor writes verbatim (macros run after the special-characters
    substitution): use `html.EscapeString`. List/table text is substituted:
@@ -783,6 +797,16 @@ Known gaps (from the test review, November 2026):
 
 **asciidoctorg** (Asciidoctor in an embedded Ruby, no cgo):
 - Extensions are registered per instance; there is one instance per run.
+- **The subs of an inline node a macro processor returns run in the
+  node's own context** (local commit `95dbfe9`, tag pending): the glue
+  applies them with the node as the receiver, so an inline macro in the
+  text sees the node as its parent — how `sysml-rep`'s body macros get
+  the body's element (MC-16). Upstream v0.2.1 applied them with the
+  enclosing node as the receiver; released builds against v0.2.1 show
+  macros inside an inline `sysml-rep:<target>[]` describing the page's
+  element. `go.mod` follows at the next asciidoctorg tag (v0.2.2); the
+  block and list-item contexts do not depend on this (their nodes are in
+  the parent chain regardless).
 - Inline macros run after special-character and quote substitutions; their
   output is not escaped.
 - A line of the form `[...]` on its own is a block attribute line, not text

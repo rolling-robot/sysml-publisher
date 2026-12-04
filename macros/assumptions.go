@@ -32,18 +32,27 @@ func registerAssumptions(g *asciidoctor.ExtensionGroup, e *env) {
 				return nil, err
 			}
 			rep := repOf(c.attrs)
-			var items []string
+			// item carries what a list item needs: the assumption, the
+			// text and whether the text came from a representation (MC-33).
+			type item struct {
+				id, text string
+				fromRep  bool
+			}
+			var items []item
 			for _, a := range assumed.Refs("assumedConstraint") {
 				def, err := e.assumptionText(a.ID)
 				if err != nil {
 					return nil, err
 				}
 				var text string
+				fromRep := false
 				if rep.enabled() {
 					if text, err = rep.text(e, a.ID); err != nil {
 						return nil, err
 					}
-					if text == "" {
+					if text != "" {
+						fromRep = true
+					} else {
 						rep.missed()
 					}
 				}
@@ -53,7 +62,7 @@ func registerAssumptions(g *asciidoctor.ExtensionGroup, e *env) {
 					}
 					text = passthrough(def)
 				}
-				items = append(items, text)
+				items = append(items, item{a.ID, text, fromRep})
 			}
 			if len(items) == 0 {
 				return nil, nil // nothing to list; the macro line is dropped
@@ -62,8 +71,8 @@ func registerAssumptions(g *asciidoctor.ExtensionGroup, e *env) {
 			if err != nil {
 				return nil, err
 			}
-			for _, item := range items {
-				li, err := asciidoctor.CreateListItem(list, item)
+			for _, it := range items {
+				li, err := addItem(list, it.id, it.text, it.fromRep)
 				if err != nil {
 					return nil, err
 				}

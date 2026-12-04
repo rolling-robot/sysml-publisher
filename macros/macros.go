@@ -179,11 +179,23 @@ type element struct {
 	qualifiedName string
 }
 
-// pageElement is the element whose page is being rendered (MC-2), named by
-// the document attribute sysml-element. A missing attribute, or one naming
-// no element of the model, is the renderer's mistake: an error.
+// pageElement is the element whose context a macro runs in (MC-2): the
+// nearest sysml-element attribute up the parent chain — a rep item's, a
+// sysml-doc's or a sysml-rep's block or phrase node, when the macro runs in
+// model text (MC-10, MC-16, MC-27, MC-33) — else the document attribute,
+// the page's element. A missing attribute, or one naming no element of the
+// model, is the renderer's mistake: an error.
 func pageElement(parent asciidoctor.Node, e *env) (element, error) {
-	id, _ := parent.Document().Attr(AttrElement).(string)
+	id := ""
+	for n := parent; n != nil; n = n.Parent() {
+		if v, _ := n.Attr(AttrElement).(string); v != "" {
+			id = v
+			break
+		}
+	}
+	if id == "" {
+		id, _ = parent.Document().Attr(AttrElement).(string)
+	}
 	if id == "" {
 		return element{}, fmt.Errorf("attribute %s is not set", AttrElement)
 	}

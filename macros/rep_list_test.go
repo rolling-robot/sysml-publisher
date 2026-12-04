@@ -40,14 +40,14 @@ func TestRepMembersList(t *testing.T) {
 	t.Run("each item's text is its representation", func(t *testing.T) {
 		out := convert(t, tr, ad, "R/Parts", "sysml-members-list::[adoc]")
 		want := []string{
-			"round and a < b", // Wheel, its own representation, markup and all
-			"Frame",           // no representation, own or inherited: the default text
-			"named R::Parts",  // Skid; the sysml-name in the body names the page's element
-			"w = 2 * pi r",    // Mount, monospace
-			"round and a < b", // w, inheriting Wheel's
-			"f (Frame)",       // Frame's usage: nothing to inherit, the default text
-			"named R::Parts",  // s, inheriting Skid's
-			"w = 2 * pi r",    // m, inheriting Mount's
+			"round and a < b",      // Wheel, its own representation, markup and all
+			"Frame",                // no representation, own or inherited: the default text
+			"named R::Parts::Skid", // Skid; the sysml-name in the body names the item's element
+			"w = 2 * pi r",         // Mount, monospace
+			"round and a < b",      // w, inheriting Wheel's
+			"f (Frame)",            // Frame's usage: nothing to inherit, the default text
+			"named R::Parts::s",    // s, inheriting Skid's: the macros see the usage, not the rep's owner
+			"w = 2 * pi r",         // m, inheriting Mount's
 		}
 		if got := paragraphs(out); !slices.Equal(got, want) {
 			t.Errorf("paragraphs = %q\nwant %q", got, want)

@@ -93,11 +93,14 @@ func satisfiesList(c call[asciidoctor.StructuralNode], e *env, ids []string, sho
 	}
 	for _, id := range ids {
 		var text string
+		fromRep := false
 		if rep.enabled() {
 			if text, err = rep.text(e, id); err != nil {
 				return nil, err
 			}
-			if text == "" {
+			if text != "" {
+				fromRep = true
+			} else {
 				rep.missed()
 			}
 		}
@@ -107,7 +110,7 @@ func satisfiesList(c call[asciidoctor.StructuralNode], e *env, ids []string, sho
 			}
 			text = passthrough(text)
 		}
-		li, err := asciidoctor.CreateListItem(list, text)
+		li, err := addItem(list, id, text, fromRep)
 		if err != nil {
 			return nil, err
 		}

@@ -33,10 +33,17 @@ const (
 // subs=normal: Asciidoctor applies the inline substitutions to the text —
 // bold, monospace, links, the sysml-* inline macros — and writes the
 // result where the macro sat (MC-16). The body is model text read as
-// AsciiDoc, the inline reading alongside the block one of MC-27.
-func repNode(c call[asciidoctor.Node], bodies []string) (*asciidoctor.PhraseNode, error) {
-	return asciidoctor.CreatePhraseNode(c.parent, "quoted", strings.Join(bodies, "\n"),
+// AsciiDoc, the inline reading alongside the block one of MC-27. The
+// phrase node carries the element's id as the sysml-element attribute, so
+// the macros in the body describe that element, not the page's.
+func repNode(c call[asciidoctor.Node], bodies []string, id string) (*asciidoctor.PhraseNode, error) {
+	n, err := asciidoctor.CreatePhraseNode(c.parent, "quoted", strings.Join(bodies, "\n"),
 		asciidoctor.Attributes{"subs": "normal"}, nil)
+	if err != nil {
+		return nil, err
+	}
+	n.SetAttr(AttrElement, id, true)
+	return n, nil
 }
 
 func registerRep(g *asciidoctor.ExtensionGroup, e *env) {
@@ -45,41 +52,42 @@ func registerRep(g *asciidoctor.ExtensionGroup, e *env) {
 			return name + sep + target + "[" + repLanguage(attrs) + "]"
 		},
 		func(c call[asciidoctor.Node]) (*asciidoctor.PhraseNode, error) {
-			bodies, _, err := repBodies(c, e, repInlineHint)
+			bodies, id, _, err := repBodies(c, e, repInlineHint)
 			if err != nil {
 				return nil, err
 			}
-			return repNode(c, bodies)
+			return repNode(c, bodies, id)
 		})
 }
 
 // repBodies reads the language attribute and the bodies of the target's own
 // representations in it, joined in declaration order (MC-16's read, MC-27
 // and MC-16 alike). hint is the form's syntax in the no-language error. The
-// second answer is the element's name as read, for failure messages.
-func repBodies[P asciidoctor.Node](c call[P], e *env, hint string) ([]string, string, error) {
+// second answer is the element's id, whose body the macros in it describe;
+// the third is its name as read, for failure messages.
+func repBodies[P asciidoctor.Node](c call[P], e *env, hint string) ([]string, string, string, error) {
 	language := repLanguage(c.attrs)
 	if language == "" {
-		return nil, "", fmt.Errorf("no language named; write %s", hint)
+		return nil, "", "", fmt.Errorf("no language named; write %s", hint)
 	}
 	id, name := c.page.id, c.page.qualifiedName
 	if c.target != "" {
 		var err error
 		if id, err = nameTarget(c.target, c.page, e); err != nil {
-			return nil, "", err
+			return nil, "", "", err
 		}
 		if name, err = e.names.qualifiedName(id); err != nil {
-			return nil, "", err
+			return nil, "", "", err
 		}
 	}
 	bodies, err := ownReps(e, id, language)
 	if err != nil {
-		return nil, "", err
+		return nil, "", "", err
 	}
 	if len(bodies) == 0 {
-		return nil, "", fmt.Errorf("%s has no representation in language %q", name, language)
+		return nil, "", "", fmt.Errorf("%s has no representation in language %q", name, language)
 	}
-	return bodies, name, nil
+	return bodies, id, name, nil
 }
 
 // ownReps are the bodies of the element's own representations in the
@@ -221,17 +229,35 @@ func (r *repItems) bodies(e *env, id string) ([]string, error) {
 	return nil, nil
 }
 
+// addItem is a list item of a list macro: the text, and, when it came from
+// the element's representation (MC-33), the element's id as the
+// sysml-element attribute, so the macros in the body describe the element
+// the item is of — the usage, when the representation is inherited — not
+// the page's. A fallback item, the default text, carries none.
+func addItem(list *asciidoctor.List, id, text string, fromRep bool) (*asciidoctor.ListItem, error) {
+	item, err := asciidoctor.CreateListItem(list, text)
+	if err != nil {
+		return nil, err
+	}
+	if fromRep {
+		item.SetAttr(AttrElement, id, true)
+	}
+	return item, nil
+}
+
 // registerRepBlock registers the block macro sysml-rep::[<element>][<language>],
 // which parses each body the inline one inserts as blocks into an open
 // block (the block reading of model text as AsciiDoc, with sysml-doc,
-// MC-10); macros in the body still describe the page's element.
+// MC-10). The open block carries the element's id as the sysml-element
+// attribute: the macros in the bodies describe the element the
+// representations belong to, not the page's.
 func registerRepBlock(g *asciidoctor.ExtensionGroup, e *env) {
 	block(g, e, Rep, &asciidoctor.MacroOptions{PositionalAttributes: []string{"language"}},
 		func(name, sep, target string, attrs map[string]any) string {
 			return name + sep + target + "[" + repLanguage(attrs) + "]"
 		},
 		func(c call[asciidoctor.StructuralNode]) (asciidoctor.StructuralNode, error) {
-			bodies, name, err := repBodies(c, e, repBlockHint)
+			bodies, id, name, err := repBodies(c, e, repBlockHint)
 			if err != nil {
 				return nil, err
 			}
@@ -239,6 +265,7 @@ func registerRepBlock(g *asciidoctor.ExtensionGroup, e *env) {
 			if err != nil {
 				return nil, err
 			}
+			block.SetAttr(AttrElement, id, true)
 			for _, body := range bodies {
 				if err := asciidoctor.ParseContent(block, body, nil); err != nil {
 					return nil, fmt.Errorf("parsing the representation of %s: %w", name, err)

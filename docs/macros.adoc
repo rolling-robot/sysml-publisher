@@ -141,9 +141,11 @@ element's own representations count, not inherited ones.
 
 The body is read as inline AsciiDoc: its markup — bold, monospace, links,
 and the other `sysml-*` inline macros — is processed before it is inserted,
-and its literal text stays escaped (a `<` shows as `<`). It is one phrase:
-block markup in the body, a heading or a list, is not parsed — the block
-form <<sysml-rep block form>> reads whole blocks.
+and its literal text stays escaped (a `<` shows as `<`). The `sysml-*`
+macros in the body describe the element the body belongs to — the target,
+or the page's element without one: a `sysml-name:[]` in it names that
+element. It is one phrase: block markup in the body, a heading or a list,
+is not parsed — the block form <<sysml-rep block form>> reads whole blocks.
 
 A missing language, or an element without a representation in it, fails the macro (<<failures>>).
 
@@ -177,8 +179,8 @@ processed too: a body of `*fast*` reads bold.
 Block macro, on a line of its own. Replaced by the same representation the
 inline `sysml-rep` shows, but each body parsed as AsciiDoc, so markup in the
 representation works — lists, tables, styles — and `sysml-` macros in it run
-and describe the page's element. The content is put in a block with the role
-`sysml-rep`.
+and describe the element the body belongs to, as the inline form has it. The
+content is put in a block with the role `sysml-rep`.
 
 * `sysml-rep::[<language>]` inserts the representation in that language that
   the page's element owns.
@@ -234,9 +236,12 @@ member, the feature an end connects, the connection, the listed
 requirement or satisfier, the assumption — read as inline AsciiDoc, like
 the inline `sysml-rep` inserts a body: the body's markup — bold,
 monospace, links — is processed, its literal text stays escaped, and the
-`sysml-*` inline macros in it run. They describe the *page's* element, as
-in any representation; an item's body names its own element by the
-element's name.
+`sysml-*` inline macros in it run. They describe the *item's* element —
+the member, the connected feature, the connection, the listed requirement,
+the assumption — not the page's element: a `sysml-name:[]` in the body
+names the item's element, and a relative target is read from it. A
+representation inherited from a specialization shows with the macros
+describing the item's element, not the representation's owner.
 
 The item element's own representations come first; none, the nearest
 inherited ones — its specializations breadth first, nearest first. This is
@@ -301,8 +306,9 @@ the doc of `Pump`.
 
 With a target, it shows the `doc` comments of the element the target names,
 read as for `sysml-name` (see <<naming>>), whether that element has a page or
-not: `sysml-doc::engine[]`. Macros inside those comments still describe the
-page's element, not the named one.
+not: `sysml-doc::engine[]`. Macros inside the comments describe the element
+the docs belong to — the target, or the page's element without one: a
+`sysml-name:[]` in the doc names that element.
 
 The documentation is placed in an open block with the role `sysml-doc`, for
 styling.

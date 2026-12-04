@@ -19,7 +19,8 @@ func TestRep(t *testing.T) {
 		{"any letter case, several joined in order", "R/Engine", "sysml-rep:[LATEX]", "P = \\tau \\omega\n\\omega = 2 \\pi n"},
 		{"inline AsciiDoc processed", "R/Engine", "sysml-rep:[md]",
 			"<strong>bold</strong> and <em>em</em> and a &lt; b"},
-		{"a sysml-name inside runs and names the page's element", "R/Engine", "sysml-rep:[sayname]", "Named: Engine"},
+		{"a sysml-name inside runs and names the body's element", "R/Engine", "sysml-rep:[sayname]", "Named: Engine"},
+		{"a target's body names the target, not the page", "R/e", "sysml-rep:E[sayname]", "Named: Engine"},
 		{"another element, the < and > escaped as source", "R/Engine", "sysml-rep:Other[ocl]", "self.mass &gt; 0 and a &lt; b"},
 		{"qualified name", "R/Engine", "sysml-rep:R::Other[OCL]", "self.mass &gt; 0 and a &lt; b"},
 		{"short name, from a usage's page", "R/e", "sysml-rep:E[python]", "power = torque * speed"},
@@ -56,8 +57,8 @@ func TestRepErrors(t *testing.T) {
 
 // The block macro sysml-rep::[<element>][<language>] (MC-27): the same
 // representations the inline one shows, each parsed as AsciiDoc into an
-// open block of role sysml-rep; macros in the body describe the page's
-// element.
+// open block of role sysml-rep; macros in the body describe the element
+// the representations belong to.
 func TestRepBlock(t *testing.T) {
 	tr, ad := setupFixture(t, "rep")
 	t.Run("both representations in order", func(t *testing.T) {
@@ -69,8 +70,8 @@ func TestRepBlock(t *testing.T) {
 			t.Errorf("output %q is not an open block of role sysml-rep", out)
 		}
 		for _, want := range []string{
-			// The macro inside describes the page's element, unlinked on
-			// its own page (MC-5, MC-18); the "a < b" is escaped text.
+			// The macro inside describes the body's element, unlinked on
+			// its own page (MC-18); the "a < b" is escaped text.
 			"<p>The torque is Manual's own, a &lt; b.</p>",
 			"<p>first</p>", "<p>second</p>",
 			"<p>Another paragraph.</p>",
@@ -92,12 +93,15 @@ func TestRepBlock(t *testing.T) {
 			t.Errorf("output %q does not contain %q", out, "Another paragraph.")
 		}
 	})
-	t.Run("another element, macros see the page's element", func(t *testing.T) {
+	t.Run("another element, macros see the body's element", func(t *testing.T) {
 		out, err := ad.Convert("sysml-rep::Manual[adoc]", &asciidoctor.Options{Attributes: Attributes(pageAt(t, tr, "R/Engine").ID)})
 		if err != nil {
 			t.Fatal(err)
 		}
-		if want := "<p>The torque is Engine's own, a &lt; b.</p>"; !strings.Contains(out, want) {
+		// Manual is the body's element, not the page's Engine, so the
+		// sysml-name inside names Manual — and unlinks it, the body's
+		// context being Manual (MC-18).
+		if want := "<p>The torque is Manual's own, a &lt; b.</p>"; !strings.Contains(out, want) {
 			t.Errorf("output %q does not contain %q", out, want)
 		}
 	})
@@ -117,5 +121,18 @@ func TestRepBlockErrors(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			mustFail(t, ad, c.src, Attributes(pageAt(t, tr, c.page).ID), c.want)
 		})
+	}
+}
+
+// The macros in a sysml-doc body describe the element the docs belong to
+// (MC-10), not the page's element.
+func TestDocBodyContext(t *testing.T) {
+	tr, ad := setupFixture(t, "rep")
+	out, err := ad.Convert("sysml-doc::Other[]", &asciidoctor.Options{Attributes: Attributes(pageAt(t, tr, "R/Engine").ID)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "<p>Named: Other</p>"; !strings.Contains(out, want) {
+		t.Errorf("output %q does not contain %q", out, want)
 	}
 }

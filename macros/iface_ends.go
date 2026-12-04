@@ -84,13 +84,17 @@ func registerIfaceEnds(g *asciidoctor.ExtensionGroup, e *env) {
 			}
 			for _, end := range ends {
 				var text string
+				// The item's element is the feature the end connects: its
+				// path's leaf.
+				leaf, fromRep := "", false
 				if rep.enabled() && len(end.path) > 0 {
-					// The item's element is the feature the end connects:
-					// its path's leaf.
-					if text, err = rep.text(e, end.path[len(end.path)-1]); err != nil {
+					leaf = end.path[len(end.path)-1]
+					if text, err = rep.text(e, leaf); err != nil {
 						return nil, err
 					}
-					if text == "" {
+					if text != "" {
+						fromRep = true
+					} else {
 						rep.missed()
 					}
 				}
@@ -99,7 +103,7 @@ func registerIfaceEnds(g *asciidoctor.ExtensionGroup, e *env) {
 						return nil, err
 					}
 				}
-				item, err := asciidoctor.CreateListItem(list, text)
+				item, err := addItem(list, leaf, text, fromRep)
 				if err != nil {
 					return nil, err
 				}

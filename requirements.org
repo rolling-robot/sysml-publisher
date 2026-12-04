@@ -253,9 +253,9 @@ Rules every AsciiDoc macro of the tool follows; AM-1 is the first macro.
 - MC-10 :: The block macro =sysml-doc::[<element>][]= shall be replaced by
   the =doc= comments the page's element owns (MC-2), or the element the
   target names (read as for =sysml-name=, MC-8, MC-15), in declaration
-  order, each parsed as AsciiDoc; macros in them still describe the page's
-  element. An element without a =doc= gives nothing, and the macro line is
-  dropped.
+  order, each parsed as AsciiDoc; the =sysml-*= macros in them shall
+  describe the element the docs belong to. An element without a =doc=
+  gives nothing, and the macro line is dropped.
 - MC-11 :: The inline macro =sysml-short-name:[<element>]= shall be
   replaced by the short name of the page's element (MC-2), or of the element
   the target names (read as for =sysml-name=, MC-8, MC-15), the =a= of
@@ -344,20 +344,25 @@ Rules every AsciiDoc macro of the tool follows; AM-1 is the first macro.
   substitutions (special characters, quotes, attributes, replacements,
   macros, post-replacements) are applied to it before it is inserted, so
   its markup — bold, monospace, links, the =sysml-*= inline macros — is
-  processed, and its literal text stays escaped. Block markup in it (a
-  heading, a list) is not parsed; the block form (MC-27) reads whole
-  blocks. Inherited representations do not count. A missing language, or an
-  element without a representation in it, shall fail the macro (MC-19).
+  processed, and its literal text stays escaped. The =sysml-*= macros in
+  the body shall describe the element the body belongs to (the target, or
+  the page's element without one), as the body carries its element; a
+  macro without a target names that element, and a relative target is read
+  from it. Block markup in it (a heading, a list) is not parsed; the block
+  form (MC-27) reads whole blocks. Inherited representations do not
+  count. A missing language, or an element without a representation in it,
+  shall fail the macro (MC-19).
 - MC-27 :: The block macro =sysml-rep::[<element>][<language>]= shall be
   replaced by the body of the textual representation in =<language>= that
   the element owns, read as MC-16 reads it (the page's element without a
   target, else the element the target names, MC-15; the language compared
   in any letter case; several representations in declaration order;
   inherited ones do not count), each body parsed as AsciiDoc into an open
-  block in declaration order; macros in them still describe the page's
-  element. This is the second reading of model text as AsciiDoc, with
-  =sysml-doc= (MC-10). A missing language, or an element without a
-  representation in it, shall fail the macro (MC-19).
+  block in declaration order; the =sysml-*= macros in the bodies shall
+  describe the element the bodies belong to, as MC-16 has it. This is the
+  second reading of model text as AsciiDoc, with =sysml-doc= (MC-10). A
+  missing language, or an element without a representation in it, shall
+  fail the macro (MC-19).
 
 - MC-17 :: The block macro =sysml-iface-ends::[<element>][]= shall be
   replaced by a bullet list of the ends of an interface or connection: the
@@ -593,8 +598,12 @@ Rules every AsciiDoc macro of the tool follows; AM-1 is the first macro.
   (MC-32) — read as inline AsciiDoc like =sysml-rep= inserts a body
   (MC-16): the list item's own substitutions process the body's markup,
   escape its literal text and run the =sysml-*= inline macros in it, which
-  describe the page's element (MC-5), not the item's. The element's own
-  representations come first; none, the nearest inherited ones: its
+  describe the element the item is of — the member, the connected feature,
+  the connection, the listed requirement, the assumption — not the page's
+  element, the body carrying its element like =sysml-rep= carries its
+  (MC-16); a representation inherited from a specialization shows with the
+  macros describing the item's element, not the rep's owner. The element's
+  own representations come first; none, the nearest inherited ones: its
   specializations breadth first, nearest first, each once (PG-7's walk).
   An element with no representation in the language, own or inherited,
   falls back to the item's default text (MC-12, MC-17, MC-23, MC-28..MC-32
