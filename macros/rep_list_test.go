@@ -64,7 +64,7 @@ func TestRepMembersList(t *testing.T) {
 		if strings.Contains(out, ">Wheel</a>") || strings.Contains(out, ">f</a>") {
 			t.Errorf("output %q links a rep item or an unpageable fallback", out)
 		}
-		wantWarnings(t, ad, `R::Parts: sysml-members-list::[adoc]: 2 of 8 list items have no representation in language "adoc"`)
+		wantWarnings(t, ad, `R::Parts: sysml-members-list::[rep=adoc]: 2 of 8 list items have no representation in language "adoc"`)
 	})
 	t.Run("a language no item has, every item falls back", func(t *testing.T) {
 		out := convert(t, tr, ad, "R/Parts", "sysml-members-list::[java]")
@@ -72,7 +72,7 @@ func TestRepMembersList(t *testing.T) {
 		if got := paragraphs(out); !slices.Equal(got, want) {
 			t.Errorf("paragraphs = %q\nwant %q", got, want)
 		}
-		wantWarnings(t, ad, `R::Parts: sysml-members-list::[java]: no list item has a representation in language "java"`)
+		wantWarnings(t, ad, `R::Parts: sysml-members-list::[rep=java]: no list item has a representation in language "java"`)
 	})
 	t.Run("no rep attribute is the unchanged default", func(t *testing.T) {
 		out := convert(t, tr, ad, "R/Parts", "sysml-members-list::[]")

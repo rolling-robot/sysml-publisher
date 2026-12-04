@@ -37,7 +37,7 @@ package System {
 
         == Interfaces
 
-        sysml-members-list::InterfaceUsage[]
+        sysml-members-list::[filter=InterfaceUsage]
 
         == System diagram
 
@@ -70,7 +70,7 @@ package System {
 
             == Interfaces
 
-            sysml-members-list::InterfaceUsage[]
+            sysml-members-list::[filter=InterfaceUsage]
 
             == Avionics diagram
 
@@ -470,7 +470,7 @@ package System {
 
             == Parts
 
-            sysml-members-list::PartUsage[]
+            sysml-members-list::[filter=partUsage]
 
             == Interfaces
 

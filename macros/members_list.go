@@ -12,31 +12,39 @@ import (
 	asciidoctor "github.com/rolling-robot/asciidoctorg"
 )
 
-// MembersList is the block macro sysml-members-list::[<element or kind>][],
-// replaced by a bullet list of the owned members of the page's element
-// (MC-12). Without a target every member is listed, each with its types in
-// parentheses; with an element, only the members typed by, subclassing or
-// subsetting it; with an element kind (partUsage), only members of that
-// kind.
+// MembersList is the block macro sysml-members-list::[<element>][],
+// replaced by a bullet list of the owned members of the element the target
+// names (MC-12), the page's element without one. The filter attribute keeps
+// only the members typed by, subclassing or subsetting the element it names,
+// or of the element kind it names.
 const MembersList = "sysml-members-list"
 
 // MembersListRole is the role of the list, for styling.
 const MembersListRole = "sysml-members-list"
 
 func registerMembersList(g *asciidoctor.ExtensionGroup, e *env) {
-	block(g, e, MembersList, &asciidoctor.MacroOptions{PositionalAttributes: []string{"rep"}}, repWritten,
+	block(g, e, MembersList, &asciidoctor.MacroOptions{PositionalAttributes: []string{"rep", "filter"}}, membersWritten,
 		func(c call[asciidoctor.StructuralNode]) (asciidoctor.StructuralNode, error) {
 			n := c.page
-			all, err := members(e, n.id)
+			id := n.id
+			if c.target != "" {
+				var err error
+				if id, err = membersElement(c.target, n, e); err != nil {
+					return nil, err
+				}
+			}
+			all, err := members(e, id)
 			if err != nil {
 				return nil, err
 			}
 			members := all
-			if c.target != "" {
-				keep, err := membersFilter(c.target, n, e)
+			withTypes := true
+			if filter := memberFilter(c.attrs); filter != "" {
+				keep, err := membersFilter(filter, n, e)
 				if err != nil {
 					return nil, err
 				}
+				withTypes = false
 				members = nil
 				for _, m := range all {
 					ok, err := keep(m)
@@ -67,7 +75,7 @@ func registerMembersList(g *asciidoctor.ExtensionGroup, e *env) {
 					}
 				}
 				if text == "" {
-					if text, err = memberText(c.parent, n, m, e, c.target == ""); err != nil {
+					if text, err = memberText(c.parent, n, m, e, withTypes); err != nil {
 						return nil, err
 					}
 				}
@@ -142,6 +150,33 @@ func members(e *env, id string) ([]member, error) {
 	return out, nil
 }
 
+// membersElement is the element whose members sysml-members-list shows:
+// the target names an element (MC-15). A kind name is no target: kinds
+// belong in the filter attribute.
+func membersElement(target string, n element, e *env) (string, error) {
+	r, err := e.names.resolve(target, n, nil)
+	if err == nil {
+		return r.ID, nil
+	}
+	if errors.Is(err, errNoSuchName) {
+		kinds, kerr := e.kinds()
+		if kerr != nil {
+			return "", kerr
+		}
+		if _, ok := kinds.lookup(target); ok {
+			return "", fmt.Errorf("the model has no element named %q; %s is an element kind; to list the members of a kind, write filter=%s", target, target, target)
+		}
+	}
+	return "", err
+}
+
+// memberFilter is the macro call's filter attribute, trimmed; "" when the
+// macro has none.
+func memberFilter(attrs map[string]any) string {
+	f, _ := attrs["filter"].(string)
+	return strings.TrimSpace(f)
+}
+
 // memberText is a list item's AsciiDoc: the member's name, linked to its
 // page when it has one, and its types in parentheses when withTypes is set
 // and it has any: mass (Real).
@@ -156,10 +191,11 @@ func memberText(parent asciidoctor.Node, page element, m member, e *env, withTyp
 	return passthrough(text), nil
 }
 
-// membersFilter is which members target keeps: an element's specializations
-// when target names an element, else the members of the kind it names.
-func membersFilter(target string, n element, e *env) (func(member) (bool, error), error) {
-	general, err := e.names.resolve(target, n, nil)
+// membersFilter is which members the filter keeps: those typed by,
+// subclassing or subsetting the element it names, or of the element kind
+// it names.
+func membersFilter(filter string, n element, e *env) (func(member) (bool, error), error) {
+	general, err := e.names.resolve(filter, n, nil)
 	if err == nil {
 		return func(m member) (bool, error) { return e.m.Specializes(e.ctx, m.id, general.ID) }, nil
 	}
@@ -170,9 +206,29 @@ func membersFilter(target string, n element, e *env) (func(member) (bool, error)
 	if err != nil {
 		return nil, err
 	}
-	kind, ok := kinds.lookup(target)
+	kind, ok := kinds.lookup(filter)
 	if !ok {
-		return nil, fmt.Errorf("the model has no element named %q, and it is no element kind (such as partUsage)", target)
+		return nil, fmt.Errorf("the model has no element named %q, and it is no element kind (such as partUsage)", filter)
 	}
 	return func(m member) (bool, error) { return m.metaclass == kind, nil }, nil
+}
+
+// membersWritten is the written form of sysml-members-list: the macro as
+// written, the rep attribute named-style like the other macros with more
+// attributes than one, and the filter with it.
+func membersWritten(name, sep, target string, attrs map[string]any) string {
+	attrsText := ""
+	if language := repAttr(attrs); language != "" {
+		attrsText = "[rep=" + language
+		if f := memberFilter(attrs); f != "" {
+			attrsText += ", filter=" + f
+		}
+		attrsText += "]"
+	} else if f := memberFilter(attrs); f != "" {
+		attrsText = "[filter=" + f + "]"
+	}
+	if attrsText == "" {
+		attrsText = "[]"
+	}
+	return name + sep + target + attrsText
 }

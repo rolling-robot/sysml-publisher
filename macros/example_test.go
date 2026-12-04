@@ -84,7 +84,7 @@ func Example() {
 	}
 
 	src := "sysml-name:[] weighs sysml-value:mass[], on sysml-name:Wheel[]s.\n\n" +
-		"sysml-members-list::Wheel[]\n\n" +
+		"sysml-members-list::[filter=Wheel]\n\n" +
 		"Missing: sysml-name:Boat[]."
 	out, err := ad.Convert(src, &asciidoctor.Options{Attributes: macros.Attributes(car.Element.ID)})
 	if err != nil {

@@ -260,30 +260,35 @@ Rules every AsciiDoc macro of the tool follows; AM-1 is the first macro.
   replaced by the short name of the page's element (MC-2), or of the element
   the target names (read as for =sysml-name=, MC-8, MC-15), the =a= of
   =part <a> aaaa=. An element without a short name gives nothing.
-- MC-12 :: The block macro =sysml-members-list::[<element or kind>][]= shall be
-  replaced by a bullet list of the members the page's element owns (MC-2),
-  in declaration order, each shown by its name ("Unnamed" for one without)
-  and linked to its page when it has one. Annotations (=doc=, comments,
-  representations, metadata usages) and multiplicities shall be left out.
-  - Without =<element>=, every such member shall be listed, followed by its
-    types in parentheses when it has any: =mass (Real)=,
+- MC-12 :: The block macro =sysml-members-list::[<element>][]= shall be
+  replaced by a bullet list of the members the element the target names owns
+  (MC-2), in declaration order, each shown by its name ("Unnamed" for one
+  without) and linked to its page when it has one; without a target, the
+  members of the page's element shall be listed. Annotations (=doc=,
+  comments, representations, metadata usages) and multiplicities shall be
+  left out.
+  - Without the =filter= attribute, every such member shall be listed,
+    followed by its types in parentheses when it has any: =mass (Real)=,
     =both (Sport)=. The types are the ones the API's =type= answers for the
     member: its written typings and the types it gets through subsetting
     and redefinition, with a written type that another written one
     specializes (=Sport :> Wheel=, =part both : Wheel, Sport=) folded away
     as KerML's derived feature type answers it.
-  - With =<element>=, only the members that are typed by it, subclass it
-    or subset it shall be listed, without types: through typing,
-    subclassification or subsetting (redefinition and reference subsetting
-    included), directly or through a chain of them (=part spare : Sport=
-    with =Sport :> Wheel= is listed for =Wheel=).
-  - With an element kind (a SysML metaclass name in any letter case:
-    =partUsage=, =InterfaceUsage=), only the members of exactly that
-    metaclass shall be listed, without types. The target shall be read as
+  - With =filter=<element>=, only the members that are typed by it,
+    subclass it or subset it shall be listed, without types: through
+    typing, subclassification or subsetting (redefinition and reference
+    subsetting included), directly or through a chain of them (=part spare
+    : Sport= with =Sport :> Wheel= is listed for =Wheel=).
+  - With =filter=<element kind>= (a SysML metaclass name in any letter
+    case: =partUsage=, =InterfaceUsage=), only the members of exactly that
+    metaclass shall be listed, without types. The filter shall be read as
     an element (MC-15) first, and as a kind only when no element has that
-    name.
-  - A target that is neither an element nor a kind, or that several
-    elements answer to, shall fail the macro (MC-19).
+    name. The =filter= attribute is also the second positional attribute,
+    after =rep= (MC-33).
+  - A target that names no element shall fail the macro (MC-19); a kind
+    name is no target — the failure shall say to write =filter=<kind>=. An
+    ambiguous target shall fail. A filter that is neither an element nor a
+    kind, or that several elements answer to, shall fail the macro (MC-19).
   - An empty list gives nothing.
   - With the =rep= attribute (MC-33) each item's text shall be the
     member's representation in that language instead.

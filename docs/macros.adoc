@@ -348,41 +348,44 @@ Example: `Tag: sysml-short-name:[]` on the page of `part <a> aaaa` reads
 
 == sysml-members-list
 
-Block macro, on a line of its own. Replaced by a bullet list of the members the
-page's element owns, in the order they are declared: its parts, ports,
-attributes and so on. Each item is the member's name, `Unnamed` for one without
-a name, and links to the member's page when it has one. Annotations are left
-out: `doc` comments, comments, representations and metadata such as `@tag`.
-Inherited members are not listed.
+Block macro, on a line of its own. Replaced by a bullet list of the members
+the element named owns, in the order they are declared: its parts, ports,
+attributes and so on. The element is named as described in <<naming>>,
+short names included; without a target, the page's element. Each item is the
+member's name, `Unnamed` for one without a name, and links to the member's
+page when it has one. Annotations are left out: `doc` comments, comments,
+representations and metadata such as `@tag`. Inherited members are not
+listed.
 
-* Without an element, `sysml-members-list::[]` lists every member, followed by
-  its types in parentheses when it has any: `inlet (FluidPort)`,
+* Without a `filter` attribute, every member is listed, followed by its types
+  in parentheses when it has any: `inlet (FluidPort)`,
   `both (Wheel, Sport)`. A member that gets its type from what it subsets or
   redefines shows that type too: `part front :> wheels;` gives `front (Wheel)`.
-* With an element, `sysml-members-list::Wheel[]` lists only the members that
-  are typed by it, subclass it or subset it (`part w : Wheel;`,
-  `part def Racing :> Wheel;`, `part front :> wheels;`, a redefinition),
-  directly or through a chain (`part spare : Sport;` with `Sport :> Wheel`),
-  without their types. The element is named as described in
-  <<naming>>, short names included.
-* With an element kind, `sysml-members-list::partUsage[]` lists only the
-  members of that kind, without their types. A kind is a SysML metaclass
-  name, in any letter case: `partUsage`, `PortUsage`, `interfaceUsage`,
-  `attributeUsage`, `partDefinition`, `actionUsage` and so on. The kind
-  must match exactly: interfaces are not listed as `partUsage`, although
-  SysML counts an interface as a kind of part.
+* With `filter=<element>`, only the members that are typed by it, subclass it
+  or subset it (`part w : Wheel;`, `part def Racing :> Wheel;`,
+  `part front :> wheels;`, a redefinition), directly or through a chain
+  (`part spare : Sport;` with `Sport :> Wheel`), without their types.
+* With `filter=<kind>`, only the members of that element kind, without their
+  types. A kind is a SysML metaclass name, in any letter case: `partUsage`,
+  `PortUsage`, `interfaceUsage`, `attributeUsage`, `partDefinition`,
+  `actionUsage` and so on. The kind must match exactly: interfaces are not
+  listed as `partUsage`, although SysML counts an interface as a kind of
+  part.
 
-A target is read as an element first; only when no element has that name is
-it read as a kind. A name that is neither fails the macro (<<failures>>), and
-so does a name several elements have.
+A filter is read as an element first; only when no element has that name is
+it read as a kind. A filter that is neither fails the macro (<<failures>>),
+and so does a name several elements have. The target, though, names an
+element only: a kind name in the target fails the macro, saying to write
+`filter=<kind>`.
 
 An empty list gives nothing: the macro line is dropped. The list has the role
 `sysml-members-list`, for styling.
 
 Syntax:: `sysml-members-list::[]`, `sysml-members-list::<element>[]`,
-`sysml-members-list::<kind>[]`
-Attributes:: `rep` (also the first positional attribute): the language
-whose representation each item shows, see <<rep-attribute>>
+`sysml-members-list::<element>[filter=<element or kind>]`
+Attributes:: `filter` (also the second positional attribute, after `rep`):
+an element whose specializations are kept, or an element kind; `rep`
+(first positional), see <<rep-attribute>>
 
 Example:
 
@@ -399,7 +402,7 @@ part def Pump {
 
         Wheels:
 
-        sysml-members-list::Wheel[]
+        sysml-members-list::[filter=Wheel]
         */
     port inlet : FluidPort;
     attribute flowRate : Real;
