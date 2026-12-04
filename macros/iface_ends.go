@@ -61,9 +61,9 @@ func registerIfaceEnds(g *asciidoctor.ExtensionGroup, e *env) {
 			if err != nil {
 				return nil, err
 			}
-			id, name := c.page.id, c.page.qualifiedName
+			id, name := c.element.id, c.element.qualifiedName
 			if c.target != "" {
-				if id, err = nameTarget(c.target, c.page, e); err != nil {
+				if id, err = nameTarget(c.target, c.element, e); err != nil {
 					return nil, err
 				}
 				if name, err = e.names.qualifiedName(id); err != nil {

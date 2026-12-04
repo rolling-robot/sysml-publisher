@@ -26,14 +26,15 @@ import (
 	"github.com/rolling-robot/sysml-publisher/sysml"
 )
 
-// reqTarget is the requirement the macro's target names: the page's element
-// without a target (MC-2), else the element the target names (MC-15). A
-// target that is not a requirement fails the macro (MC-19).
+// reqTarget is the requirement the macro's target names: the element whose
+// context the macro runs in without a target (MC-2), else the element the
+// target names (MC-15). A target that is not a requirement fails the macro
+// (MC-19).
 func reqTarget(c call[asciidoctor.StructuralNode], e *env) (string, error) {
-	id := c.page.id
+	id := c.element.id
 	if c.target != "" {
 		var err error
-		if id, err = nameTarget(c.target, c.page, e); err != nil {
+		if id, err = nameTarget(c.target, c.element, e); err != nil {
 			return "", err
 		}
 	}

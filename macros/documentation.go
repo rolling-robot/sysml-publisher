@@ -21,10 +21,10 @@ const DocRole = "sysml-doc"
 func registerDoc(g *asciidoctor.ExtensionGroup, e *env) {
 	block(g, e, Doc, nil, nil,
 		func(c call[asciidoctor.StructuralNode]) (asciidoctor.StructuralNode, error) {
-			id, owner := c.page.id, c.page.qualifiedName
+			id, owner := c.element.id, c.element.qualifiedName
 			if c.target != "" {
 				var err error
-				if id, err = nameTarget(c.target, c.page, e); err != nil {
+				if id, err = nameTarget(c.target, c.element, e); err != nil {
 					return nil, err
 				}
 				if owner, err = e.names.qualifiedName(id); err != nil {

@@ -124,22 +124,22 @@ func viewFilter(ctx context.Context, m *sysml.Model, viewID string) (sysml.Ref, 
 	return sysml.Ref{}, errors.New("this view has no element filter")
 }
 
-// catalogTable is the catalog of the page's view: its exposed elements that
-// carry the view's filter metadata, as a table with a Name column and one
-// column per filter-def attribute.
+// catalogTable is the catalog of the view whose context the macro runs in:
+// its exposed elements that carry the view's filter metadata, as a table
+// with a Name column and one column per filter-def attribute.
 func (e *env) catalogTable(c call[asciidoctor.StructuralNode]) (asciidoctor.StructuralNode, error) {
-	p, err := e.m.Props(e.ctx, c.page.id, "name")
+	p, err := e.m.Props(e.ctx, c.element.id, "name")
 	if err != nil {
 		return nil, err
 	}
 	if p.Element.Metaclass != "ViewUsage" {
-		return nil, fmt.Errorf("the page's element %s is a %s, not a view; a catalog is a view's exposed elements", c.page.qualifiedName, p.Element.Metaclass)
+		return nil, fmt.Errorf("the element %s is a %s, not a view; a catalog is a view's exposed elements", c.element.qualifiedName, p.Element.Metaclass)
 	}
-	ex, err := viewExposure(e.ctx, e.m, c.page.id)
+	ex, err := viewExposure(e.ctx, e.m, c.element.id)
 	if err != nil {
 		return nil, err
 	}
-	filter, err := viewFilter(e.ctx, e.m, c.page.id)
+	filter, err := viewFilter(e.ctx, e.m, c.element.id)
 	if err != nil {
 		return nil, err
 	}

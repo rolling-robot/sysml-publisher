@@ -8,6 +8,13 @@ built. Every macro name starts with `sysml-`.
 representation inherited from a definition is shown on the page of each usage
 typed by it, so there the page's element is the usage, not the definition.
 
+A macro without a target and a relative name are read from the element the
+macro runs *in the context of* — the page's element on a page, and, inside a
+representation body shown by another macro (a `rep` list item, `sysml-rep`,
+`sysml-doc`), the element that text belongs to. A link a macro makes always
+leads from the page's element, and a warning names it, wherever in model
+text the macro runs.
+
 [[naming]]
 == Naming elements
 
@@ -15,8 +22,9 @@ Macros that take an element (`sysml-members-list`, `sysml-metadata-table`)
 read its name the way a SysML reference is read, trying in turn:
 
 . a qualified name from the top of the model: `Vehicles::Wheel`;
-. a name inside the page's element, then inside each element around it,
-  outward: `wheels`, or `pd::wheels` from the page of a sibling of `pd`;
+. a name inside the element the macro runs in the context of (see above),
+  then inside each element around it, outward: `wheels`, or `pd::wheels`
+  from the page of a sibling of `pd`;
 . the qualified name of a standard-library element the model uses:
   `ScalarValues::Real`;
 . a plain name that only one element in the model has: `Wheel`.
@@ -72,7 +80,9 @@ succeeds; check the warnings to find the problems.
 
 Inline macro. Replaced by an element's name, as declared and without quotes.
 
-* `sysml-name:[]` gives the name of the page's element. An element without
+* `sysml-name:[]` gives the name of the element the macro runs in the
+  context of — the page's element on a page, the element a surrounding
+  representation body belongs to in one (see above). An element without
   a name gives `Unnamed`.
 * `sysml-name:<element>[]` gives the name of the element the target names,
   read as described in <<naming>>: `sysml-name:Model::AircraftPart[]`,
@@ -80,7 +90,8 @@ Inline macro. Replaced by an element's name, as declared and without quotes.
   quoted name, which may contain spaces). A target that names no element,
   or several, fails the macro (<<failures>>).
 * `sysml-name:@<metadata>[]` and `sysml-name:@<metadata>::<attribute>[]`
-  give the name of metadata applied to the page's element, and of one of its
+  give the name of metadata applied to the element the macro runs in the
+  context of, and of one of its
   attributes. Put an element before the `@` for metadata on another element:
   `sysml-name:wing::@m::owner[]`. The metadata is named by its metadata
   def's name or short name. The element must carry that metadata, and the
@@ -128,7 +139,9 @@ in another language than AsciiDoc: a formula in LaTeX, a constraint in OCL,
 a snippet of code.
 
 * `sysml-rep:[<language>]` gives the representation in that language that
-  the page's element owns.
+  the element the macro runs in the context of owns — the page's element
+  on a page, the element a surrounding representation body belongs to in
+  one.
 * `sysml-rep:<element>[<language>]` gives the one the named element owns.
   The element is read as for `sysml-name`, see <<naming>>: qualified or
   relative names, short names, quoted names, and
@@ -143,8 +156,10 @@ The body is read as inline AsciiDoc: its markup — bold, monospace, links,
 and the other `sysml-*` inline macros — is processed before it is inserted,
 and its literal text stays escaped (a `<` shows as `<`). The `sysml-*`
 macros in the body describe the element the body belongs to — the target,
-or the page's element without one: a `sysml-name:[]` in it names that
-element. It is one phrase: block markup in the body, a heading or a list,
+or the element the macro runs in the context of without one: a
+`sysml-name:[]` in it names that element, and a link it makes leads from
+the page the representation is shown on. It is one phrase: block markup in
+the body, a heading or a list,
 is not parsed — the block form <<sysml-rep block form>> reads whole blocks.
 
 A missing language, or an element without a representation in it, fails the macro (<<failures>>).
@@ -183,7 +198,7 @@ and describe the element the body belongs to, as the inline form has it. The
 content is put in a block with the role `sysml-rep`.
 
 * `sysml-rep::[<language>]` inserts the representation in that language that
-  the page's element owns.
+  the element the macro runs in the context of owns.
 * `sysml-rep::<element>[<language>]` inserts the one the named element owns.
   The element is read as for `sysml-name`, see <<naming>>.
 
@@ -218,9 +233,10 @@ part def Manual {
 ----
 
 On the page of `Manual`, `sysml-rep::[adoc]` shows the paragraph with the
-part's name and the list as real markup. On the page of another element,
-`sysml-rep::Manual[adoc]` shows the same, with the name describing that
-page's element.
+part's name — unlinked, the link would lead back to the same page — and the
+list as real markup. On the page of another element,
+`sysml-rep::Manual[adoc]` shows the same, with the name describing
+`Manual`, the body's element, and linking `Manual`'s page from that page.
 
 [[rep-attribute]]
 == The rep attribute of the list macros
@@ -239,7 +255,8 @@ monospace, links — is processed, its literal text stays escaped, and the
 `sysml-*` inline macros in it run. They describe the *item's* element —
 the member, the connected feature, the connection, the listed requirement,
 the assumption — not the page's element: a `sysml-name:[]` in the body
-names the item's element, and a relative target is read from it. A
+names the item's element, a relative target is read from it, and a link
+the body's macro makes leads from the page the list is on. A
 representation inherited from a specialization shows with the macros
 describing the item's element, not the representation's owner.
 
@@ -278,7 +295,8 @@ representation in language "java" and lists all members as without `rep`.
 
 == sysml-qualified-name
 
-Inline macro. Replaced by the qualified name of the page's element, written as
+Inline macro. Replaced by the qualified name of the element the macro runs
+in the context of (the page's element on a page), written as
 SysML writes it: `Model::pd`, or `Model::'my part'` for a quoted name. An
 element without a qualified name, such as an unnamed one, gives its positional
 name, like `Model::@2`.
@@ -307,7 +325,8 @@ the doc of `Pump`.
 With a target, it shows the `doc` comments of the element the target names,
 read as for `sysml-name` (see <<naming>>), whether that element has a page or
 not: `sysml-doc::engine[]`. Macros inside the comments describe the element
-the docs belong to — the target, or the page's element without one: a
+the docs belong to — the target, or the element the macro runs in the
+context of without one: a
 `sysml-name:[]` in the doc names that element.
 
 The documentation is placed in an open block with the role `sysml-doc`, for
@@ -337,7 +356,8 @@ The page of `mainPump` shows "The main coolant pump.", with "main" in bold.
 
 == sysml-short-name
 
-Inline macro. Replaced by the short name of the page's element: `P-101` for
+Inline macro. Replaced by the short name of the element the macro runs in
+the context of (the page's element on a page): `P-101` for
 `part <'P-101'> mainPump`. An element without a short name gives nothing, so
 the macro disappears.
 
@@ -357,7 +377,8 @@ Example: `Tag: sysml-short-name:[]` on the page of `part <a> aaaa` reads
 Block macro, on a line of its own. Replaced by a bullet list of the members
 the element named owns, in the order they are declared: its parts, ports,
 attributes and so on. The element is named as described in <<naming>>,
-short names included; without a target, the page's element. Each item is the
+short names included; without a target, the element the macro runs in the
+context of. Each item is the
 member's name, `Unnamed` for one without a name, and links to the member's
 page when it has one. Annotations are left out: `doc` comments, comments,
 representations and metadata such as `@tag`. Inherited members are not
@@ -452,7 +473,8 @@ see the known gap above.
 == sysml-iface-ends
 
 Block macro, on a line of its own. Replaced by a bullet list of the ends of an
-interface, or of any connection: the page's element with
+interface, or of any connection: the element the macro runs in the context
+of with
 `sysml-iface-ends::[]`, or the element a target names
 (`sysml-iface-ends::airDuct[]`), named as described in <<naming>>.
 
@@ -606,7 +628,8 @@ Mermaid interconnection form. The figure shows, and nothing else:
   ancestor, the frame included, else at the top of the figure), with one
   thick edge per end joining the end features to it.
 
-Without a target the page's element is used; a target is named as described
+Without a target the element the macro runs in the context of is used; a
+target is named as described
 in <<naming>>. A resolvable target that is neither an interface nor a part —
 a package, an interface *definition* — is written out as the macro text, no
 warning raised. A target that names no element
@@ -686,7 +709,8 @@ the two `air` ports.
 == sysml-metadata-table
 
 Block macro, on a line of its own. Replaced by a table of the attributes of
-the named metadata on the page's element, one row per attribute with its name
+the named metadata on the element the macro runs in the context of (the
+page's element on a page), one row per attribute with its name
 and value. The table is titled with the metadata def's name.
 
 * The value is the one the element binds, as in `@Info { owner = "pete"; }`.
@@ -740,12 +764,13 @@ and count = 3.
 == sysml-value
 
 Inline macro. Replaced by the value of an attribute. The target names a
-feature, read with the page's element as its subject, so it can be:
+feature, read with the element the macro runs in the context of as its
+subject (the page's element on a page), so it can be:
 
-* an attribute of the page's element: `mass`, or a path such as
+* an attribute of that element: `mass`, or a path such as
   `motor.power`;
 * an attribute of another element, by qualified name
-  (`Values::custom::count`) or by a name relative to the page's element
+  (`Values::custom::count`) or by a name relative to it
   (`custom::count`, `custom.count`);
 * a quoted name, which may contain spaces: `'rated power'`.
 
@@ -758,7 +783,8 @@ The target cannot contain a space outside quotes or a `[`, so literal
 quantities such as `10 [kg]` cannot be written in it. A target is required:
 `sysml-value:[]` is left as plain text.
 
-The value is evaluated by OpenSysML with the page's element as the subject,
+The value is evaluated by OpenSysML with the element the macro runs in the
+context of as the subject,
 so it is the element's own value, the value of a redefinition
 (`attribute :>> mass = 7.5 [kg];`), or the one it gets from its definition
 (`attribute mass : ISQ::MassValue default 5 [kg];` on a `part def`).
@@ -803,7 +829,8 @@ The page of `mainPump` reads "The pump weighs 7.5 kg." The page of
 === Metadata values
 
 A target `@<metadata>::<attribute>` gives the value of an attribute of
-metadata applied to the page's element, so metadata values can go into a
+metadata applied to the element the macro runs in the context of, so
+metadata values can go into a
 table you write yourself, next to rows of your own. Put an element before
 the `@` for another element's metadata: `wing::@m::owner`. The value is the
 one `sysml-metadata-table` shows: the one the element binds, else the
@@ -859,7 +886,7 @@ statements, so the user never re-states them.
 * A cell's value is the element's bound value, else the filter type's default
   or fixed value, else `(no value)`.
 
-A page's element that is not a view, a view with no `expose` or no `filter`,
+A page whose element is not a view, a view with no `expose` or no `filter`,
 and an exposed root or filter type the model cannot resolve fail the macro
 (<<failures>>). An exposed tree with no element carrying the filter metadata
 gives nothing: the macro line is dropped.
@@ -969,7 +996,8 @@ list with the role of its macro (`sysml-derived-from` and so on), for
 styling. `sysml-doc::[]` shows the requirement's text (see
 `sysml-doc`).
 
-With no target each macro describes the page's element; with a target, the
+With no target each macro describes the element the macro runs in the
+context of; with a target, the
 requirement the target names (`sysml-satisfied-by::range[]`), read as for
 `sysml-name` (see <<naming>>). A target that names no element, or that is
 not a requirement, fails the macro (<<failures>>). An empty list drops the

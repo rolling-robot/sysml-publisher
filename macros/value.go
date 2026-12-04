@@ -16,9 +16,9 @@ import (
 
 // Value is the inline macro sysml-value:<feature>[], replaced by the value
 // of that feature, units included (MC-14). The target names a feature, not
-// an expression: a feature of the page's element (mass, motor.power), a
-// qualified name (Values::custom::count) or a name relative to the page's
-// element (custom::count). It is evaluated with the page's element as its
+// an expression: a feature of the element whose context the macro runs in
+// (mass, motor.power), a qualified name (Values::custom::count) or a name
+// relative to it (custom::count). It is evaluated with that element as its
 // subject. A target [<element>::]@<metadata>::<attribute> gives the value of
 // an attribute of metadata applied to an element (@Info::owner), read as
 // sysml-metadata-table reads it (MC-14, MC-13).
@@ -58,11 +58,11 @@ func registerValue(g *asciidoctor.ExtensionGroup, e *env) {
 
 // valueOfTarget is the value of a sysml-value target as text and its kind: a
 // metadata attribute (the value the element binds, else the def's, NoValue
-// when there is none), a feature of the page's element or a qualified name,
-// evaluated with the page's element as subject. An invalid target is an
-// error.
+// when there is none), a feature of the element whose context the macro
+// runs in or a qualified name, evaluated with that element as subject. An
+// invalid target is an error.
 func valueOfTarget(c call[asciidoctor.Node], e *env) (text string, kind valueKind, err error) {
-	n, target := c.page, c.target
+	n, target := c.element, c.target
 	if target == "" {
 		return "", 0, fmt.Errorf("no feature named; write %s:<feature>[]", Value)
 	}
@@ -83,8 +83,9 @@ func valueOfTarget(c call[asciidoctor.Node], e *env) (text string, kind valueKin
 	if !featureRefRx.MatchString(target) {
 		return "", 0, fmt.Errorf("%q is not a feature name; write a name, a qualified name (A::b) or a feature chain (a.b), not an expression", target)
 	}
-	// The page's element is the subject, so the feature reads its
-	// value: its own, a redefinition's, or one from its types.
+	// The element whose context the macro runs in is the subject, so the
+	// feature reads its value: its own, a redefinition's, or one from its
+	// types.
 	v, err := e.m.Evaluate(e.ctx, n.qualifiedName, target)
 	if err != nil {
 		return "", 0, err

@@ -70,10 +70,10 @@ func repBodies[P asciidoctor.Node](c call[P], e *env, hint string) ([]string, st
 	if language == "" {
 		return nil, "", "", fmt.Errorf("no language named; write %s", hint)
 	}
-	id, name := c.page.id, c.page.qualifiedName
+	id, name := c.element.id, c.element.qualifiedName
 	if c.target != "" {
 		var err error
-		if id, err = nameTarget(c.target, c.page, e); err != nil {
+		if id, err = nameTarget(c.target, c.element, e); err != nil {
 			return nil, "", "", err
 		}
 		if name, err = e.names.qualifiedName(id); err != nil {

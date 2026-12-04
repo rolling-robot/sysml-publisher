@@ -40,14 +40,14 @@ func TestRepMembersList(t *testing.T) {
 	t.Run("each item's text is its representation", func(t *testing.T) {
 		out := convert(t, tr, ad, "R/Parts", "sysml-members-list::[adoc]")
 		want := []string{
-			"round and a < b",      // Wheel, its own representation, markup and all
-			"Frame",                // no representation, own or inherited: the default text
-			"named R::Parts::Skid", // Skid; the sysml-name in the body names the item's element
-			"w = 2 * pi r",         // Mount, monospace
-			"round and a < b",      // w, inheriting Wheel's
-			"f (Frame)",            // Frame's usage: nothing to inherit, the default text
-			"named R::Parts::s",    // s, inheriting Skid's: the macros see the usage, not the rep's owner
-			"w = 2 * pi r",         // m, inheriting Mount's
+			"round and a < b",              // Wheel, its own representation, markup and all
+			"Frame",                        // no representation, own or inherited: the default text
+			"named R::Parts::Skid; see i1", // Skid; the macros in the body name the item's element
+			"w = 2 * pi r",                 // Mount, monospace
+			"round and a < b",              // w, inheriting Wheel's
+			"f (Frame)",                    // Frame's usage: nothing to inherit, the default text
+			"named R::Parts::s; see i1",    // s, inheriting Skid's: the macros see the usage, not the rep's owner
+			"w = 2 * pi r",                 // m, inheriting Mount's
 		}
 		if got := paragraphs(out); !slices.Equal(got, want) {
 			t.Errorf("paragraphs = %q\nwant %q", got, want)
@@ -63,6 +63,33 @@ func TestRepMembersList(t *testing.T) {
 		// when the element has a page.
 		if strings.Contains(out, ">Wheel</a>") || strings.Contains(out, ">f</a>") {
 			t.Errorf("output %q links a rep item or an unpageable fallback", out)
+		}
+		// The macros in a rep body name the item's element — Skid, and
+		// the usage s when the representation is inherited — and link
+		// their pages from the page being converted (MC-18); i1 is read
+		// relative to the item's element but linked from the page.
+		page := pageAt(t, tr, "R/Parts")
+		for _, c := range []struct{ name, dir string }{
+			{"R::Parts::Skid", "R/Parts/Skid"},
+			{"R::Parts::s", "R/Parts/s"},
+			{"i1", "R/Iface/i1"},
+		} {
+			href, ok := tr.Href(page.ID, pageAt(t, tr, c.dir).ID)
+			if !ok {
+				t.Fatalf("no page at %s", c.dir)
+			}
+			if want := `<a href="` + href + `">` + c.name + `</a>`; !strings.Contains(out, want) {
+				t.Errorf("output %q does not contain %q", out, want)
+			}
+		}
+		// A link read from the item's element would lead from Skid's
+		// page, one folder deeper.
+		href, ok := tr.Href(pageAt(t, tr, "R/Parts/Skid").ID, pageAt(t, tr, "R/Iface/i1").ID)
+		if !ok {
+			t.Fatal("no page at R/Iface/i1")
+		}
+		if strings.Contains(out, `href="`+href+`"`) {
+			t.Errorf("output %q links i1 from Skid's page, not the list's", out)
 		}
 		wantWarnings(t, ad, `R::Parts: sysml-members-list::[rep=adoc]: 2 of 8 list items have no representation in language "adoc"`)
 	})
@@ -91,15 +118,25 @@ func TestRepIfaceEnds(t *testing.T) {
 	tr, ad := setupFixture(t, "replists")
 	t.Run("both ends chain to Box's p, so both show its representation", func(t *testing.T) {
 		out := convert(t, tr, ad, "R/Iface/y", "sysml-iface-ends::i1[adoc]")
-		want := []string{"the p port", "the p port"}
+		want := []string{"the p port, R::Iface::Box::p", "the p port, R::Iface::Box::p"}
 		if got := paragraphs(out); !slices.Equal(got, want) {
 			t.Errorf("paragraphs = %q\nwant %q", got, want)
+		}
+		// The qualified name in the body names the item's element —
+		// Box's p, the feature the end connects — and links p's page
+		// from the page the list is on (MC-18).
+		href, ok := tr.Href(pageAt(t, tr, "R/Iface/y").ID, pageAt(t, tr, "R/Iface/Box/p").ID)
+		if !ok {
+			t.Fatal("no page at R/Iface/Box/p")
+		}
+		if want := `<a href="` + href + `">R::Iface::Box::p</a>`; !strings.Contains(out, want) {
+			t.Errorf("output %q does not contain %q", out, want)
 		}
 		wantWarnings(t, ad)
 	})
 	t.Run("the end's feature's representation, the other end falls back", func(t *testing.T) {
 		out := convert(t, tr, ad, "R/Iface/y", "sysml-iface-ends::c2[adoc]")
-		want := []string{"the p port", "y.s"}
+		want := []string{"the p port, R::Iface::Box::p", "y.s"}
 		if got := paragraphs(out); !slices.Equal(got, want) {
 			t.Errorf("paragraphs = %q\nwant %q", got, want)
 		}
@@ -107,7 +144,7 @@ func TestRepIfaceEnds(t *testing.T) {
 	})
 	t.Run("depth is the second positional attribute, shaping the fallback", func(t *testing.T) {
 		out := convert(t, tr, ad, "R/Iface/y", "sysml-iface-ends::c2[adoc, 1]")
-		want := []string{"the p port", "s"}
+		want := []string{"the p port, R::Iface::Box::p", "s"}
 		if got := paragraphs(out); !slices.Equal(got, want) {
 			t.Errorf("paragraphs = %q\nwant %q", got, want)
 		}
@@ -127,9 +164,19 @@ func TestRepIfaces(t *testing.T) {
 	tr, ad := setupFixture(t, "replists")
 	t.Run("the connection's representation, one connection falls back", func(t *testing.T) {
 		out := convert(t, tr, ad, "R/Iface/Box", "sysml-ifaces::[adoc]")
-		want := []string{"the i1 connection", "c2 -> y"}
+		want := []string{"the i1 connection, R::Iface::i1", "c2 -> y"}
 		if got := paragraphs(out); !slices.Equal(got, want) {
 			t.Errorf("paragraphs = %q\nwant %q", got, want)
+		}
+		// The qualified name in the body names the item's element — the
+		// connection — and links i1's page from the page the list is on
+		// (MC-18).
+		href, ok := tr.Href(pageAt(t, tr, "R/Iface/Box").ID, pageAt(t, tr, "R/Iface/i1").ID)
+		if !ok {
+			t.Fatal("no page at R/Iface/i1")
+		}
+		if want := `<a href="` + href + `">R::Iface::i1</a>`; !strings.Contains(out, want) {
+			t.Errorf("output %q does not contain %q", out, want)
 		}
 		wantWarnings(t, ad, `R::Iface::Box: sysml-ifaces::[rep=adoc]: 1 of 2 list items have no representation in language "adoc"`)
 	})
@@ -147,9 +194,19 @@ func TestRepDerivedFrom(t *testing.T) {
 	tr, ad := setupFixture(t, "replists")
 	t.Run("the derived-from requirement's representation", func(t *testing.T) {
 		out := convert(t, tr, ad, "R/Reqs/req3", "sysml-derived-from::[adoc]")
-		want := []string{"the requirement"}
+		want := []string{"the requirement, R::Reqs::req"}
 		if got := paragraphs(out); !slices.Equal(got, want) {
 			t.Errorf("paragraphs = %q\nwant %q", got, want)
+		}
+		// The qualified name in the body names the item's element — req
+		// — and links req's page from req3's page, the page the list is
+		// on (MC-18); from req itself the name would stay unlinked.
+		href, ok := tr.Href(pageAt(t, tr, "R/Reqs/req3").ID, pageAt(t, tr, "R/Reqs/req").ID)
+		if !ok {
+			t.Fatal("no page at R/Reqs/req")
+		}
+		if want := `<a href="` + href + `">R::Reqs::req</a>`; !strings.Contains(out, want) {
+			t.Errorf("output %q does not contain %q", out, want)
 		}
 		wantWarnings(t, ad)
 	})
@@ -167,17 +224,35 @@ func TestRepDerives(t *testing.T) {
 	tr, ad := setupFixture(t, "replists")
 	t.Run("the deriving requirement's representation", func(t *testing.T) {
 		out := convert(t, tr, ad, "R/Reqs/req", "sysml-derives::[adoc]")
-		want := []string{"the derived one"}
+		want := []string{"the derived one, R::Reqs::req3"}
 		if got := paragraphs(out); !slices.Equal(got, want) {
 			t.Errorf("paragraphs = %q\nwant %q", got, want)
+		}
+		// The qualified name in the body names the item's element —
+		// req3 — and links req3's page from req's page (MC-18).
+		href, ok := tr.Href(pageAt(t, tr, "R/Reqs/req").ID, pageAt(t, tr, "R/Reqs/req3").ID)
+		if !ok {
+			t.Fatal("no page at R/Reqs/req3")
+		}
+		if want := `<a href="` + href + `">R::Reqs::req3</a>`; !strings.Contains(out, want) {
+			t.Errorf("output %q does not contain %q", out, want)
 		}
 		wantWarnings(t, ad)
 	})
 	t.Run("a requirement typed by a def shows the def's representation, inherited", func(t *testing.T) {
 		out := convert(t, tr, ad, "R/Reqs/req", "sysml-derives::req2[adoc]")
-		want := []string{"the base requirement"}
+		want := []string{"the base requirement, R::Reqs::req4"}
 		if got := paragraphs(out); !slices.Equal(got, want) {
 			t.Errorf("paragraphs = %q\nwant %q", got, want)
+		}
+		// The inherited representation's macros name the item's element
+		// — req4, not RBase — and link req4's page from req's page.
+		href, ok := tr.Href(pageAt(t, tr, "R/Reqs/req").ID, pageAt(t, tr, "R/Reqs/req4").ID)
+		if !ok {
+			t.Fatal("no page at R/Reqs/req4")
+		}
+		if want := `<a href="` + href + `">R::Reqs::req4</a>`; !strings.Contains(out, want) {
+			t.Errorf("output %q does not contain %q", out, want)
 		}
 		wantWarnings(t, ad)
 	})
@@ -187,9 +262,18 @@ func TestRepSatisfiedBy(t *testing.T) {
 	tr, ad := setupFixture(t, "replists")
 	t.Run("the satisfier's representation, the other falls back", func(t *testing.T) {
 		out := convert(t, tr, ad, "R/Reqs/req", "sysml-satisfied-by::[adoc]")
-		want := []string{"the satisfier", "bare"}
+		want := []string{"the satisfier, R::Reqs::sat", "bare"}
 		if got := paragraphs(out); !slices.Equal(got, want) {
 			t.Errorf("paragraphs = %q\nwant %q", got, want)
+		}
+		// The qualified name in the body names the item's element — sat
+		// — and links sat's page from req's page (MC-18).
+		href, ok := tr.Href(pageAt(t, tr, "R/Reqs/req").ID, pageAt(t, tr, "R/Reqs/sat").ID)
+		if !ok {
+			t.Fatal("no page at R/Reqs/sat")
+		}
+		if want := `<a href="` + href + `">R::Reqs::sat</a>`; !strings.Contains(out, want) {
+			t.Errorf("output %q does not contain %q", out, want)
 		}
 		wantWarnings(t, ad, `R::Reqs::req: sysml-satisfied-by::[adoc]: 1 of 2 list items have no representation in language "adoc"`)
 	})
@@ -207,15 +291,25 @@ func TestRepSatisfies(t *testing.T) {
 	tr, ad := setupFixture(t, "replists")
 	t.Run("the satisfied requirement's representation, the other falls back with its doc", func(t *testing.T) {
 		out := convert(t, tr, ad, "R/Reqs/sat", "sysml-satisfies::[adoc]")
-		want := []string{"the requirement", "req2: The fallback shall do Y."}
+		want := []string{"the requirement, R::Reqs::req", "req2: The fallback shall do Y."}
 		if got := paragraphs(out); !slices.Equal(got, want) {
 			t.Errorf("paragraphs = %q\nwant %q", got, want)
+		}
+		// The qualified name in the body names the item's element — req
+		// — and links req's page from sat's page, the page the list is
+		// on (MC-18).
+		href, ok := tr.Href(pageAt(t, tr, "R/Reqs/sat").ID, pageAt(t, tr, "R/Reqs/req").ID)
+		if !ok {
+			t.Fatal("no page at R/Reqs/req")
+		}
+		if want := `<a href="` + href + `">R::Reqs::req</a>`; !strings.Contains(out, want) {
+			t.Errorf("output %q does not contain %q", out, want)
 		}
 		wantWarnings(t, ad, `R::Reqs::sat: sysml-satisfies::[rep=adoc]: 1 of 2 list items have no representation in language "adoc"`)
 	})
 	t.Run("rep overrides the doc attribute", func(t *testing.T) {
 		out := convert(t, tr, ad, "R/Reqs/sat", "sysml-satisfies::[adoc, false]")
-		want := []string{"the requirement", "req2: The fallback shall do Y."}
+		want := []string{"the requirement, R::Reqs::req", "req2: The fallback shall do Y."}
 		if got := paragraphs(out); !slices.Equal(got, want) {
 			t.Errorf("paragraphs = %q\nwant %q", got, want)
 		}
@@ -223,7 +317,7 @@ func TestRepSatisfies(t *testing.T) {
 	})
 	t.Run("an overridden doc value is not validated", func(t *testing.T) {
 		out := convert(t, tr, ad, "R/Reqs/sat", "sysml-satisfies::[adoc, doc=bogus]")
-		want := []string{"the requirement", "req2: The fallback shall do Y."}
+		want := []string{"the requirement, R::Reqs::req", "req2: The fallback shall do Y."}
 		if got := paragraphs(out); !slices.Equal(got, want) {
 			t.Errorf("paragraphs = %q\nwant %q", got, want)
 		}
@@ -231,13 +325,44 @@ func TestRepSatisfies(t *testing.T) {
 	})
 }
 
+// A macro failing inside a rep item warns naming the page's element
+// (MC-19), so the same macro shown by one representation on several items
+// of one page gives identical warnings a renderer dedups to one (MC-7) —
+// not one naming each item's element.
+func TestRepFailureWarnsThePage(t *testing.T) {
+	tr, ad := setupFixture(t, "replists")
+	out := convert(t, tr, ad, "R/Warns", "sysml-members-list::[adoc]")
+	if got := paragraphs(out); len(got) != 3 || got[0] != got[1] || got[1] != got[2] {
+		t.Errorf("paragraphs = %q, want three identical failing items", got)
+	}
+	got := lastWarnings(t, ad)
+	if len(got) != 3 {
+		t.Fatalf("warnings %q, want three", got)
+	}
+	for i, w := range got {
+		if want := `R::Warns: sysml-name:Nothing[]: the model has no element named "Nothing"`; w != want {
+			t.Errorf("warning %d = %q, want %q", i, w, want)
+		}
+	}
+}
+
 func TestRepAssumptions(t *testing.T) {
 	tr, ad := setupFixture(t, "replists")
 	t.Run("the assumption's representation, one falls back", func(t *testing.T) {
 		out := convert(t, tr, ad, "R/Reqs/holder", "sysml-assumptions::[adoc]")
-		want := []string{"the named assumption", "the plain assumption", "bare3"}
+		want := []string{"the named assumption, R::Reqs::holder::named", "the plain assumption", "bare3"}
 		if got := paragraphs(out); !slices.Equal(got, want) {
 			t.Errorf("paragraphs = %q\nwant %q", got, want)
+		}
+		// The qualified name in the body names the item's element — the
+		// assumption — and links its page from holder's page, the page
+		// the list is on (MC-18).
+		href, ok := tr.Href(pageAt(t, tr, "R/Reqs/holder").ID, pageAt(t, tr, "R/Reqs/holder/named").ID)
+		if !ok {
+			t.Fatal("no page for the named assumption")
+		}
+		if want := `<a href="` + href + `">R::Reqs::holder::named</a>`; !strings.Contains(out, want) {
+			t.Errorf("output %q does not contain %q", out, want)
 		}
 		wantWarnings(t, ad, `R::Reqs::holder: sysml-assumptions::[adoc]: 1 of 3 list items have no representation in language "adoc"`)
 	})

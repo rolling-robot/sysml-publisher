@@ -136,6 +136,40 @@ func TestCustomInline(t *testing.T) {
 	}
 }
 
+// A custom macro inside a rep body (MC-33): its Scope is the body's
+// element — Element and a relative Resolve read it — and its Page the page
+// being converted, which Link leads from (MC-2, MC-18).
+func TestCustomScopeAndPage(t *testing.T) {
+	h := newHost(t, t.Context())
+	err := h.r.Inline("my-where", func(c *macros.Call) (string, error) {
+		el, err := c.Element()
+		if err != nil {
+			return "", err
+		}
+		return html.EscapeString("on "+c.Page.QualifiedName+" about "+el.QualifiedName+" ") + c.Link(el.ID, "link"), nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Run("another page's rep: the scope is the body's element, the page the page", func(t *testing.T) {
+		out := h.convert(t, "sysml-rep:Car[adoc]", h.wheel)
+		want := "<p>the car: on Vehicles::Wheel about Vehicles::Car <a href=\"car.html\">link</a></p>"
+		if !strings.Contains(out, want) {
+			t.Errorf("output %q lacks %q", out, want)
+		}
+	})
+	t.Run("the body's own page: the link is dropped", func(t *testing.T) {
+		out := h.convert(t, "sysml-rep:[adoc]", h.car)
+		want := "<p>the car: on Vehicles::Car about Vehicles::Car link</p>"
+		if !strings.Contains(out, want) {
+			t.Errorf("output %q lacks %q", out, want)
+		}
+	})
+	if len(h.warnings) != 0 {
+		t.Errorf("warnings: %q", h.warnings)
+	}
+}
+
 // A custom macro that fails leaves a placeholder and a warning, as a
 // sysml-* macro does (MC-19, MC-20), and the rest is converted.
 func TestCustomFailure(t *testing.T) {

@@ -36,8 +36,15 @@ type Element struct {
 // Call is one use of a custom macro in a representation converted for an
 // element: what the macro's function gets.
 type Call struct {
-	// Page is the element whose page is converted (MC-2).
+	// Page is the element whose page is converted (MC-2). Links lead from
+	// it (Link, MC-18) and warnings name it (Warn, MC-7).
 	Page Element
+	// Scope is the element whose context the macro runs in (MC-2): the
+	// page's element, or the element the surrounding model text belongs
+	// to (MC-10, MC-16, MC-27, MC-33) when the macro runs in a rep item
+	// or a sysml-doc or sysml-rep body. A no-target Element and a
+	// relative Resolve are read from it.
+	Scope Element
 	// Target is the target as written, unescaped; "" when there is none.
 	Target string
 	// Macro is the macro as written (my-mass:engine[]), as warnings name it.
@@ -86,7 +93,7 @@ func (r *Registry) Inline(name string, fn InlineFunc, positional ...string) erro
 	g := r.ad.Extensions().Group("")
 	inline(g, r.e, name, &asciidoctor.MacroOptions{Regexp: optionalTargetRx(name), PositionalAttributes: positional}, nil,
 		func(c call[asciidoctor.Node]) (string, error) {
-			return fn(r.call(c.page, c.target, c.macro, c.attrs, c.parent))
+			return fn(r.call(c.page, c.element, c.target, c.macro, c.attrs, c.parent))
 		})
 	if err := g.Register(); err != nil {
 		return fmt.Errorf("registering %s: %w", name, err)
@@ -104,7 +111,7 @@ func (r *Registry) Block(name string, fn BlockFunc, positional ...string) error 
 	g := r.ad.Extensions().Group("")
 	block(g, r.e, name, &asciidoctor.MacroOptions{PositionalAttributes: positional}, nil,
 		func(c call[asciidoctor.StructuralNode]) (asciidoctor.StructuralNode, error) {
-			return fn(r.call(c.page, c.target, c.macro, c.attrs, c.parent), c.parent)
+			return fn(r.call(c.page, c.element, c.target, c.macro, c.attrs, c.parent), c.parent)
 		})
 	if err := g.Register(); err != nil {
 		return fmt.Errorf("registering %s: %w", name, err)
@@ -112,9 +119,10 @@ func (r *Registry) Block(name string, fn BlockFunc, positional ...string) error 
 	return nil
 }
 
-func (r *Registry) call(page element, target, macro string, attrs map[string]any, parent asciidoctor.Node) *Call {
+func (r *Registry) call(page, scope element, target, macro string, attrs map[string]any, parent asciidoctor.Node) *Call {
 	return &Call{
 		Page:   Element{ID: page.id, QualifiedName: page.qualifiedName},
+		Scope:  Element{ID: scope.id, QualifiedName: scope.qualifiedName},
 		Target: target,
 		Macro:  macro,
 		attrs:  attrs,
@@ -140,27 +148,29 @@ func (c *Call) Attr(name string) string {
 	return strings.TrimSpace(html.UnescapeString(v))
 }
 
-// Element is the element the macro is about: the page's element without a
-// target, else the element the target names, read as sysml-name reads it
-// (MC-8, MC-15), metadata forms ([<element>::]@<metadata>[::<attribute>])
-// included.
+// Element is the element the macro is about: the element whose context the
+// macro runs in without a target (the page's element on the page, the
+// surrounding model text's element in it, MC-2), else the element the
+// target names, read as sysml-name reads it (MC-8, MC-15), metadata forms
+// ([<element>::]@<metadata>[::<attribute>]) included.
 func (c *Call) Element() (Element, error) {
 	if c.Target == "" {
-		return c.Page, nil
+		return c.Scope, nil
 	}
-	id, err := nameTarget(c.Target, element{id: c.Page.ID, qualifiedName: c.Page.QualifiedName}, c.e)
+	id, err := nameTarget(c.Target, element{id: c.Scope.ID, qualifiedName: c.Scope.QualifiedName}, c.e)
 	if err != nil {
 		return Element{}, err
 	}
 	return c.element(id)
 }
 
-// Resolve is the element name names, read from the page's element as every
-// macro reads a name (MC-15): a qualified name, a name inside the page's
-// element or an element around it, a library qualified name, or a name
-// only one element has; each segment a name or a short name.
+// Resolve is the element name names, read from the element whose context
+// the macro runs in as every macro reads a name (MC-15): a qualified name,
+// a name inside that element or an element around it, a library qualified
+// name, or a name only one element has; each segment a name or a short
+// name.
 func (c *Call) Resolve(name string) (Element, error) {
-	ref, err := c.e.names.resolve(name, element{id: c.Page.ID, qualifiedName: c.Page.QualifiedName}, nil)
+	ref, err := c.e.names.resolve(name, element{id: c.Scope.ID, qualifiedName: c.Scope.QualifiedName}, nil)
 	if err != nil {
 		return Element{}, err
 	}

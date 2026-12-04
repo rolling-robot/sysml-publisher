@@ -199,6 +199,23 @@ func pageElement(parent asciidoctor.Node, e *env) (element, error) {
 	if id == "" {
 		return element{}, fmt.Errorf("attribute %s is not set", AttrElement)
 	}
+	return elementOf(e, id)
+}
+
+// pageOf is the page's element (MC-2): the document's sysml-element
+// attribute, set when a page's representations are converted. Wherever in
+// model text a macro runs, its links lead from the page's element (MC-18)
+// and its warnings name the page (MC-7, MC-19).
+func pageOf(parent asciidoctor.Node, e *env) (element, error) {
+	id, _ := parent.Document().Attr(AttrElement).(string)
+	if id == "" {
+		return element{}, fmt.Errorf("attribute %s is not set", AttrElement)
+	}
+	return elementOf(e, id)
+}
+
+// elementOf is the element the attribute id names, its qualified name read.
+func elementOf(e *env, id string) (element, error) {
 	qn, err := e.m.QualifiedName(e.ctx, id)
 	if err != nil {
 		return element{}, fmt.Errorf("attribute %s names %q: %w", AttrElement, id, err)
@@ -232,8 +249,16 @@ const FailedRole = "sysml-failed"
 // gets from inline or block.
 type call[P asciidoctor.Node] struct {
 	parent P
-	// page is the element whose page is being rendered (MC-2).
+	// page is the element whose page is being rendered (MC-2): the
+	// document's sysml-element. Links lead from it (MC-18) and warnings
+	// name it (MC-7, MC-19).
 	page element
+	// element is the element whose context the macro runs in (MC-2): the
+	// nearest sysml-element attribute up the parent chain — the page's
+	// element on the page itself, the item's or body's element in model
+	// text (MC-10, MC-16, MC-27, MC-33). A no-target default and a
+	// relative name (MC-8, MC-15) are read from it.
+	element element
 	// target is the target as written, unescaped.
 	target string
 	attrs  map[string]any
@@ -281,11 +306,15 @@ func inlineNode(g *asciidoctor.ExtensionGroup, e *env, name string, opts *asciid
 			if err != nil {
 				return nil, fmt.Errorf("%s: %w", name, err)
 			}
+			p, err := pageOf(parent, e)
+			if err != nil {
+				return nil, fmt.Errorf("%s: %w", name, err)
+			}
 			target = html.UnescapeString(target)
-			c := call[asciidoctor.Node]{parent: parent, page: n, target: target, attrs: attrs, macro: w(name, ":", target, attrs)}
+			c := call[asciidoctor.Node]{parent: parent, page: p, element: n, target: target, attrs: attrs, macro: w(name, ":", target, attrs)}
 			node, err := body(c)
 			if err != nil {
-				if err := e.fail(n, c.macro, err); err != nil {
+				if err := e.fail(p, c.macro, err); err != nil {
 					return nil, err
 				}
 				out := `<span class="` + FailedRole + `">` + failedText(c.macro, err) + `</span>`
@@ -308,12 +337,16 @@ func block(g *asciidoctor.ExtensionGroup, e *env, name string, opts *asciidoctor
 			if err != nil {
 				return nil, fmt.Errorf("%s: %w", name, err)
 			}
-			c := call[asciidoctor.StructuralNode]{parent: parent, page: n, target: target, attrs: attrs, macro: w(name, "::", target, attrs)}
+			p, err := pageOf(parent, e)
+			if err != nil {
+				return nil, fmt.Errorf("%s: %w", name, err)
+			}
+			c := call[asciidoctor.StructuralNode]{parent: parent, page: p, element: n, target: target, attrs: attrs, macro: w(name, "::", target, attrs)}
 			out, err := body(c)
 			if err == nil {
 				return out, nil
 			}
-			if err := e.fail(n, c.macro, err); err != nil {
+			if err := e.fail(p, c.macro, err); err != nil {
 				return nil, err
 			}
 			return asciidoctor.CreatePassBlock(parent,
@@ -341,16 +374,17 @@ func failedText(macro string, err error) string {
 }
 
 // registerText registers the inline macro name:[<element>], replaced by text
-// about an element: ofElement gives it for the page's element when there is
-// no target, else for the element the target names, read by nameTarget
-// (MC-15, MC-8). The text links to the element's page (MC-18).
+// about an element: ofElement gives it for the element whose context the
+// macro runs in (MC-2) when there is no target, else for the element the
+// target names, read by nameTarget from that element (MC-15, MC-8). The
+// text links to the element's page, from the page being rendered (MC-18).
 func registerText(g *asciidoctor.ExtensionGroup, e *env, name string, ofElement func(id string) (string, error)) {
 	inline(g, e, name, &asciidoctor.MacroOptions{Regexp: optionalTargetRx(name)}, nil,
 		func(c call[asciidoctor.Node]) (string, error) {
-			id := c.page.id
+			id := c.element.id
 			if c.target != "" {
 				var err error
-				if id, err = nameTarget(c.target, c.page, e); err != nil {
+				if id, err = nameTarget(c.target, c.element, e); err != nil {
 					return "", err
 				}
 			}

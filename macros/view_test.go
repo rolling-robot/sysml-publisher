@@ -202,7 +202,7 @@ func TestViewErrors(t *testing.T) {
 		{"unknown name", "sysml-view::nothing[]",
 			`V::notAView: sysml-view::nothing[]: the model has no element named "nothing"`},
 		{"no target, the page is no view", "sysml-view::[]",
-			"V::notAView: sysml-view::[]: the page's element V::notAView is a PartUsage, not a view; name a view"},
+			"V::notAView: sysml-view::[]: the element V::notAView is a PartUsage, not a view; name a view"},
 		{"the renderer fails", "sysml-view::V::sys::unrendered[]",
 			"V::notAView: sysml-view::V::sys::unrendered[]: sysml: cannot render V::sys::unrendered"},
 	}

@@ -13,14 +13,22 @@ import (
 // The expectations are the // notes in testdata/rep/rep.sysml.
 func TestRep(t *testing.T) {
 	tr, ad := setupFixture(t, "rep")
+	// E's body names E, and the name links E's page from the page the
+	// rep is shown on (MC-18) — not from E, its context (MC-2).
+	hrefE, ok := tr.Href(pageAt(t, tr, "R/e").ID, pageAt(t, tr, "R/Engine").ID)
+	if !ok {
+		t.Fatal("no page for Engine")
+	}
 	cases := []struct{ name, page, src, want string }{
 		{"own element", "R/Engine", "sysml-rep:[python]", "power = torque * speed"},
 		{"quoted language", "R/Engine", `sysml-rep:["python"]`, "power = torque * speed"},
 		{"any letter case, several joined in order", "R/Engine", "sysml-rep:[LATEX]", "P = \\tau \\omega\n\\omega = 2 \\pi n"},
 		{"inline AsciiDoc processed", "R/Engine", "sysml-rep:[md]",
 			"<strong>bold</strong> and <em>em</em> and a &lt; b"},
+		// On Engine's own page the name stays unlinked (MC-18).
 		{"a sysml-name inside runs and names the body's element", "R/Engine", "sysml-rep:[sayname]", "Named: Engine"},
-		{"a target's body names the target, not the page", "R/e", "sysml-rep:E[sayname]", "Named: Engine"},
+		{"a target's body names the target, not the page", "R/e", "sysml-rep:E[sayname]",
+			`Named: <a href="` + hrefE + `">Engine</a>`},
 		{"another element, the < and > escaped as source", "R/Engine", "sysml-rep:Other[ocl]", "self.mass &gt; 0 and a &lt; b"},
 		{"qualified name", "R/Engine", "sysml-rep:R::Other[OCL]", "self.mass &gt; 0 and a &lt; b"},
 		{"short name, from a usage's page", "R/e", "sysml-rep:E[python]", "power = torque * speed"},
@@ -99,9 +107,13 @@ func TestRepBlock(t *testing.T) {
 			t.Fatal(err)
 		}
 		// Manual is the body's element, not the page's Engine, so the
-		// sysml-name inside names Manual — and unlinks it, the body's
-		// context being Manual (MC-18).
-		if want := "<p>The torque is Manual's own, a &lt; b.</p>"; !strings.Contains(out, want) {
+		// sysml-name inside names Manual — and links it from the page,
+		// not from Manual (MC-18).
+		href, ok := tr.Href(pageAt(t, tr, "R/Engine").ID, pageAt(t, tr, "R/Manual").ID)
+		if !ok {
+			t.Fatal("no page for Manual")
+		}
+		if want := `<p>The torque is <a href="` + href + `">Manual</a>'s own, a &lt; b.</p>`; !strings.Contains(out, want) {
 			t.Errorf("output %q does not contain %q", out, want)
 		}
 	})

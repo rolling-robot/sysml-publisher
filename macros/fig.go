@@ -61,10 +61,10 @@ func registerFig(g *asciidoctor.ExtensionGroup, e *env) {
 // resolvable one that is neither an interface nor a part is written out; an
 // interface or a part is figured.
 func (e *env) fig(c call[asciidoctor.StructuralNode]) (asciidoctor.StructuralNode, error) {
-	id, name := c.page.id, c.page.qualifiedName
+	id, name := c.element.id, c.element.qualifiedName
 	if c.target != "" {
 		var err error
-		if id, err = nameTarget(c.target, c.page, e); err != nil {
+		if id, err = nameTarget(c.target, c.element, e); err != nil {
 			return nil, err
 		}
 		if name, err = e.names.qualifiedName(id); err != nil {

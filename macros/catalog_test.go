@@ -161,7 +161,7 @@ func TestCatalogErrors(t *testing.T) {
 	tr, ad := setupCatalog(t)
 	cases := []struct{ name, dir, want string }{
 		{"page is not a view", "Catalog/notAView",
-			"Catalog::notAView: sysml-catalog::[]: the page's element Catalog::notAView is a PartUsage, not a view; a catalog is a view's exposed elements"},
+			"Catalog::notAView: sysml-catalog::[]: the element Catalog::notAView is a PartUsage, not a view; a catalog is a view's exposed elements"},
 		{"no expose", "Catalog/noExpose",
 			"Catalog::noExpose: sysml-catalog::[]: this view exposes nothing"},
 		{"no filter", "Catalog/noFilter",

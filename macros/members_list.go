@@ -26,7 +26,7 @@ const MembersListRole = "sysml-members-list"
 func registerMembersList(g *asciidoctor.ExtensionGroup, e *env) {
 	block(g, e, MembersList, &asciidoctor.MacroOptions{PositionalAttributes: []string{"rep", "filter"}}, membersWritten,
 		func(c call[asciidoctor.StructuralNode]) (asciidoctor.StructuralNode, error) {
-			n := c.page
+			n := c.element
 			id := n.id
 			if c.target != "" {
 				var err error
@@ -77,7 +77,7 @@ func registerMembersList(g *asciidoctor.ExtensionGroup, e *env) {
 					}
 				}
 				if text == "" {
-					if text, err = memberText(c.parent, n, m, e, withTypes); err != nil {
+					if text, err = memberText(c.parent, c.page, m, e, withTypes); err != nil {
 						return nil, err
 					}
 				}
@@ -88,7 +88,7 @@ func registerMembersList(g *asciidoctor.ExtensionGroup, e *env) {
 				list.AddItem(item)
 			}
 			if msg := rep.warning(); msg != "" {
-				e.warn(Warning{Page: n.qualifiedName, Macro: c.macro, Message: msg})
+				e.warn(Warning{Page: c.page.qualifiedName, Macro: c.macro, Message: msg})
 			}
 			if msg := judge.warning(); msg != "" {
 				e.warn(Warning{Page: n.qualifiedName, Macro: c.macro, Message: msg})

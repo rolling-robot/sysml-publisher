@@ -64,7 +64,7 @@ const viewMetaclass = "ViewUsage"
 func registerView(g *asciidoctor.ExtensionGroup, e *env) {
 	block(g, e, View, nil, nil,
 		func(c call[asciidoctor.StructuralNode]) (asciidoctor.StructuralNode, error) {
-			v, err := viewTarget(c.target, c.page, e)
+			v, err := viewTarget(c.target, c.element, e)
 			if err != nil {
 				return nil, err
 			}
@@ -131,8 +131,9 @@ func ViewSVG(n asciidoctor.Node) (svg []byte, ok bool) {
 	return svg, err == nil
 }
 
-// viewTarget is the view a sysml-view target names (MC-15), or the page's
-// element without a target; an element that is no view fails the macro.
+// viewTarget is the view a sysml-view target names (MC-15), or the element
+// whose context the macro runs in without a target; an element that is no
+// view fails the macro.
 func viewTarget(target string, n element, e *env) (sysml.Ref, error) {
 	if target == "" {
 		p, err := e.m.Props(e.ctx, n.id, "name")
@@ -140,7 +141,7 @@ func viewTarget(target string, n element, e *env) (sysml.Ref, error) {
 			return sysml.Ref{}, err
 		}
 		if p.Element.Metaclass != viewMetaclass {
-			return sysml.Ref{}, fmt.Errorf("the page's element %s is a %s, not a view; name a view", n.qualifiedName, p.Element.Metaclass)
+			return sysml.Ref{}, fmt.Errorf("the element %s is a %s, not a view; name a view", n.qualifiedName, p.Element.Metaclass)
 		}
 		return p.Element, nil
 	}

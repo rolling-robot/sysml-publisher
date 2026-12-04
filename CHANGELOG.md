@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+### Fixed
+- A macro inside model text links from the page it is shown on. The body
+  context of the change below made `sysml-name`, `sysml-short-name` and
+  `sysml-qualified-name` compute their links from the element the text
+  belongs to: `sysml-name:[]` inside a rep item named the item's element
+  and was then left unlinked (the link would "lead back to the same
+  page"), and a targeted name was linked as if from that element's page,
+  a path that does not work on the page the text is shown on. The same
+  held for the list macros' own links when they run in model text,
+  `sysml-fig`'s figure links, and a custom macro's `Call.Link`. Links
+  (MC-18) and warnings (MC-7, MC-19 — a failing macro in a rep item warns
+  once per page, naming the page's element) now read the page's element
+  from the document attribute only, wherever in model text the macro
+  runs; the no-target default and relative names still read the nearest
+  `sysml-element` attribute up the parent chain. Custom macros get both:
+  `Call.Page` is the page's element again and the new `Call.Scope` is the
+  context element (`Call.Element` and `Call.Resolve` read the scope).
+
 ### Changed
 - Macros in model text describe the element the text belongs to. The
   `sysml-*` macros inside a representation body shown by the list macros'

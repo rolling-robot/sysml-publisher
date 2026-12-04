@@ -17,9 +17,9 @@ import (
 )
 
 // MetadataTable is the block macro sysml-metadata-table::<metadata def>[],
-// replaced by a table of the attributes of that metadata on the page's
-// element: each attribute's name and value, the metadata def's value where
-// the element binds none (MC-13).
+// replaced by a table of the attributes of that metadata on the element
+// whose context the macro runs in: each attribute's name and value, the
+// metadata def's value where the element binds none (MC-13).
 const MetadataTable = "sysml-metadata-table"
 
 // MetadataTableRole is the role of the block holding the tables, for styling.
@@ -32,11 +32,11 @@ func registerMetadataTable(g *asciidoctor.ExtensionGroup, e *env) {
 	md := e.md
 	block(g, e, MetadataTable, nil, nil,
 		func(c call[asciidoctor.StructuralNode]) (asciidoctor.StructuralNode, error) {
-			def, err := md.definition(c.target, c.page)
+			def, err := md.definition(c.target, c.element)
 			if err != nil {
 				return nil, err
 			}
-			usages, err := md.usages(c.page.id, def.ID)
+			usages, err := md.usages(c.element.id, def.ID)
 			if err != nil {
 				return nil, err
 			}

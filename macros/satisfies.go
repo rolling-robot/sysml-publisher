@@ -57,9 +57,9 @@ func registerSatisfies(g *asciidoctor.ExtensionGroup, e *env) {
 					return nil, err
 				}
 			}
-			id := c.page.id
+			id := c.element.id
 			if c.target != "" {
-				if id, err = nameTarget(c.target, c.page, e); err != nil {
+				if id, err = nameTarget(c.target, c.element, e); err != nil {
 					return nil, err
 				}
 			}

@@ -205,16 +205,22 @@
   may link to other elements' pages (=xref:=).
 - AM-3 :: (Done: MC-21.) The block macro =sysml-view::<view>[]=
   shall be replaced by the named view as rendered by OpenSysML. The view is
-  named relative to the page's element (MC-2) or by qualified name.
+  named relative to the macro's element (MC-2) or by qualified name.
 
 * Macros
 Rules every AsciiDoc macro of the tool follows; AM-1 is the first macro.
 - MC-1 :: Every macro name shall start with =sysml-= (e.g. =sysml-name=), so
   it cannot collide with Asciidoctor's built-in macros or other extensions.
 - MC-2 :: A macro shall be able to refer to the element whose page is being
-  rendered ("the page's element"). For an inherited representation (PG-7)
-  that is the element of the page showing it, not the element that owns the
-  representation.
+  rendered ("the page's element") and to the element whose context it runs
+  in ("the macro's element"). On a page the macro's element is the page's
+  element; in model text a macro runs in (MC-10, MC-16, MC-27, MC-33) it is
+  the element that text belongs to — the item's or the body's. A macro's
+  no-target default and relative names are read from the macro's element
+  (MC-8, MC-15); its links lead from the page's element (MC-18) and its
+  warnings name the page's element (MC-7, MC-19). For an inherited
+  representation (PG-7) the page's element is the element of the page
+  showing it, not the element that owns the representation.
 - MC-3 :: The same representation may render differently on different pages
   (MC-2), so each page shall render its representations itself rather than
   reuse another page's output.
@@ -223,21 +229,27 @@ Rules every AsciiDoc macro of the tool follows; AM-1 is the first macro.
   with its test beside it.
 - MC-5 :: The page's element shall be passed to macros as document
   attributes set when a representation is converted (e.g. =sysml-element=,
-  the element's id), so macros keep no global state.
+  the element's id), so macros keep no global state. The element whose
+  context a macro runs in (MC-2) is read from the nearest =sysml-element=
+  attribute up the parent chain of the node the macro is converted in —
+  the page's document attribute on a page, an item's or body's in model
+  text (MC-10, MC-16, MC-27, MC-33).
 - MC-6 :: Every macro shall be documented in =docs/macros.adoc=: its syntax,
   its attributes, and an example.
 - MC-7 :: A macro that cannot do its job, e.g. one naming an element the
   model does not have, shall produce a warning naming the page and the
-  macro (MC-19). Warnings shall be reported once per page and macro: a macro
-  written more than once on a page, or shown there by more than one
-  representation, warns once; each page that shows it warns on its own.
+  macro (MC-19) — the page's element (MC-2), even when the macro runs in
+  model text (MC-10, MC-16, MC-27, MC-33). Warnings shall be reported once
+  per page and macro: a macro written more than once on a page, or shown
+  there by more than one representation, warns once; each page that shows
+  it warns on its own.
 - MC-8 :: The inline macro =sysml-name:[<element>]= shall be replaced by
   an element's name, as declared and without quotes: without a target, the
-  name of the page's element (MC-2), "Unnamed" for an element without a name
+  name of the macro's element (MC-2), "Unnamed" for an element without a name
   (PG-5); with a target, the name of the element it names (MC-15), such as
   =sysml-name:Model::AircraftPart[]=, =sysml-name:ap[]=. A target of the
   form =[<element>::]@<metadata>[::<attribute>]= names metadata applied to
-  the page's element (or to =<element>=) and one of its attributes:
+  the macro's element (or to =<element>=) and one of its attributes:
   =sysml-name:@m[]= gives the metadata def's name, =sysml-name:@m::owner[]=
   the attribute's name; the element shall carry that metadata, and the
   attribute shall be one of the def's or its supertypes'. It gives the
@@ -246,25 +258,26 @@ Rules every AsciiDoc macro of the tool follows; AM-1 is the first macro.
   the element does not carry, or an attribute the metadata does not have,
   shall fail the macro (MC-19).
 - MC-9 :: The inline macro =sysml-qualified-name:[<element>]= shall be
-  replaced by the qualified name of the page's element (MC-2), or of the
+  replaced by the qualified name of the macro's element (MC-2), or of the
   element the target names, read as for =sysml-name= (MC-8, MC-15), as SysML
   writes it (=Model::'a<b'=). An element without a qualified name, such as
   an unnamed one, gives its positional name (=Model::@2=).
 - MC-10 :: The block macro =sysml-doc::[<element>][]= shall be replaced by
-  the =doc= comments the page's element owns (MC-2), or the element the
+  the =doc= comments the macro's element owns (MC-2), or the element the
   target names (read as for =sysml-name=, MC-8, MC-15), in declaration
   order, each parsed as AsciiDoc; the =sysml-*= macros in them shall
-  describe the element the docs belong to. An element without a =doc=
+  describe the element the docs belong to, their links leading from the
+  page's element (MC-18). An element without a =doc=
   gives nothing, and the macro line is dropped.
 - MC-11 :: The inline macro =sysml-short-name:[<element>]= shall be
-  replaced by the short name of the page's element (MC-2), or of the element
+  replaced by the short name of the macro's element (MC-2), or of the element
   the target names (read as for =sysml-name=, MC-8, MC-15), the =a= of
   =part <a> aaaa=. An element without a short name gives nothing.
 - MC-12 :: The block macro =sysml-members-list::[<element>][]= shall be
   replaced by a bullet list of the members the element the target names owns
   (MC-2), in declaration order, each shown by its name ("Unnamed" for one
   without) and linked to its page when it has one; without a target, the
-  members of the page's element shall be listed. Annotations (=doc=,
+  members of the macro's element shall be listed. Annotations (=doc=,
   comments, representations, metadata usages) and multiplicities shall be
   left out.
   - Without the =filter= attribute, every such member shall be listed,
@@ -296,7 +309,7 @@ Rules every AsciiDoc macro of the tool follows; AM-1 is the first macro.
   - With the =rep= attribute (MC-33) each item's text shall be the
     member's representation in that language instead.
 - MC-13 :: The block macro =sysml-metadata-table::<metadata def>[]= shall be
-  replaced by a table of the attributes of that metadata on the page's
+  replaced by a table of the attributes of that metadata on the macro's
   element (MC-2): one row per attribute of the metadata def and of its
   supertypes (its own first), with the attribute's name and value. The value
   is the one the element binds; where it binds none, the value the metadata
@@ -306,10 +319,10 @@ Rules every AsciiDoc macro of the tool follows; AM-1 is the first macro.
   element without that metadata gives nothing. A name that is
   missing, unknown or ambiguous shall fail the macro (MC-19).
 - MC-14 :: The inline macro =sysml-value:<feature>[]= shall be replaced
-  by the value of the feature it names, read with the page's element (MC-2)
+  by the value of the feature it names, read with the macro's element (MC-2)
   as subject: a feature of the element (=mass=, a chain =motor.power=), a
-  qualified name (=Values::custom::count=) or a name relative to the page's
-  element (=custom::count=), quoted names included (='rated power'=). The
+  qualified name (=Values::custom::count=) or a name relative to it
+  (=custom::count=), quoted names included (='rated power'=). The
   target shall name a feature, not an expression: a target with operators,
   literals or calls (=count*2=) shall fail the macro (MC-19). The value is
   evaluated: the element's own, a redefinition's, or one from its types. A quantity shall be shown as magnitude and unit symbol (=5 kg=,
@@ -320,7 +333,7 @@ Rules every AsciiDoc macro of the tool follows; AM-1 is the first macro.
   does not have shall fail the macro (MC-19).
   A target =[<element>::]@<metadata>::<attribute>= (=@Info::owner=,
   =wing::@m::owner=) shall give the value of that attribute of the metadata
-  applied to the element (the page's element when no element is written):
+  applied to the element (the macro's element when no element is written):
   the value the metadata usage binds, else the metadata def's, as
   =sysml-metadata-table= shows it (MC-13), written as in the model; several
   usages of the same metadata give their values joined by ", ". The element
@@ -329,15 +342,16 @@ Rules every AsciiDoc macro of the tool follows; AM-1 is the first macro.
   naming no attribute (=@Info=) shall fail the macro (MC-19).
 
 - MC-15 :: A macro that names an element shall find it by trying, in turn:
-  a qualified name from the top of the model; a name inside the page's
-  element, then inside each element around it, outward; the qualified name
+  a qualified name from the top of the model; a name inside the macro's
+  element (MC-2), then inside each element around it, outward; the qualified
+  name
   of a standard-library element the model refers to; a plain name only one
   element of the model has. Each segment of a name may be the element's
   name or its short name, quoted or not. When several elements answer in
   the same step, the name is ambiguous.
 - MC-16 :: The inline macro =sysml-rep:[<element>][<language>]= shall be
   replaced by the body of the textual representation in =<language>= that
-  the element owns: the page's element without a target, else the element
+  the element owns: the macro's element without a target, else the element
   the target names, read as for =sysml-name= (MC-8, MC-15). The language is
   compared in any letter case; several representations in it are joined in
   declaration order. The body is read as inline AsciiDoc: the inline
@@ -346,27 +360,29 @@ Rules every AsciiDoc macro of the tool follows; AM-1 is the first macro.
   its markup — bold, monospace, links, the =sysml-*= inline macros — is
   processed, and its literal text stays escaped. The =sysml-*= macros in
   the body shall describe the element the body belongs to (the target, or
-  the page's element without one), as the body carries its element; a
+  the macro's element without one), as the body carries its element; a
   macro without a target names that element, and a relative target is read
-  from it. Block markup in it (a heading, a list) is not parsed; the block
+  from it, and the macro's links lead from the page's element (MC-18).
+  Block markup in it (a heading, a list) is not parsed; the block
   form (MC-27) reads whole blocks. Inherited representations do not
   count. A missing language, or an element without a representation in it,
   shall fail the macro (MC-19).
 - MC-27 :: The block macro =sysml-rep::[<element>][<language>]= shall be
   replaced by the body of the textual representation in =<language>= that
-  the element owns, read as MC-16 reads it (the page's element without a
+  the element owns, read as MC-16 reads it (the macro's element without a
   target, else the element the target names, MC-15; the language compared
   in any letter case; several representations in declaration order;
   inherited ones do not count), each body parsed as AsciiDoc into an open
   block in declaration order; the =sysml-*= macros in the bodies shall
-  describe the element the bodies belong to, as MC-16 has it. This is the
+  describe the element the bodies belong to, as MC-16 has it, their links
+  leading from the page's element (MC-18). This is the
   second reading of model text as AsciiDoc, with =sysml-doc= (MC-10). A
   missing language, or an element without a representation in it, shall
   fail the macro (MC-19).
 
 - MC-17 :: The block macro =sysml-iface-ends::[<element>][]= shall be
   replaced by a bullet list of the ends of an interface or connection: the
-  page's element without a target, else the element the target names, read
+  macro's element without a target, else the element the target names, read
   as for =sysml-name= (MC-8, MC-15). Each item shall be the feature an end
   connects (=engine.air=), each segment of the feature linked to its page
   when it has one; an end that connects nothing (an interface def's) shows
@@ -392,7 +408,10 @@ Rules every AsciiDoc macro of the tool follows; AM-1 is the first macro.
 - MC-18 :: The text of =sysml-name=, =sysml-short-name= and
   =sysml-qualified-name= (MC-8, MC-9, MC-11) shall link to the page of the
   element it describes when that element has a page (PG-1, PG-6), with a
-  relative link (PT-1). It shall not link when the element has no page, when
+  relative link (PT-1) from the page's element (MC-2), wherever in model
+  text the macro runs (MC-10, MC-16, MC-27, MC-33): a =sysml-name= inside a
+  rep item links the item's element's page from the page the list is on. It
+  shall not link when the element has no page, when
   it is the page's own element (the link would lead back to the same page),
   or when the text is empty (an element without a short name). In a
   document title, the link is kept in the page heading and dropped from the
@@ -423,21 +442,21 @@ Rules every AsciiDoc macro of the tool follows; AM-1 is the first macro.
   a diagram out. A diagram shall be put in the page as an SVG picture, a
   table view (one the rendering gives as columns and rows, not as a
   diagram) as a table. The target
-  names the view as MC-15 says; without a target, the page's element shall
+  names the view as MC-15 says; without a target, the macro's element shall
   be the view. A block title written above the macro (=.Title=) shall be
   the picture's or the table's title. Like a link (MC-18), the picture and
   the table shall be Asciidoctor blocks written by the output's converter
   (an image, its SVG in the image's target; a table), marked with the
   view's qualified name, so that an output whose pictures are not =<img>=
   (Confluence's attachments) writes its own. A view shown on several pages shall be rendered once per run.
-  A target that names no view, a page's element that is not a view, a
+  A target that names no view, a macro's element that is not a view, a
   program that cannot be run and a view the renderer cannot render shall
   fail the macro (MC-19), with the message the renderer gives.
 - MC-23 :: The block macro =sysml-ifaces::[<element>][]= shall be replaced by
   a bullet list of the interfaces and connections the target is on: every
   =ConnectionUsage= and =InterfaceUsage= of the whole model whose ends
   reference one of the target's owned ports (=PortUsage= members). Without a
-  target the page's element is used, named as MC-15 says. Each item is one
+  target the macro's element is used, named as MC-15 says. Each item is one
   connection: its name, linked to its page (MC-18) when it has one, then
   = -> = and the distinct part(s) on the other ends — the ends that do not
   reference the target's ports — each the owner of the end's leaf feature,
@@ -466,13 +485,13 @@ Rules every AsciiDoc macro of the tool follows; AM-1 is the first macro.
   the metadata def's attributes. The columns are the first row's metadata
   def attributes, each labelled by the (redefined) attribute's representation
   body, else its name, ordered by the attribute's =order= literal
-  (ascending, the Name column first). A page's element that is not a view,
+  (ascending, the Name column first). A macro's element that is not a view,
   a view with no expose or no filter, or an unresolvable exposed root or
   filter def fails the macro (MC-19). An exposed tree with no element
   carrying the filter metadata drops the macro line (MC-12).
 - MC-25 :: The block macro =sysml-fig::[<element>][]= shall be replaced, when
   the target is an interface (an =InterfaceUsage=; without a target the
-  page's element is used, named as MC-15 says), by a figure of that
+  macro's element is used, named as MC-15 says), by a figure of that
   interface: a Mermaid flowchart the site draws in the browser with the
   vendored =mermaid.min.js=, in the look of OpenSysML's Mermaid
   interconnection form. The figure shows, and nothing else: one box per part
@@ -535,7 +554,7 @@ Rules every AsciiDoc macro of the tool follows; AM-1 is the first macro.
 - MC-29 :: The block macro =sysml-derives::[<element>][]= shall be replaced
   by a bullet list of the requirements derived from the element: the target
   ends of the derivation connections whose source end is the element, each
-  linked to its page (MC-18). Without a target the page's element is used
+  linked to its page (MC-18). Without a target the macro's element is used
   (MC-15). An empty list drops the macro line (MC-12); a target that names
   no element, or that is not a requirement, fails the macro (MC-19). With
   the =rep= attribute (MC-33) each item's text shall be the listed
@@ -545,7 +564,7 @@ Rules every AsciiDoc macro of the tool follows; AM-1 is the first macro.
   =SatisfyRequirementUsage= of the whole model whose =satisfiedRequirement=
   is the element, the feature written in its =by=, or the element that owns
   the satisfy when no =by= is written (`satisfy req;` in a part), each
-  linked to its page (MC-18). Without a target the page's element is used
+  linked to its page (MC-18). Without a target the macro's element is used
   (MC-15). An empty list drops the macro line (MC-12); a target that names
   no element, or that is not a requirement, fails the macro (MC-19). With
   the =rep= attribute (MC-33) each item's text shall be the satisfier's
@@ -555,7 +574,7 @@ Rules every AsciiDoc macro of the tool follows; AM-1 is the first macro.
   its name, a colon and its documentation as escaped plain text, the
   documentation alone when it has no name, the name alone when it has no
   readable documentation, nothing and no item when it has neither. Without
-  a target the page's element is used (MC-15). A list with no items drops
+  a target the macro's element is used (MC-15). A list with no items drops
   the macro line (MC-12); a target that names no element, or that is not a
   requirement, fails the macro (MC-19). With the =rep= attribute (MC-33)
   each item's text shall be the assumption's representation in that
@@ -581,7 +600,7 @@ Rules every AsciiDoc macro of the tool follows; AM-1 is the first macro.
   representation in that language instead (MC-33); =rep= overrides =doc=:
   an overridden =doc= attribute is ignored and not validated, and a
   fallback item shows the documentation as without it. Without a target
-  the page's element is used (MC-15). Any element can satisfy, so the
+  the macro's element is used (MC-15). Any element can satisfy, so the
   target is not checked to be a requirement. An empty list drops the
   macro line (MC-12); a target that names no element fails the macro
   (MC-19). The requirements come from the same shared index (MC-3).
@@ -602,7 +621,9 @@ Rules every AsciiDoc macro of the tool follows; AM-1 is the first macro.
   the connection, the listed requirement, the assumption — not the page's
   element, the body carrying its element like =sysml-rep= carries its
   (MC-16); a representation inherited from a specialization shows with the
-  macros describing the item's element, not the rep's owner. The element's
+  macros describing the item's element, not the rep's owner. A no-target
+  name in a body names the item's element and links its page from the page
+  the list is on (MC-18). The element's
   own representations come first; none, the nearest inherited ones: its
   specializations breadth first, nearest first, each once (PG-7's walk).
   An element with no representation in the language, own or inherited,
