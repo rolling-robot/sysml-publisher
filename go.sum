@@ -917,6 +917,8 @@ github.com/rogpeppe/go-internal v1.16.0 h1:O9DK+vNMDVGLr2BeZqmpLeMjiMNkuXfcqntWb
 github.com/rogpeppe/go-internal v1.16.0/go.mod h1:DrUVZyrJU+txYW5/1kwtXQSMFio52ZOxX7yM1VHvnxs=
 github.com/rolling-robot/asciidoctorg v0.2.1 h1:LTPTZCKemJuIu69jvagiTCOYDOwOBrHCAWICa6IXRFk=
 github.com/rolling-robot/asciidoctorg v0.2.1/go.mod h1:cqnGZKENoXSdStG3PA2L9veL9qAWx0JrJQX4eX3h4S4=
+github.com/rolling-robot/asciidoctorg v0.2.2 h1:aEG75m3t9VJ8w6fBGueyx4rb2ERuzItdvt1JJkwnxiQ=
+github.com/rolling-robot/asciidoctorg v0.2.2/go.mod h1:cqnGZKENoXSdStG3PA2L9veL9qAWx0JrJQX4eX3h4S4=
 github.com/russellhaering/goxmldsig v1.6.1 h1:SB7R5ttvrGIDB2juJAK/i7DQ2Ivr7agG+ohfNJjwyYU=
 github.com/russellhaering/goxmldsig v1.6.1/go.mod h1:haZkRcLs9W/Xp989fIjP3BrTdbFQveRF0QNZSYoH09w=
 github.com/ryanuber/columnize v0.0.0-20160712163229-9b3edd62028f/go.mod h1:sm1tb6uqfes/u+d4ooFouqFdy9/2g9QGwK3SQygK0Ts=

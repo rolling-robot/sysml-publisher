@@ -59,7 +59,7 @@ go vet ./...
   `Client.ElementProperties`, and `Client.RenderView`'s written forms
   (`WithForm`: DOT, CSV, …), which no tag has yet; move to the next tag when
   it is released) and asciidoctorg
-  `v0.2.1`; `go install …/cmd/sysml-publish@latest` must work, so `go.mod`
+  `v0.2.2`; `go install …/cmd/sysml-publish@latest` must work, so `go.mod`
   never carries `replace` directives. OpenSysML pseudo-versions work: it
   has no submodules.
 - **asciidoctorg is installable only from a release tag.** Its `master` keeps
@@ -798,15 +798,12 @@ Known gaps (from the test review, November 2026):
 **asciidoctorg** (Asciidoctor in an embedded Ruby, no cgo):
 - Extensions are registered per instance; there is one instance per run.
 - **The subs of an inline node a macro processor returns run in the
-  node's own context** (local commit `95dbfe9`, tag pending): the glue
-  applies them with the node as the receiver, so an inline macro in the
-  text sees the node as its parent — how `sysml-rep`'s body macros get
-  the body's element (MC-16). Upstream v0.2.1 applied them with the
-  enclosing node as the receiver; released builds against v0.2.1 show
-  macros inside an inline `sysml-rep:<target>[]` describing the page's
-  element. `go.mod` follows at the next asciidoctorg tag (v0.2.2); the
-  block and list-item contexts do not depend on this (their nodes are in
-  the parent chain regardless).
+  node's own context** (fixed in asciidoctorg v0.2.2): the glue applies
+  them with the node as the receiver, so an inline macro in the text sees
+  the node as its parent — how `sysml-rep`'s body macros get the body's
+  element (MC-16). Upstream v0.2.1 applied them with the enclosing node
+  as the receiver. The block and list-item contexts do not depend on
+  this (their nodes are in the parent chain regardless).
 - Inline macros run after special-character and quote substitutions; their
   output is not escaped.
 - A line of the form `[...]` on its own is a block attribute line, not text
@@ -905,7 +902,7 @@ cannot be redefined (use `default`); degrees Celsius is a scale, not a unit.
    `develop` commit, whose behaviour can still change before it is tagged,
    and the sysml-grpc a user runs is a build of that tree of their own; the
    preflight catches only capability gaps the client knows about, not
-   behavioural drift. asciidoctorg is at its latest tag, `v0.2.1`; later
+   behavioural drift. asciidoctorg is at its latest tag, `v0.2.2`; later
    fixes on its `master` reach users only with a new asciidoctorg tag.
 9. **Repository hygiene**: commits have missed files (a commit referenced
    `registerMetadata` without `metadata.go`; tests were committed for a

@@ -17,9 +17,10 @@
   from it. The context still flows only through attributes: the item,
   block or phrase node carries the element's id as `sysml-element`, and
   the nearest attribute up the parent chain wins over the document's.
-  Macros inside an inline `sysml-rep:<target>[]` need an asciidoctorg
-  beyond v0.2.1 (its next release); the block and list-item contexts work
-  on v0.2.1 as well.
+  Macros inside an inline `sysml-rep:<target>[]` need asciidoctorg v0.2.2
+  (whose glue applies a returned inline node's `subs` with the node itself
+  as the receiver); the block and list-item contexts work on v0.2.1 as
+  well.
 - `sysml-members-list`'s target names the element whose members are shown
   (the page's element without one), and the new `filter` attribute (also the
   second positional attribute, after `rep`) names a SysML v2 element-filter

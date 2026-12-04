@@ -5,7 +5,7 @@ go 1.27.2
 require (
 	github.com/BurntSushi/toml v1.6.0
 	github.com/Open-MBEE/OpenSysML v0.12.2-0.20261111062923-56febd38bcad
-	github.com/rolling-robot/asciidoctorg v0.2.1
+	github.com/rolling-robot/asciidoctorg v0.2.2
 )
 
 require (
