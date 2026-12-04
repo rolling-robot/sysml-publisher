@@ -17,7 +17,10 @@ func TestRep(t *testing.T) {
 		{"own element", "R/Engine", "sysml-rep:[python]", "power = torque * speed"},
 		{"quoted language", "R/Engine", `sysml-rep:["python"]`, "power = torque * speed"},
 		{"any letter case, several joined in order", "R/Engine", "sysml-rep:[LATEX]", "P = \\tau \\omega\n\\omega = 2 \\pi n"},
-		{"another element, escaped", "R/Engine", "sysml-rep:Other[ocl]", "self.mass &gt; 0 and a &lt; b"},
+		{"inline AsciiDoc processed", "R/Engine", "sysml-rep:[md]",
+			"<strong>bold</strong> and <em>em</em> and a &lt; b"},
+		{"a sysml-name inside runs and names the page's element", "R/Engine", "sysml-rep:[sayname]", "Named: Engine"},
+		{"another element, the < and > escaped as source", "R/Engine", "sysml-rep:Other[ocl]", "self.mass &gt; 0 and a &lt; b"},
 		{"qualified name", "R/Engine", "sysml-rep:R::Other[OCL]", "self.mass &gt; 0 and a &lt; b"},
 		{"short name, from a usage's page", "R/e", "sysml-rep:E[python]", "power = torque * speed"},
 	}

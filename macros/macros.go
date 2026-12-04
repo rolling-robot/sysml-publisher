@@ -239,6 +239,23 @@ func plainWritten(name, sep, target string, _ map[string]any) string {
 // arrive unescaped: inline macros run after special characters are escaped,
 // so M::'a<b' arrives as M::'a&lt;b'.
 func inline(g *asciidoctor.ExtensionGroup, e *env, name string, opts *asciidoctor.MacroOptions, w written, body func(c call[asciidoctor.Node]) (string, error)) {
+	inlineNode(g, e, name, opts, w, func(c call[asciidoctor.Node]) (*asciidoctor.PhraseNode, error) {
+		out, err := body(c)
+		if err != nil {
+			return nil, err
+		}
+		return asciidoctor.CreatePhraseNode(c.parent, "quoted", out, nil, nil)
+	})
+}
+
+// inlineNode registers the inline macro name, its body returning the phrase
+// node that replaces the macro. A node is what Asciidoctor substitutes
+// itself: it applies the node's subs attribute to its text and converts it,
+// which is how a macro inserts AsciiDoc-processed inline text (MC-16).
+// A node the body made is used as it is — no substitutions run over it
+// again, so finished HTML such as a converted link (MC-18) is written
+// verbatim. An error from the body is the macro failing (fail).
+func inlineNode(g *asciidoctor.ExtensionGroup, e *env, name string, opts *asciidoctor.MacroOptions, w written, body func(c call[asciidoctor.Node]) (*asciidoctor.PhraseNode, error)) {
 	if w == nil {
 		w = plainWritten
 	}
@@ -250,14 +267,15 @@ func inline(g *asciidoctor.ExtensionGroup, e *env, name string, opts *asciidocto
 			}
 			target = html.UnescapeString(target)
 			c := call[asciidoctor.Node]{parent: parent, page: n, target: target, attrs: attrs, macro: w(name, ":", target, attrs)}
-			out, err := body(c)
+			node, err := body(c)
 			if err != nil {
 				if err := e.fail(n, c.macro, err); err != nil {
 					return nil, err
 				}
-				out = `<span class="` + FailedRole + `">` + failedText(c.macro, err) + `</span>`
+				out := `<span class="` + FailedRole + `">` + failedText(c.macro, err) + `</span>`
+				return asciidoctor.CreatePhraseNode(parent, "quoted", out, nil, nil)
 			}
-			return asciidoctor.CreatePhraseNode(parent, "quoted", out, nil, nil)
+			return node, nil
 		}), opts)
 }
 

@@ -451,7 +451,7 @@ the element that owns the representation.
 | `sysml-name:@<metadata>::<attribute>[]` | inline | the name of metadata on the element, or of its attribute |
 | `sysml-qualified-name:[<element>]` | inline | its qualified name, `System::uavSystem::uav::wing` |
 | `sysml-short-name:[<element>]` | inline | its short name, the `<W>` in `part def <W> Wheel` |
-| `sysml-rep:[<element>][<language>]` | inline | the body of the element's representation in another language, as plain text |
+| `sysml-rep:[<element>][<language>]` | inline | the body of the element's representation in another language, read as inline AsciiDoc: its markup processed, its literal text escaped |
 | `sysml-rep::[<element>][<language>]` | block | the body of the element's representation in that language, read as AsciiDoc: its markup renders and the macros in it run and describe the page's element |
 | `sysml-value:<attribute>[]` | inline | the attribute's value with its unit, `8 kg`; also another element's attribute (`System::uavSystem::uav::battery`) by a qualified or relative name, or a feature chain (`battery.voltage`); a metadata attribute: `@m::owner` |
 | `sysml-doc::[<element>][]` | block | the element's `doc` comments |

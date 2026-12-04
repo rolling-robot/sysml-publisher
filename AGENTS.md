@@ -471,7 +471,7 @@ view: it parses a model, `sysml.Open`s it, registers with a map as
 | Macro | Form | Reads | Notes |
 |---|---|---|---|
 | `sysml-name:[<element>]` | inline | `nameIndex`, `metadataIndex` | escaped text, linked to the element's page if it has one and it is not this page (MC-18); no target: page's element; target resolved by MC-15; `[<element>::]@<metadata>[::<attribute>]` gives the metadata def's or attribute's name (`nameTarget`) |
-| `sysml-rep:[<element>][<language>]` | inline | `Model.Representations`, `nameTarget` | body of the element's own representation in that language (case-insensitive, several joined), escaped plain text; target as `sysml-name` |
+| `sysml-rep:[<element>][<language>]` | inline | `Model.Representations`, `nameTarget` | body of the element's own representation in that language (case-insensitive, several joined), read as inline AsciiDoc (`subs=normal`: its markup processed, its literal text escaped, `sysml-*` inline macros in it run); target as `sysml-name` |
 | `sysml-rep::[<element>][<language>]` | block | `Model.Representations`, `nameTarget` | the same representations (MC-16's read), each body parsed as AsciiDoc (`ParseContent`) into one open block of role `sysml-rep`, in declaration order; macros in the body describe the page's element (MC-5); the second reading of model text as AsciiDoc, with `sysml-doc` (MC-10); headings do not parse (no section context); target as `sysml-name`, language first positional |
 | `sysml-short-name:[<element>]` | inline | `Model.ShortName` | empty when none; linked as `sysml-name`; target as `sysml-name` |
 | `sysml-qualified-name:[<element>]` | inline | `Model.QualifiedName` | positional name for unnamed; linked as `sysml-name`; target as `sysml-name` |
@@ -563,8 +563,10 @@ message.
    substitution): use `html.EscapeString`. List/table text is substituted:
    use `passthrough(html.EscapeString(...))`.
 4. **Model text is never read as AsciiDoc markup, except `doc` bodies**,
-   which `sysml-doc` deliberately parses (MC-10), and the representation
-   bodies `sysml-rep::` deliberately parses (MC-27).
+   which `sysml-doc` deliberately parses (MC-10), the representation
+   bodies `sysml-rep::` deliberately parses (MC-27), and the
+   representation bodies `sysml-rep:` deliberately reads as inline
+   AsciiDoc (MC-16).
 5. **Folders follow element names, titles do not** (PT-1, PG-8). Changing a
    representation's title must never move a page.
 6. **Nothing is written on failure**, and only a marked folder is replaced.

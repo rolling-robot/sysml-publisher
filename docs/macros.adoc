@@ -137,8 +137,13 @@ a snippet of code.
 The language is compared in any letter case and may be quoted:
 `sysml-rep:["python"]`. If the element owns several representations in the
 language, they are joined in the order they are declared. Only the
-element's own representations count, not inherited ones. The body is
-inserted as plain text: it is escaped and not read as AsciiDoc.
+element's own representations count, not inherited ones.
+
+The body is read as inline AsciiDoc: its markup — bold, monospace, links,
+and the other `sysml-*` inline macros — is processed before it is inserted,
+and its literal text stays escaped (a `<` shows as `<`). It is one phrase:
+block markup in the body, a heading or a list, is not parsed — the block
+form <<sysml-rep block form>> reads whole blocks.
 
 A missing language, or an element without a representation in it, fails the macro (<<failures>>).
 
@@ -164,7 +169,8 @@ part def Engine {
 ----
 
 The page of `Engine` reads "Power: `power = torque * speed`", the backquotes
-setting it in a monospace font.
+setting it in a monospace font. Without them the body's own inline markup is
+processed too: a body of `*fast*` reads bold.
 
 == sysml-rep block form
 

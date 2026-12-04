@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Changed
+- The inline macro `sysml-rep:[<element>][<language>]` (MC-16) inserts its
+  representation bodies read as inline AsciiDoc instead of escaped plain
+  text: the body's markup — bold, monospace, links — is processed, the
+  other `sysml-*` inline macros in it run and describe the page's element,
+  and the literal text stays escaped. Block markup in the body (a heading,
+  a list) is not parsed; the block form `sysml-rep::` (MC-27) reads whole
+  blocks.
+
 ### Added
 - The block macro `sysml-satisfies::[<element>][]` (MC-32), the reverse of
   `sysml-satisfied-by`: the requirements the element satisfies — every

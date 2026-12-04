@@ -1,12 +1,17 @@
 // sysml-rep:[<element>][<language>] (MC-16): the body of an element's own
-// textual representation in a language, as plain text.
+// textual representation in a language, read as inline AsciiDoc.
 //
 // On R::Engine's page:
 //   sysml-rep:[python]         power = torque * speed
 //   sysml-rep:["python"]       the same (the language may be quoted)
 //   sysml-rep:[LATEX]          both latex representations, any letter case,
 //                              joined in declaration order
-//   sysml-rep:Other[ocl]       another element, which has no page; escaped:
+//   sysml-rep:[md]             read as AsciiDoc: <strong>bold</strong> and
+//                              <em>em</em> and a &lt; b
+//   sysml-rep:[sayname]        the sysml-name inside runs and names the
+//                              page's element: Named: Engine
+//   sysml-rep:Other[ocl]       another element, which has no page; the <
+//                              and > escaped as source:
 //                              self.mass &gt; 0 and a &lt; b
 //   sysml-rep:R::Other[OCL]    the same, by qualified name
 // On R::e's page (e : Engine):
@@ -35,13 +40,19 @@
 package R {
     part def <E> Engine {
         rep language "adoc"
-            /* The engine. */
+            /*
+            The engine. Marked: sysml-rep:[md].
+            */
         rep language "python"
             /* power = torque * speed */
         rep language "latex"
             /* P = \tau \omega */
         rep language "LaTeX"
             /* \omega = 2 \pi n */
+        rep language "md"
+            /* *bold* and _em_ and a < b */
+        rep language "sayname"
+            /* Named: sysml-name:[] */
     }
     part e : Engine;
     part def Other {

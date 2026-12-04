@@ -330,9 +330,14 @@ Rules every AsciiDoc macro of the tool follows; AM-1 is the first macro.
   the element owns: the page's element without a target, else the element
   the target names, read as for =sysml-name= (MC-8, MC-15). The language is
   compared in any letter case; several representations in it are joined in
-  declaration order. The body is inserted as plain text, escaped, not read
-  as AsciiDoc. Inherited representations do not count. A missing language,
-  or an element without a representation in it, shall fail the macro (MC-19).
+  declaration order. The body is read as inline AsciiDoc: the inline
+  substitutions (special characters, quotes, attributes, replacements,
+  macros, post-replacements) are applied to it before it is inserted, so
+  its markup — bold, monospace, links, the =sysml-*= inline macros — is
+  processed, and its literal text stays escaped. Block markup in it (a
+  heading, a list) is not parsed; the block form (MC-27) reads whole
+  blocks. Inherited representations do not count. A missing language, or an
+  element without a representation in it, shall fail the macro (MC-19).
 - MC-27 :: The block macro =sysml-rep::[<element>][<language>]= shall be
   replaced by the body of the textual representation in =<language>= that
   the element owns, read as MC-16 reads it (the page's element without a
