@@ -274,21 +274,24 @@ Rules every AsciiDoc macro of the tool follows; AM-1 is the first macro.
     and redefinition, with a written type that another written one
     specializes (=Sport :> Wheel=, =part both : Wheel, Sport=) folded away
     as KerML's derived feature type answers it.
-  - With =filter=<element>=, only the members that are typed by it,
-    subclass it or subset it shall be listed, without types: through
-    typing, subclassification or subsetting (redefinition and reference
-    subsetting included), directly or through a chain of them (=part spare
-    : Sport= with =Sport :> Wheel= is listed for =Wheel=).
-  - With =filter=<element kind>= (a SysML metaclass name in any letter
-    case: =partUsage=, =InterfaceUsage=), only the members of exactly that
-    metaclass shall be listed, without types. The filter shall be read as
-    an element (MC-15) first, and as a kind only when no element has that
-    name. The =filter= attribute is also the second positional attribute,
-    after =rep= (MC-33).
+  - The =filter= attribute (also the second positional attribute, after
+    =rep=) names a SysML v2 element-filter expression, read as =expose=
+    reads the filter of =expose X::*[<expression>]= (KerML 8.2.4): it shall
+    be evaluated for each member with the member as the classified element,
+    through the same code a filter condition runs, and only the members it
+    admits shall be listed, without their types. =@T= is the conformance
+    =@T= states: a member's annotation of a metadata type that conforms to
+    =T=, or the member's own metaclass, which is how a kind is selected
+    (=@SysML::PartUsage=; an interface usage conforms to =PartUsage=).
+  - An expression that cannot be evaluated for a member, or that answers
+    something else than a boolean, shall keep the member, and the macro
+    shall warn once saying how many list items could not be judged — an
+    unevaluable filter never silently hides model content. Nothing is not
+    true: a member whose condition answers nothing shall be dropped.
   - A target that names no element shall fail the macro (MC-19); a kind
-    name is no target — the failure shall say to write =filter=<kind>=. An
-    ambiguous target shall fail. A filter that is neither an element nor a
-    kind, or that several elements answer to, shall fail the macro (MC-19).
+    name is no target — the failure shall say to write
+    =filter="@SysML::<kind>"=. An ambiguous target shall fail. A filter
+    expression never fails the macro.
   - An empty list gives nothing.
   - With the =rep= attribute (MC-33) each item's text shall be the
     member's representation in that language instead.

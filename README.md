@@ -456,8 +456,7 @@ the element that owns the representation.
 | `sysml-value:<attribute>[]` | inline | the attribute's value with its unit, `8 kg`; also another element's attribute (`System::uavSystem::uav::battery`) by a qualified or relative name, or a feature chain (`battery.voltage`); a metadata attribute: `@m::owner` |
 | `sysml-doc::[<element>][]` | block | the element's `doc` comments |
 | `sysml-members-list::[]` | block | a list of the element's members with their types (the page's element without a target) |
-| `sysml-members-list::<element>[filter=<element>]` | block | the element's members typed by, subclassing or subsetting the filter |
-| `sysml-members-list::<element>[filter=<kind>]` | block | the element's members of one kind: `partUsage`, `interfaceUsage`, ... (`filter` is also the second positional attribute) |
+| `sysml-members-list::<element>[filter=<expression>]` | block | the element's members the element-filter expression admits, as `expose` judges one: `@SysML::PartUsage` for the part usages (`@T` is conformance), `@tag` for the members carrying that metadata (`filter` is also the second positional attribute) |
 | `sysml-derived-from::[<requirement>][]` | block | the requirements a requirement derives from |
 | `sysml-derives::[<requirement>][]` | block | the requirements derived from it |
 | `sysml-satisfied-by::[<requirement>][]` | block | what satisfies it: each `satisfy`'s `by` feature, else the part the satisfy belongs to |

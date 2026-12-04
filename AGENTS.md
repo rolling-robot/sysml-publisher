@@ -474,6 +474,16 @@ view: it parses a model, `sysml.Open`s it, registers with a map as
   walk) — "" when the element has none, when the caller falls back to the
   default item text and says so with `missed`; `warning()` is the macro's
   one warning, and `repWritten` echoes a single-attribute macro's `rep`.
+- `filterJudge` (`members_list.go`) is `sysml-members-list`'s `filter`
+  attribute (MC-12): a SysML v2 element-filter expression judged per
+  member as `expose` judges one — `e.m.Evaluate` with the member as the
+  subject, the service running the same code a filter condition runs, so
+  `@T` is answered by conformance. A member the expression rejects is
+  dropped; one it cannot judge, or that answers something else than a
+  boolean (`filterNothing`: nothing is not true), is kept and the macro
+  warns once (`warning()`, nil-safe for a macro without a filter). The
+  verdicts are memoized on the `env` per (element, expression)
+  (`filterVerdict`), page-independent like a view's rendering (MC-3).
 - `Warning{Page, Macro, Message, Location}` and `Warn`: how a macro reports
   a problem while still producing output, a failure included. The macro
   fills the first three and never formats the page or macro into
@@ -489,7 +499,7 @@ view: it parses a model, `sysml.Open`s it, registers with a map as
 | `sysml-short-name:[<element>]` | inline | `Model.ShortName` | empty when none; linked as `sysml-name`; target as `sysml-name` |
 | `sysml-qualified-name:[<element>]` | inline | `Model.QualifiedName` | positional name for unnamed; linked as `sysml-name`; target as `sysml-name` |
 | `sysml-doc::[<element>][]` | block | `Model.Docs` | each doc parsed as AsciiDoc (`ParseContent`) into an open block; target as `sysml-name`; macros in the docs still see the page's element |
-| `sysml-members-list::[<element>][]` | block | `members` (`Model.Members`, `Model.Types`), `Model.Specializes` | ulist of the element the target names' owned members (page's element without one) minus annotations and multiplicities (`notMembers`); links to members that have pages; no `filter`: all members with `(types)`; `filter=<element>` (also the second positional, after `rep`): members typed by, subclassing or subsetting it, without types; `filter=<kind>`: members of exactly that metaclass (`kindIndex`, case-insensitive); a kind name is no target (fails, says to write `filter=`); `rep` (first positional, MC-33): item text from the member's representation in that language, own first else nearest inherited, raw for the item's substitutions; a member without one falls back to the default text and the macro warns once |
+| `sysml-members-list::[<element>][]` | block | `members` (`Model.Members`, `Model.Types`), `Model.Evaluate` | ulist of the element the target names' owned members (page's element without one) minus annotations and multiplicities (`notMembers`); links to members that have pages; no `filter`: all members with `(types)`; `filter=<expression>` (also the second positional, after `rep`): a SysML v2 element-filter expression judged per member as `expose` judges one — the service evaluates it with the member as the classified element, `@T` answered by conformance (an `InterfaceUsage` conforms to `PartUsage`); admitted members listed without types; a member the expression cannot judge is kept and the macro warns once; a kind name is no target (fails, says to write `filter="@SysML::<kind>"`); the verdicts memoized per (element, expression) on the `env`; a feature comparison reads the def's default, not the annotation binding (§13, 21); `rep` (first positional, MC-33): item text from the member's representation in that language, own first else nearest inherited, raw for the item's substitutions; a member without one falls back to the default text and the macro warns once |
 | `sysml-iface-ends::[<element>][]` | block | `Props` (`connectorEnds`: `ownedFeature`, `isEnd`, `ownedReferenceSubsetting`, `chainingFeature`), `nameTarget` | ulist of owned ends (`isEnd`): the connected feature from its `ReferenceSubsetting` (a `chainingFeature` path), segments linked; the end named `source` first; no ends → failure; `depth` (named or positional): last n segments of owners(chain[0]) + chain, ` :: `-joined, single quotes stripped, `all` the whole path; none: chain as written with `.`; `name` (default `short`): each segment by short name when it has one, else by name; `long` always by name; an end that connects nothing shows its name; `depth` is the second positional attribute since `rep` took the first; `rep` (first positional, MC-33): item text from the connected feature's (the end path's leaf) representation in that language, same fallback and warning |
 | `sysml-ifaces::[<element>][]` | block | `connIndex` (query `ConnectionUsage`/`InterfaceUsage`, then `connectorEnds`), `nameTarget`, `Model.Members` | ulist of the connections the target's owned `PortUsage` members are on: one item per connection, its name linked, ` -> `, then the distinct other ends' parts (owners of the leaf feature), linked, joined `, `; self-loop: connection alone (`i -> `); no ports or none referenced: line dropped; a target that is not a part (`PartUsage`/`PartDefinition`) fails; `name` (default `short`): each by short name when it has one, else by name; `long` always by name; `rep` (first positional, MC-33): item text from the connection's representation in that language, same fallback and warning |
 | `sysml-fig::[<element>][]` | block | `connIndex` (`connectorEnds`), `owners`, `nameTarget`, `Model.Name`, `Pages` (`Href`) | a figure of the target as Mermaid (MC-25), drawn in the browser by the site's mermaid.js (12, ELK layout) in OpenSysML's Mermaid interconnection style. An `InterfaceUsage`: the ends' deepest common ancestor as the figure's frame, drawn whatever it is (a package included; packages further down a chain not drawn, what they own hoisted), the end parts and the parts between nested as the model nests them, each box's title the keyword line above the name with the contents drawn below all the title's lines (ELK reserves the space; the Pilot colors pinned by classDefs), a stadium node per end feature, the edges one per pair of ends for a two-ended interface, one per end into the interface's own node (labelled `«interface»` and its name, drawn where the model owns it: inside its nearest drawn box ancestor, the frame included, else at the top of the figure) for one with more. A part (`PartUsage`/`PartDefinition`): the part's box with its owned ports as stadium nodes, and, per connection its ports are on, each end — an end on one of the part's ports anchored at the port's node, another end's leaf feature inside a box for its immediate owner, the owner beside the part's box or inside it when the model owns it there — the edges one per pair of the connection's ends for a two-ended connection, one per end into the connection's own node (labelled by its metaclass, `«interface»` or `«connection»`, and its name, drawn where the model owns it: inside its nearest drawn box ancestor, the part's box included, else at the top of the figure) for one with more; ports with no connections: ports and no edges. A drawn element with a page, not the page the figure is on, links to it in its label's HTML, styled as a link (mermaid takes no click on a subgraph; the frontmatter states `securityLevel: loose`). The source is written by the macro (`AttrFig`, `AttrMermaid`, `MermaidText`), no view and no Graphviz; no target: the page's element; a resolvable target that is neither interface nor part echoes the macro text, no warning; no element, an interface with fewer than two ends / an end that connects nothing / no common ancestor, a part with no ports: failure |
@@ -1063,3 +1073,20 @@ re-checked since; the workarounds still pass the tests.
     and `general` are all empty, so `#adoc part def PD;` keeps no
     representation and gets no page until the export answers it.
     Reproduce: `testdata/adoc/`, `TestSemanticMetadataInheritance`.
+21. **Evaluate cannot judge an annotation-feature comparison the way a
+    filter condition does** (seen on the current checkout, 2026-12-04). A
+    filter condition's feature read (`FilterFeature`,
+    `internal/semantic/semantics/filter.go`) answers the value the
+    candidate's annotation of the metadata type binds the feature to, but
+    the runtime value evaluator `Evaluate` serves has no candidate context:
+    `(as T).f` is an unsupported node (`*ast.CastExpr`, eval.go), and the
+    bare reference `T::f` resolves statically, answering the metadata
+    def's `default` (2) for every subject, whatever its annotation binds
+    (3, 1, nothing). A classification (`@T`, `@@T`) is exact: the runtime's
+    `@` operator calls `semantics.EvalClassification`, the same code the
+    filter runs. So `sysml-members-list`'s filter (MC-12) delivers
+    classifications and boolean combinations of them exactly, while a
+    feature comparison in a filter judges every member by the def's
+    default; `testdata/members-list/` pins the divergence. Workaround:
+    none — an upstream ask is to let `Evaluate` evaluate a cast (or serve
+    the filter evaluator's verdicts over the API).

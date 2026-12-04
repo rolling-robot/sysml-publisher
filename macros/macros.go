@@ -152,6 +152,10 @@ type env struct {
 	// satisfies asserting them and the requirements they derive from, made
 	// on first use, by reqs (MC-28..MC-32); nil until then.
 	reqIdx *reqIndex
+	// filterVerdicts memoize what a sysml-members-list filter expression
+	// answered for an element (MC-12); a verdict does not depend on the page
+	// showing the element (MC-3), so it is kept for the whole rendering.
+	filterVerdicts map[filterAsk]filterVerdict
 }
 
 func newEnv(ctx context.Context, m *sysml.Model, pages Pages, warn Warn) *env {

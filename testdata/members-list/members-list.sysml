@@ -4,8 +4,12 @@
 //
 // The target names the element whose members are shown, the page's element
 // without one. The filter attribute (also the second positional, after rep)
-// keeps only the members typed by, subclassing or subsetting the element it
-// names, or of the element kind it names; a filter drops the types.
+// is a SysML v2 element-filter expression, judged per member as expose
+// judges the filter of `expose X::*[<expression>]`: the service evaluates
+// it with the member as the classified element, so `@T` is the conformance
+// `@T` states — an interface usage conforms to `@SysML::PartUsage` — and a
+// member the expression rejects is dropped, without its types. A member an
+// expression cannot judge is kept, and the macro warns once.
 //
 // On M::pd's page:
 //   sysml-members-list::[]   every owned member, in declaration order, with
@@ -13,45 +17,55 @@
 //     mass (Real), a*b*+++c (Port), sub (linked, Part), Unnamed (other),
 //     wheels (Wheel), front (Wheel, from wheels), spare (Sport), Racing,
 //     both (Sport), link (BinaryInterface)
-//   ::[filter=Wheel]   members typed by, subclassing or subsetting Wheel, at
-//                      any depth, without types: wheels (: Wheel), front
-//                      (:> wheels, which is : Wheel), spare (: Sport,
-//                      Sport :> Wheel), Racing (Racing :> Sport :> Wheel),
-//                      both (: Wheel, Sport)
-//   ::[filter=M::Sport]        by qualified name: spare, Racing, both
-//   ::[filter=other]           typed only: Unnamed (part : other)
-//   ::[filter=wheels]          relative to pd (M::pd::wheels): front
-//   ::[filter=sub]             nothing specializes sub: the line is dropped
-//   ::[filter=ScalarValues::Real]  a library element: mass (: Real)
-//   ::pd[filter=Wheel]         members of pd, filtered: as ::[filter=Wheel]
-//   Short names, in every segment and every lookup:
-//   ::[filter=W]               Wheel's short name: as ::[filter=Wheel]
-//   ::[filter=MM::W]           both segments short: as ::[filter=M::Wheel]
-//   ::[filter=ws]              relative, short: M::pd::wheels: front
-//   ::[filter=pd::ws]          relative from M, short last segment: front
-//   Element kinds (any letter case, exact metaclass: an interface is no
-//   PartUsage here):
-//   ::[filter=partUsage]       sub, Unnamed, wheels, front, spare, both
-//   ::[filter=InterfaceUsage]  link
-//   ::[filter=attributeusage]  mass
-//   ::[filter=ActionUsage]     a kind pd has no member of: the line is
-//                              dropped
+//   ::[filter="@SysML::PartUsage"]     what is a part usage by conformance:
+//                                      sub, Unnamed, wheels, front, spare,
+//                                      both, link — an interface usage is
+//                                      one
+//   ::[filter="@SysML::PartDefinition"]  Racing
+//   ::[filter="@SysML::AttributeUsage"]  mass
+//   ::[filter="@SysML::Usage"]         every usage, the abstract metaclass:
+//                                      all but Racing
+//   ::[filter="@M::graded"]            the members annotated @graded: front
+//                                      (a bare annotation), spare (least =
+//                                      3), both (least = 1)
+//   ::[filter="@M::tag"]               no member carries tag: the line is
+//                                      dropped, no warning
+//   ::[filter="@M::graded and M::graded::least > 2"]
+//                                      nothing — the gap: the service
+//                                      evaluates the feature read as the
+//                                      def's default (2), not the
+//                                      candidate's annotation binding, so
+//                                      spare's 3 is not seen; the real
+//                                      filter keeps spare
+//   ::[filter="@M::nothing"]           the expression judges no member:
+//                                      every member is kept, and one
+//                                      warning says the filter could not
+//                                      judge any list item
+//   ::[filter="1 + 2"]                 not boolean-valued: every member is
+//                                      kept, and one warning says what it
+//                                      answers (3)
+//   ::[adoc, @SysML::AttributeUsage]   filter by the second positional, rep
+//                                      by the first: mass, and the rep
+//                                      warning (mass has no adoc
+//                                      representation)
+//   ::pd[filter="@SysML::AttributeUsage"]  on M::leaf's page: mass — the
+//                                      target names the element, the filter
+//                                      still applies
 // On M::leaf's page:
 //   ::[]   only leaf's own member: q (pd's members are not leaf's)
 // On M::pd::sub's page:
 //   ::[]   sub owns only a representation: the line is dropped
-// On M::Car's page:
-//   ::[filter=front]   relative to Car (M::Car::front, a redefinition of
-//                      pd's front): nothing specializes it
-//   ::[filter=wheels]  not a name inside Car: the plain name, unique in the
-//                      model, gives M::pd::wheels; Car's own member front
-//                      redefines pd::front, which subsets it: front
-// Errors: ::Nothing[] (no element; a kind name is no target), ::x[] (two
-// elements named x), ::[filter=Nothing] (no element or kind),
-// ::[filter=x] (two elements named x; not read as a kind).
+// Errors: ::Nothing[] (no element), ::partUsage[] (a kind name is no
+// target: the failure says to write filter="@SysML::PartUsage"), ::x[]
+// (two elements named x). A filter expression never fails the macro: one
+// that cannot be judged keeps every member and warns.
 package <MM> M {
     private import ScalarValues::*;
     metadata def tag;
+    // graded: how much a member is graded, for the filter cases.
+    metadata def graded {
+        attribute least : ScalarValues::Integer default 2;
+    }
     part def other;
     part def <W> Wheel;
     part def Sport :> Wheel;
@@ -67,10 +81,20 @@ package <MM> M {
         }
         part : other;
         part <ws> wheels : Wheel[4];
-        part front :> wheels;
-        part spare : Sport;
+        part front :> wheels {
+            @graded;
+        }
+        part spare : Sport {
+            @graded {
+                least = 3;
+            }
+        }
         part def Racing :> Sport;
-        part both : Wheel, Sport;
+        part both : Wheel, Sport {
+            @graded {
+                least = 1;
+            }
+        }
         interface link connect 'a*b*+++c' to 'a*b*+++c';
     }
     part leaf : pd {

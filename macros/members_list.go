@@ -9,14 +9,15 @@ import (
 	"html"
 	"strings"
 
+	"github.com/Open-MBEE/OpenSysML/client/opensysml"
 	asciidoctor "github.com/rolling-robot/asciidoctorg"
 )
 
 // MembersList is the block macro sysml-members-list::[<element>][],
 // replaced by a bullet list of the owned members of the element the target
-// names (MC-12), the page's element without one. The filter attribute keeps
-// only the members typed by, subclassing or subsetting the element it names,
-// or of the element kind it names.
+// names (MC-12), the page's element without one. The filter attribute names
+// a SysML v2 element-filter expression, read as expose reads one
+// (`expose X::*[<expression>]`), which keeps only the members it admits.
 const MembersList = "sysml-members-list"
 
 // MembersListRole is the role of the list, for styling.
@@ -39,15 +40,12 @@ func registerMembersList(g *asciidoctor.ExtensionGroup, e *env) {
 			}
 			members := all
 			withTypes := true
-			if filter := memberFilter(c.attrs); filter != "" {
-				keep, err := membersFilter(filter, n, e)
-				if err != nil {
-					return nil, err
-				}
-				withTypes = false
+			var judge *filterJudge
+			if expr := memberFilter(c.attrs); expr != "" {
+				judge = e.newFilterJudge(expr)
 				members = nil
 				for _, m := range all {
-					ok, err := keep(m)
+					ok, err := judge.admits(m)
 					if err != nil {
 						return nil, err
 					}
@@ -55,6 +53,7 @@ func registerMembersList(g *asciidoctor.ExtensionGroup, e *env) {
 						members = append(members, m)
 					}
 				}
+				withTypes = false
 			}
 			if len(members) == 0 {
 				return nil, nil // nothing to list; the macro line is dropped
@@ -86,6 +85,9 @@ func registerMembersList(g *asciidoctor.ExtensionGroup, e *env) {
 				list.AddItem(item)
 			}
 			if msg := rep.warning(); msg != "" {
+				e.warn(Warning{Page: n.qualifiedName, Macro: c.macro, Message: msg})
+			}
+			if msg := judge.warning(); msg != "" {
 				e.warn(Warning{Page: n.qualifiedName, Macro: c.macro, Message: msg})
 			}
 			return list, nil
@@ -151,8 +153,8 @@ func members(e *env, id string) ([]member, error) {
 }
 
 // membersElement is the element whose members sysml-members-list shows:
-// the target names an element (MC-15). A kind name is no target: kinds
-// belong in the filter attribute.
+// the target names an element (MC-15). A kind name is no target: kinds are
+// selected with a filter expression.
 func membersElement(target string, n element, e *env) (string, error) {
 	r, err := e.names.resolve(target, n, nil)
 	if err == nil {
@@ -163,8 +165,8 @@ func membersElement(target string, n element, e *env) (string, error) {
 		if kerr != nil {
 			return "", kerr
 		}
-		if _, ok := kinds.lookup(target); ok {
-			return "", fmt.Errorf("the model has no element named %q; %s is an element kind; to list the members of a kind, write filter=%s", target, target, target)
+		if kind, ok := kinds.lookup(target); ok {
+			return "", fmt.Errorf("the model has no element named %q; %s is an element kind; to select the members of a kind, write filter=\"@SysML::%s\"", target, target, kind)
 		}
 	}
 	return "", err
@@ -175,6 +177,127 @@ func membersElement(target string, n element, e *env) (string, error) {
 func memberFilter(attrs map[string]any) string {
 	f, _ := attrs["filter"].(string)
 	return strings.TrimSpace(f)
+}
+
+// filterJudge is a filter expression judged per member, the way expose
+// admits the filter of an import (`expose X::*[<expression>]`, MC-12): the
+// service evaluates the expression with the member as the classified
+// element, through the same code a filter condition runs, so `@T` answers
+// the conformance `@T` states and `(as T).f` reads what an annotation of T
+// binds f to. A member the expression rejects is dropped; one it cannot
+// judge is kept, and the macro warns once — an unevaluable filter never
+// silently hides model content.
+type filterJudge struct {
+	e       *env
+	expr    string
+	kept    int // members the expression admitted
+	dropped int // members the expression rejected
+	unsure  int // members kept because the expression could not be judged
+	why     error
+}
+
+// newFilterJudge is the macro call's filter expression, ready to judge the
+// members asked of it.
+func (e *env) newFilterJudge(expr string) *filterJudge {
+	return &filterJudge{e: e, expr: expr}
+}
+
+// admits is whether the member stays in the list; it never fails: an
+// expression that cannot be judged keeps the member for the warning to
+// report.
+func (f *filterJudge) admits(m member) (bool, error) {
+	keep, unsure, err := f.e.filterVerdict(m.id, f.expr)
+	switch {
+	case unsure:
+		f.unsure++
+		if f.why == nil {
+			f.why = err
+		}
+	case keep:
+		f.kept++
+	default:
+		f.dropped++
+	}
+	return keep, nil
+}
+
+// warning is what the macro warns when the expression could not judge
+// every member it was asked of (MC-19, MC-7), nothing when it judged them
+// all or none was judged at all. nil, for a macro without a filter, warns
+// nothing.
+func (f *filterJudge) warning() string {
+	switch {
+	case f == nil || f.unsure == 0:
+		return ""
+	case f.kept == 0 && f.dropped == 0:
+		return fmt.Sprintf("the filter could not judge any list item: %v", f.why)
+	default:
+		return fmt.Sprintf("the filter could not judge %d of %d list items: %v",
+			f.unsure, f.kept+f.dropped+f.unsure, f.why)
+	}
+}
+
+// filterAsk is one element-filter verdict question: the element and the
+// expression asked about it.
+type filterAsk struct{ id, expr string }
+
+// filterVerdict is what a filter expression answered for one element:
+// admitted, or kept without a verdict, with the reason. A verdict does not
+// depend on the page showing the element (MC-3), so it is memoized on the
+// env, as a view's rendering is (MC-21).
+type filterVerdict struct {
+	keep   bool
+	unsure bool
+	err    error
+}
+
+// filterVerdict is the element's verdict for the expression, evaluated
+// once per (element, expression) and remembered.
+func (e *env) filterVerdict(id, expr string) (keep, unsure bool, err error) {
+	if e.filterVerdicts == nil {
+		e.filterVerdicts = map[filterAsk]filterVerdict{}
+	}
+	key := filterAsk{id, expr}
+	if v, ok := e.filterVerdicts[key]; ok {
+		return v.keep, v.unsure, v.err
+	}
+	v := e.evaluateFilter(id, expr)
+	e.filterVerdicts[key] = v
+	return v.keep, v.unsure, v.err
+}
+
+// evaluateFilter evaluates the expression with the element as its subject.
+// A true or false answer decides; nothing is not true, so it selects
+// nothing; any other answer, like an expression that does not evaluate, is
+// no verdict: the element is kept, and the reason reported.
+func (e *env) evaluateFilter(id, expr string) filterVerdict {
+	qn, err := e.names.qualifiedName(id)
+	if err != nil {
+		return filterVerdict{keep: true, unsure: true, err: err}
+	}
+	v, err := e.m.Evaluate(e.ctx, qn, expr)
+	if err != nil {
+		return filterVerdict{keep: true, unsure: true, err: err}
+	}
+	if b, ok := v.(opensysml.Bool); ok {
+		return filterVerdict{keep: bool(b)}
+	}
+	if filterNothing(v) {
+		return filterVerdict{} // nothing is not true, so it selects nothing
+	}
+	return filterVerdict{keep: true, unsure: true,
+		err: fmt.Errorf("the filter is not boolean-valued: it answers %v", v)}
+}
+
+// filterNothing is whether the value is no value at all.
+func filterNothing(v opensysml.Value) bool {
+	switch x := v.(type) {
+	case nil, opensysml.Unset, opensysml.Null, opensysml.Undetermined:
+		return true
+	case opensysml.Sequence:
+		return len(x) == 0
+	}
+	return false
 }
 
 // memberText is a list item's AsciiDoc: the member's name, linked to its
@@ -215,7 +338,7 @@ func membersFilter(filter string, n element, e *env) (func(member) (bool, error)
 
 // membersWritten is the written form of sysml-members-list: the macro as
 // written, the rep attribute named-style like the other macros with more
-// attributes than one, and the filter with it.
+// attributes than one, and the filter expression with it.
 func membersWritten(name, sep, target string, attrs map[string]any) string {
 	attrsText := ""
 	if language := repAttr(attrs); language != "" {

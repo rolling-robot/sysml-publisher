@@ -5,14 +5,26 @@
 ### Changed
 - `sysml-members-list`'s target names the element whose members are shown
   (the page's element without one), and the new `filter` attribute (also the
-  second positional attribute, after `rep`) keeps only some of them: the
-  members typed by, subclassing or subsetting the element it names
-  (`sysml-members-list::[filter=Wheel]`), or of the element kind it names
-  (`sysml-members-list::[filter=partUsage]`), without their types. A kind
-  name is no longer a target: `sysml-members-list::Wheel[]` — which listed
-  the members specializing `Wheel` — is now `sysml-members-list::[filter=Wheel]`,
-  and `sysml-members-list::partUsage[]` is `sysml-members-list::[filter=partUsage]`;
-  a kind name in the target fails, saying to write `filter=<kind>`.
+  second positional attribute, after `rep`) names a SysML v2 element-filter
+  expression, read as `expose` reads the filter of
+  `expose X::*[<expression>]`: it is evaluated for each member with the
+  member as the classified element, through the same code a filter condition
+  runs, and only the members it admits are listed, without their types.
+  `@T` is the conformance `@T` states — an annotation of a metadata type
+  that conforms to `T`, or the member's own metaclass, which is how a kind
+  is selected (`sysml-members-list::[filter="@SysML::PartUsage"]`; an
+  interface usage conforms to `PartUsage`). A member the expression cannot
+  judge is kept, and the macro warns once — an unevaluable filter never
+  silently hides model content. The old element and kind name forms are
+  gone: `sysml-members-list::Wheel[]` — which listed the members
+  specializing `Wheel` — has no direct successor (write a filter over the
+  members' metadata), and `sysml-members-list::partUsage[]` is
+  `sysml-members-list::[filter="@SysML::PartUsage"]`; a kind name in the
+  target fails, saying to write `filter="@SysML::<kind>"`. Known gap: a
+  feature comparison in a filter (`@tag and tag::priority > 2`) is judged
+  by the service's expression evaluator, which reads the metadata def's
+  default, not the value the member's annotation binds; classifications are
+  exact (AGENTS §13, 21).
 - The inline macro `sysml-rep:[<element>][<language>]` (MC-16) inserts its
   representation bodies read as inline AsciiDoc instead of escaped plain
   text: the body's markup — bold, monospace, links — is processed, the

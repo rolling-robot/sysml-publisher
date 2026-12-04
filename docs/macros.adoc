@@ -361,36 +361,54 @@ listed.
   in parentheses when it has any: `inlet (FluidPort)`,
   `both (Wheel, Sport)`. A member that gets its type from what it subsets or
   redefines shows that type too: `part front :> wheels;` gives `front (Wheel)`.
-* With `filter=<element>`, only the members that are typed by it, subclass it
-  or subset it (`part w : Wheel;`, `part def Racing :> Wheel;`,
-  `part front :> wheels;`, a redefinition), directly or through a chain
-  (`part spare : Sport;` with `Sport :> Wheel`), without their types.
-* With `filter=<kind>`, only the members of that element kind, without their
-  types. A kind is a SysML metaclass name, in any letter case: `partUsage`,
-  `PortUsage`, `interfaceUsage`, `attributeUsage`, `partDefinition`,
-  `actionUsage` and so on. The kind must match exactly: interfaces are not
-  listed as `partUsage`, although SysML counts an interface as a kind of
-  part.
+* With `filter=<expression>`, only the members the expression admits,
+  without their types. The expression is a SysML v2 element-filter
+  expression, read as `expose` reads the filter of
+  `expose X::*[<expression>]`: it is evaluated for each member with the
+  member as the classified element, through the same code a filter
+  condition runs, so a verdict is the one `expose` would give. `@T` is the
+  conformance `@T` states — an annotation of a metadata type that conforms
+  to `T`, or the member's own metaclass, which is how a kind is selected
+  (`@SysML::PartUsage`; an interface usage conforms to `PartUsage`, and the
+  abstract `@SysML::Usage` selects every usage). The forms combine:
+  `filter="@M::graded and M::graded::least > 2"` is meant to keep the
+  graded members whose `least` is over 2 — though the service answers the
+  comparison from the def's default today, see the known gap below. Names
+  resolve as they do in the service's evaluator, from the member's
+  namespace: qualify a name the member does not see (`@M::graded`, not
+  `@graded`).
 
-A filter is read as an element first; only when no element has that name is
-it read as a kind. A filter that is neither fails the macro (<<failures>>),
-and so does a name several elements have. The target, though, names an
-element only: a kind name in the target fails the macro, saying to write
-`filter=<kind>`.
+An expression that cannot be evaluated for a member, or that answers
+something else than a boolean, keeps the member, and the macro warns once,
+saying how many list items could not be judged — an unevaluable filter
+never silently hides model content. Nothing is not true, so a member whose
+condition answers nothing is dropped. A filter expression never fails the
+macro.
+
+Known gap: the service's expression evaluator reads an annotation feature
+(`M::graded::least`) as the metadata def's default value, not the value the
+member's annotation binds, so a feature comparison in a filter judges every
+member by the default and keeps the members the real filter would drop.
+Classifications (`@T`) and boolean combinations of them are exact. This is
+OpenSysML's to fix: the filter evaluator reads the binding, but it is not
+served over the API.
 
 An empty list gives nothing: the macro line is dropped. The list has the role
 `sysml-members-list`, for styling.
 
 Syntax:: `sysml-members-list::[]`, `sysml-members-list::<element>[]`,
-`sysml-members-list::<element>[filter=<element or kind>]`
+`sysml-members-list::<element>[filter=<expression>]`
 Attributes:: `filter` (also the second positional attribute, after `rep`):
-an element whose specializations are kept, or an element kind; `rep`
-(first positional), see <<rep-attribute>>
+an element-filter expression, quoted when it holds spaces; `rep` (first
+positional), see <<rep-attribute>>
 
 Example:
 
 [source,sysml]
 ----
+metadata def graded {
+    attribute least : Integer default 2;
+}
 part def Wheel;
 part def Sport :> Wheel;
 part def Pump {
@@ -402,18 +420,28 @@ part def Pump {
 
         Wheels:
 
-        sysml-members-list::[filter=Wheel]
+        sysml-members-list::[filter="@SysML::PartUsage"]
+
+        Graded:
+
+        sysml-members-list::[filter="@graded"]
         */
     port inlet : FluidPort;
     attribute flowRate : Real;
-    part spare : Wheel;
+    part spare : Wheel {
+        @graded { least = 3; }
+    }
     part def Racing :> Sport;
 }
 ----
 
 The page of `Pump` lists inlet (FluidPort), flowRate (Real), spare (Wheel) and
-Racing; under "Wheels:" it lists spare and Racing: `spare` is typed by
-`Wheel`, `Racing` specializes it through `Sport`.
+Racing; under "Wheels:" it lists spare — `@SysML::PartUsage` is the
+conformance `@T` states, and `Racing`, a definition, is no usage; under
+"Graded:" it lists spare again, the one member carrying a `graded`
+annotation. A comparison over the annotation's feature
+(`graded::least > 2`) would read the def's default, not spare's bound 3 —
+see the known gap above.
 
 == sysml-iface-ends
 
