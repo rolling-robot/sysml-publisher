@@ -6,6 +6,7 @@ package render
 import (
 	"context"
 	"errors"
+	"html/template"
 	"io"
 	"log/slog"
 	"path/filepath"
@@ -170,5 +171,31 @@ func TestAsciidocMessagesAreLogged(t *testing.T) {
 	}
 	if len(res.Warnings) != 0 {
 		t.Errorf("macro warnings %q, want none", res.Warnings)
+	}
+}
+
+// A representation body's AsciiDoc header is the page's title (PG-10) —
+// and, shown by a list macro's rep attribute (MC-33), the item's line.
+// The cases are the // notes in testdata/repheader/repheader.sysml.
+func TestRepHeaderIsThePageTitle(t *testing.T) {
+	_, tr := build(t, "repheader")
+	res, err := Tree(t.Context(), tr, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cases := []struct{ qualifiedName, want string }{
+		{"H::Parts::Wheel", "Round wheel, &lt; 4 kg"},
+		{"H::Parts::w", "Round wheel, &lt; 4 kg-2"}, // a sibling with the same title (PG-9)
+		{"H::Parts::Cap", "A cap"},
+		{"H::Parts::Bolt", "untitled-1"}, // no header: the untitled name (PG-8)
+		{"H::Iface::Box::p", "The port"},
+		{"H::Iface::i1", "The main interface"},
+	}
+	for _, c := range cases {
+		t.Run(c.qualifiedName, func(t *testing.T) {
+			if got := page(t, res, c.qualifiedName).Title.Text; got != template.HTML(c.want) {
+				t.Errorf("title = %q, want %q", got, c.want)
+			}
+		})
 	}
 }

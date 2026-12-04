@@ -375,3 +375,79 @@ func TestRepAssumptions(t *testing.T) {
 		wantWarnings(t, ad)
 	})
 }
+
+// A representation body's AsciiDoc header splits a rep item (MC-33): the
+// header's title is the item's text and the content after it the item's
+// attached block, the macros in both describing the item's element. The
+// same line is the element's page title (PG-10). The // notes in
+// testdata/repheader state the expectations.
+func TestRepHeaderItems(t *testing.T) {
+	tr, ad := setupFixture(t, "repheader")
+	t.Run("the header's title is the item's text, the content its attached block", func(t *testing.T) {
+		out := convert(t, tr, ad, "H/Parts", "sysml-members-list::[adoc]")
+		want := []string{
+			"Round wheel, < 4 kg",       // Wheel, its header's title, markup processed and < escaped
+			"identity: H::Parts::Wheel", // the attached block's item, naming the item's element
+			"A cap",                     // Cap, a header-only body: the title, nothing attached
+			"bold bolt",                 // Bolt, no header: the whole body as the text, as before
+			"None",                      // no representation: the default text
+			"Round wheel, < 4 kg",       // w, inheriting Wheel's header body
+			"identity: H::Parts::w",     // the attached block names the usage, not the rep's owner
+		}
+		if got := paragraphs(out); !slices.Equal(got, want) {
+			t.Errorf("paragraphs = %q\nwant %q", got, want)
+		}
+		if !strings.Contains(out, "<strong>bold</strong> bolt") {
+			t.Errorf("output %q lacks the headerless representation", out)
+		}
+		// The attached block is inside the item: the title's <li> holds
+		// the nested list, and the identity names link the item
+		// element's pages from the page the list is on (MC-18).
+		flat := strings.ReplaceAll(out, "\n", "")
+		for _, c := range []struct{ name, dir string }{
+			{"H::Parts::Wheel", "H/Parts/Wheel"},
+			{"H::Parts::w", "H/Parts/w"},
+		} {
+			href, ok := tr.Href(pageAt(t, tr, "H/Parts").ID, pageAt(t, tr, c.dir).ID)
+			if !ok {
+				t.Fatalf("no page at %s", c.dir)
+			}
+			if want := `<p>identity: <a href="` + href + `">` + c.name + `</a></p>`; !strings.Contains(flat, want) {
+				t.Errorf("output %q does not contain %q", flat, want)
+			}
+		}
+		wantWarnings(t, ad, `H::Parts: sysml-members-list::[rep=adoc]: 1 of 5 list items have no representation in language "adoc"`)
+	})
+	t.Run("the attached block is the item's block, not a sibling", func(t *testing.T) {
+		out := convert(t, tr, ad, "H/Parts", "sysml-members-list::[adoc]")
+		flat := strings.ReplaceAll(out, "\n", "")
+		i := strings.Index(flat, `<li><p><strong>Round</strong> wheel, &lt; 4 kg</p>`)
+		if i < 0 {
+			t.Fatalf("output %q lacks Wheel's item", flat)
+		}
+		end := strings.Index(flat[i:], "</li>")
+		if end < 0 {
+			t.Fatal("no </li>")
+		}
+		item := flat[i : i+end]
+		if !strings.Contains(item, `<div class="ulist"><ul><li>`) || !strings.Contains(item, "<strong>Round</strong>") {
+			t.Errorf("Wheel's item %q lacks the attached list or the processed title", item)
+		}
+		lastWarnings(t, ad) // the warning is checked above; discard the repeat
+	})
+	t.Run("the connection's header body, on Box's page", func(t *testing.T) {
+		out := convert(t, tr, ad, "H/Iface/Box", "sysml-ifaces::[adoc]")
+		want := []string{"The main interface", "joins H::Iface::i1"}
+		if got := paragraphs(out); !slices.Equal(got, want) {
+			t.Errorf("paragraphs = %q\nwant %q", got, want)
+		}
+		href, ok := tr.Href(pageAt(t, tr, "H/Iface/Box").ID, pageAt(t, tr, "H/Iface/i1").ID)
+		if !ok {
+			t.Fatal("no page at H/Iface/i1")
+		}
+		if want := `<p>joins <a href="` + href + `">H::Iface::i1</a></p>`; !strings.Contains(strings.ReplaceAll(out, "\n", ""), want) {
+			t.Errorf("output %q does not contain %q", out, want)
+		}
+		wantWarnings(t, ad)
+	})
+}

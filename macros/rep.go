@@ -233,16 +233,64 @@ func (r *repItems) bodies(e *env, id string) ([]string, error) {
 // the element's representation (MC-33), the element's id as the
 // sysml-element attribute, so the macros in the body describe the element
 // the item is of — the usage, when the representation is inherited — not
-// the page's. A fallback item, the default text, carries none.
+// the page's. A fallback item, the default text, carries none. When the
+// body has an AsciiDoc header (repHeader), the header's title is the
+// item's text and the content after it is parsed as the item's attached
+// block, the macros in it describing the item's element like the text's.
 func addItem(list *asciidoctor.List, id, text string, fromRep bool) (*asciidoctor.ListItem, error) {
+	var rest string
+	if fromRep {
+		text, rest = repHeader(text)
+	}
 	item, err := asciidoctor.CreateListItem(list, text)
 	if err != nil {
 		return nil, err
 	}
 	if fromRep {
 		item.SetAttr(AttrElement, id, true)
+		if rest != "" {
+			if err := asciidoctor.ParseContent(item, rest, nil); err != nil {
+				return nil, fmt.Errorf("parsing the representation body after the header: %w", err)
+			}
+		}
 	}
 	return item, nil
+}
+
+// repHeader splits a representation body at its AsciiDoc header (MC-33):
+// a body whose first non-blank line is the doctitle form — one =, then
+// whitespace and text, Asciidoctor's level-0 atx title, the same line the
+// page rendering reads for the page title (PG-10; Asciidoctor skips the
+// blank lines before it) — gives the title text and the content after
+// that line: a list item whose line is the title and whose attached block
+// is the content. A body without one gives the whole body and no content.
+func repHeader(body string) (title, rest string) {
+	lines := strings.Split(body, "\n")
+	i := 0
+	for i < len(lines) && strings.TrimSpace(lines[i]) == "" {
+		i++
+	}
+	if i == len(lines) {
+		return body, ""
+	}
+	line := lines[i]
+	// The doctitle form is a single = followed by whitespace and text
+	// (Asciidoctor's AtxSectionTitleRx at level 0): =T and ==T are not it.
+	if len(line) < 2 || line[0] != '=' || (line[1] != ' ' && line[1] != '\t') {
+		return body, ""
+	}
+	title = strings.TrimSpace(line[1:])
+	if title == "" {
+		return body, ""
+	}
+	// A trailing marker of the opening's length closes the title, as the
+	// atx rule has it: "= T =" titles T, "= T= " does not.
+	if s := strings.TrimRight(title, " \t"); len(s) > 1 && strings.HasSuffix(s, "=") {
+		if before := strings.TrimRight(s[:len(s)-1], " \t"); before != "" && len(s)-len(before) > 1 {
+			title = before
+		}
+	}
+	return title, strings.Join(lines[i+1:], "\n")
 }
 
 // registerRepBlock registers the block macro sysml-rep::[<element>][<language>],

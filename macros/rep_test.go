@@ -148,3 +148,35 @@ func TestDocBodyContext(t *testing.T) {
 		t.Errorf("output %q does not contain %q", out, want)
 	}
 }
+
+// repHeader splits a representation body at its AsciiDoc header (MC-33),
+// the same line the page rendering reads for the page title (PG-10).
+func TestRepHeader(t *testing.T) {
+	cases := []struct {
+		name      string
+		body      string
+		wantTitle string
+		wantRest  string
+	}{
+		{"title and content", "= Round\n\n- a\n- b\n", "Round", "\n- a\n- b\n"},
+		{"blank lines before the title, as Asciidoctor skips them", "\n \n= Round\n- a", "Round", "- a"},
+		{"tab after the marker", "=\tRound", "Round", ""},
+		{"trailing spaces of the body", "= A cap ", "A cap", ""},
+		{"no header is wholly the text", "*bold* bolt", "*bold* bolt", ""},
+		{"no space after the marker is no header", "=Round", "=Round", ""},
+		{"two markers are a section, not the title", "== Round\n- a", "== Round\n- a", ""},
+		{"a lone marker is no header", "= \n- a", "= \n- a", ""},
+		{"a closing marker of the opening's length is stripped", "= Round =\n- a", "Round", "- a"},
+		{"a closing marker needs whitespace before it", "= Round=", "Round=", ""},
+		{"a closing marker of another length stays", "= Round ==\n- a", "Round ==", "- a"},
+		{"a closing marker with nothing before it is text", "= =\n- a", "=", "- a"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			title, rest := repHeader(c.body)
+			if title != c.wantTitle || rest != c.wantRest {
+				t.Errorf("repHeader(%q) = (%q, %q)\nwant (%q, %q)", c.body, title, rest, c.wantTitle, c.wantRest)
+			}
+		})
+	}
+}

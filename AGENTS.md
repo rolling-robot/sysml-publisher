@@ -489,7 +489,12 @@ view: it parses a model, `sysml.Open`s it, registers with a map as
   from the element's representation (MC-33), it carries the element's id
   as the `sysml-element` attribute, so the macros in the body describe the
   element the item is of — the usage, when the representation is
-  inherited — not the page's.
+  inherited — not the page's. A body whose first non-blank line is an
+  AsciiDoc header (`= T`, Asciidoctor's level-0 atx title, the line
+  PG-10 reads for the page title) is split there (`repHeader`): the
+  header's title is the item's text and the content after it is parsed
+  (`ParseContent`) into the item as its attached block; a body without a
+  header stays wholly the text.
 - `repItems` (`rep.go`) is the list macros' `rep` attribute (MC-33): the
   language whose representation each item's text is. `repOf(attrs)` reads
   the attribute, `text(e, id)` answers the element's bodies joined, raw,

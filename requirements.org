@@ -623,7 +623,13 @@ Rules every AsciiDoc macro of the tool follows; AM-1 is the first macro.
   (MC-16); a representation inherited from a specialization shows with the
   macros describing the item's element, not the rep's owner. A no-target
   name in a body names the item's element and links its page from the page
-  the list is on (MC-18). The element's
+  the list is on (MC-18). A body whose first non-blank line is an AsciiDoc
+  header (one = = line, Asciidoctor's level-0 atx title, the same line
+  PG-10 reads for the page title) is instead split there: the header's
+  title is the item's text and the body's content after that line is
+  parsed as the item's attached block, the macros in both describing the
+  item's element; a body without a header stays wholly the item's text.
+  The element's
   own representations come first; none, the nearest inherited ones: its
   specializations breadth first, nearest first, each once (PG-7's walk).
   An element with no representation in the language, own or inherited,

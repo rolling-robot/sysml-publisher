@@ -260,6 +260,19 @@ the body's macro makes leads from the page the list is on. A
 representation inherited from a specialization shows with the macros
 describing the item's element, not the representation's owner.
 
+A body whose first non-blank line is an AsciiDoc header (`= Round wheel`)
+is split there: the header's title becomes the item's line, and the
+content after it becomes a block attached under the line, as the `+`
+continuation attaches one to a list item — a nested list, a table,
+`sysml-doc`, another list macro, any block content. The macros in the
+title and in the attached block describe the item's element, as
+everywhere in the body. This is the same line a page shows as the
+element's page title, so one body does both: write the representation as
+a small document, title first, and the element's page gets the title over
+the content, while a list on another page gets the title as the item's
+line and the content attached under it. A body without a header stays
+wholly the item's line, as before.
+
 The item element's own representations come first; none, the nearest
 inherited ones — its specializations breadth first, nearest first. This is
 how `#adoc` members show their library representation. An element with no
@@ -292,6 +305,30 @@ name `Frame`, the inherited representation for `w`, and `f (Frame)` — and
 warns that 2 of 4 items have no representation in language "adoc".
 `sysml-members-list::[rep=java]` warns that no list item has a
 representation in language "java" and lists all members as without `rep`.
+
+With a header in the body, the item is the title and the content is
+attached under it:
+
+[source,sysml]
+----
+package Wheels {
+    part def Wheel {
+        rep language "adoc"
+            /*
+            = *Round* wheel, < 4 kg
+
+            - identity: sysml-qualified-name:[]
+            */
+    }
+    part w : Wheel;
+}
+----
+
+On `Wheel`'s page, `= *Round* wheel, < 4 kg` is the page title and the
+list is the page body, the identity naming `Wheel`. On `Wheels`'s page,
+`sysml-members-list::[adoc]` gives `w` an item whose line is **Round
+wheel, < 4 kg** and whose attached list names `w` — the inherited
+representation describes the usage.
 
 == sysml-qualified-name
 
