@@ -1,5 +1,5 @@
 // Fixture for the rep attribute of the list macros (MC-33):
-// sysml-members-list, sysml-iface-ends, sysml-ifaces, sysml-derived-from,
+// sysml-member-list, sysml-iface-ends, sysml-ifaces, sysml-derived-from,
 // sysml-derives, sysml-satisfied-by, sysml-satisfies and
 // sysml-assumptions take rep (the first positional attribute) naming a
 // language: each list item's text is the item element's representation in
@@ -26,7 +26,7 @@ package R {
         part f : Frame;
         part s : Skid;
         part m : Mount;
-        // sysml-members-list::[adoc], in declaration order:
+        // sysml-member-list::[adoc], in declaration order:
         //   Wheel: *round* and a < b, processed and escaped
         //   Frame: no representation, its own or inherited: the name
         //   Skid:  the macros in the body name the item's element:
@@ -45,7 +45,7 @@ package R {
         // not be a link or would lead elsewhere.
         // and one warning: 2 of 8 list items have no representation in
         // language "adoc".
-        // sysml-members-list::[java]: every item falls back to its
+        // sysml-member-list::[java]: every item falls back to its
         // default text — Wheel, Frame, Skid, Mount, w (Wheel), f (Frame),
         // s (Skid), m (Mount) — and one warning: no list item has a
         // representation in language "java". Without a rep attribute the
@@ -60,7 +60,7 @@ package R {
         }
         part b1 : Bolt;
         part b2 : Bolt;
-        // sysml-members-list::[adoc] on Warns's page: all three items
+        // sysml-member-list::[adoc] on Warns's page: all three items
         // show Bolt's representation — Bolt's own, b1's and b2's
         // inherited — and the sysml-name in it fails on each: three
         // warnings, identical lines naming R::Warns, the page's element,

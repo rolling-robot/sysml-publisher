@@ -66,7 +66,7 @@ func newKindIndex(ctx context.Context, m *sysml.Model) (kindIndex, error) {
 	return k, nil
 }
 
-// kinds is the kind index, made on first use: only sysml-members-list with
+// kinds is the kind index, made on first use: only sysml-member-list with
 // a kind needs it, and it queries the whole model.
 func (e *env) kinds() (kindIndex, error) {
 	if e.kindIndex == nil {

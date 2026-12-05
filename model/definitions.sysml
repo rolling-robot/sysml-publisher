@@ -55,7 +55,7 @@ package UavDefinitions {
 
         == Members
 
-        sysml-members-list::[filter="@SysML::PartUsage"]
+        sysml-member-list::[filter="@SysML::PartUsage"]
 
         == Interfaces
 

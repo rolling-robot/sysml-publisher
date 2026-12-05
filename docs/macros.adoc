@@ -18,7 +18,7 @@ text the macro runs.
 [[naming]]
 == Naming elements
 
-Macros that take an element (`sysml-members-list`, `sysml-metadata-table`)
+Macros that take an element (`sysml-member-list`, `sysml-metadata-table`)
 read its name the way a SysML reference is read, trying in turn:
 
 . a qualified name from the top of the model: `Vehicles::Wheel`;
@@ -241,12 +241,12 @@ list as real markup. On the page of another element,
 [[rep-attribute]]
 == The rep attribute of the list macros
 
-The eight list macros — `sysml-members-list`, `sysml-iface-ends`,
+The eight list macros — `sysml-member-list`, `sysml-iface-ends`,
 `sysml-ifaces`, `sysml-derived-from`, `sysml-derives`,
 `sysml-satisfied-by`, `sysml-satisfies` and `sysml-assumptions` — take an
 attribute `rep` naming a representation language, written named
-(`sysml-members-list::[rep=adoc]`) or as the first positional one
-(`sysml-members-list::[adoc]`). With it, each list item's text is the
+(`sysml-member-list::[rep=adoc]`) or as the first positional one
+(`sysml-member-list::[adoc]`). With it, each list item's text is the
 representation in that language of the element the item is of — the
 member, the feature an end connects, the connection, the listed
 requirement or satisfier, the assumption — read as inline AsciiDoc, like
@@ -299,11 +299,11 @@ package Wheels {
 }
 ----
 
-On the page of `Wheels`, `sysml-members-list::[adoc]` lists
+On the page of `Wheels`, `sysml-member-list::[adoc]` lists
 `*round* and a < b` processed (`<strong>round</strong> and a &lt; b`), the
 name `Frame`, the inherited representation for `w`, and `f (Frame)` — and
 warns that 2 of 4 items have no representation in language "adoc".
-`sysml-members-list::[rep=java]` warns that no list item has a
+`sysml-member-list::[rep=java]` warns that no list item has a
 representation in language "java" and lists all members as without `rep`.
 
 With a header in the body, the item is the title and the content is
@@ -326,7 +326,7 @@ package Wheels {
 
 On `Wheel`'s page, `= *Round* wheel, < 4 kg` is the page title and the
 list is the page body, the identity naming `Wheel`. On `Wheels`'s page,
-`sysml-members-list::[adoc]` gives `w` an item whose line is **Round
+`sysml-member-list::[adoc]` gives `w` an item whose line is **Round
 wheel, < 4 kg** and whose attached list names `w` — the inherited
 representation describes the usage.
 
@@ -409,7 +409,7 @@ Attributes:: none
 Example: `Tag: sysml-short-name:[]` on the page of `part <a> aaaa` reads
 "Tag: a".
 
-== sysml-members-list
+== sysml-member-list
 
 Block macro, on a line of its own. Replaced by a bullet list of the members
 the element named owns, in the order they are declared: its parts, ports,
@@ -458,10 +458,10 @@ OpenSysML's to fix: the filter evaluator reads the binding, but it is not
 served over the API.
 
 An empty list gives nothing: the macro line is dropped. The list has the role
-`sysml-members-list`, for styling.
+`sysml-member-list`, for styling.
 
-Syntax:: `sysml-members-list::[]`, `sysml-members-list::<element>[]`,
-`sysml-members-list::<element>[filter=<expression>]`
+Syntax:: `sysml-member-list::[]`, `sysml-member-list::<element>[]`,
+`sysml-member-list::<element>[filter=<expression>]`
 Attributes:: `filter` (also the second positional attribute, after `rep`):
 an element-filter expression, quoted when it holds spaces; `rep` (first
 positional), see <<rep-attribute>>
@@ -480,15 +480,15 @@ part def Pump {
         /*
         = sysml-name:[]
 
-        sysml-members-list::[]
+        sysml-member-list::[]
 
         Wheels:
 
-        sysml-members-list::[filter="@SysML::PartUsage"]
+        sysml-member-list::[filter="@SysML::PartUsage"]
 
         Graded:
 
-        sysml-members-list::[filter="@graded"]
+        sysml-member-list::[filter="@graded"]
         */
     port inlet : FluidPort;
     attribute flowRate : Real;

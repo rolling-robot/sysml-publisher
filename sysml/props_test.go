@@ -166,7 +166,7 @@ func TestPropsReferences(t *testing.T) {
 // Contains tells the model's own elements from the library's: a library
 // type is referred to, but not read (AGENTS.md §13).
 func TestContainsOnlyTheModel(t *testing.T) {
-	m := loadOpen(t, "members-list")
+	m := loadOpen(t, "member-list")
 	types, err := m.Types(t.Context(), "M::pd::mass")
 	if err != nil {
 		t.Fatal(err)

@@ -56,7 +56,7 @@ package Catalog {
     }
 
     // An exposed package whose members carry no filter metadata: the line is
-    // dropped (nothing to show), as for sysml-members-list.
+    // dropped (nothing to show), as for sysml-member-list.
     package Empty {
         part a;
         part b;

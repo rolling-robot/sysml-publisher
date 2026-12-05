@@ -195,7 +195,7 @@ func TestCustomFailure(t *testing.T) {
 }
 
 // A custom block macro builds a block under its parent; Resolve and
-// Passthrough work as for sysml-members-list; Warn reports without failing.
+// Passthrough work as for sysml-member-list; Warn reports without failing.
 func TestCustomBlock(t *testing.T) {
 	h := newHost(t, t.Context())
 	err := h.r.Block("my-parts", func(c *macros.Call, parent asciidoctor.StructuralNode) (asciidoctor.StructuralNode, error) {

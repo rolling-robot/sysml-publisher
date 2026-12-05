@@ -29,7 +29,7 @@ package H {
         }
         part def None;
         part w : Wheel;
-        // sysml-members-list::[adoc], in declaration order: Wheel's item
+        // sysml-member-list::[adoc], in declaration order: Wheel's item
         // is *Round* wheel, < 4 kg processed and escaped, with the
         // identity list attached under it naming H::Parts::Wheel,
         // Wheel's page linked from this page (MC-18); Cap's item is A

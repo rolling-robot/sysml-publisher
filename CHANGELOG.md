@@ -34,6 +34,14 @@
   context element (`Call.Element` and `Call.Resolve` read the scope).
 
 ### Changed
+- The block macro `sysml-members-list` is renamed `sysml-member-list`, and
+  its list's role with it (`sysml-member-list`, for styling). The old name
+  is not aliased: a model that still writes `sysml-members-list::[]` gets
+  the macro left as plain text, as Asciidoctor leaves any unknown macro, so
+  model text must be updated. The package's exported constants follow:
+  `macros.MemberList` and `macros.MemberListRole` replace
+  `macros.MembersList` and `macros.MembersListRole`, and the source file is
+  `macros/member_list.go`.
 - Macros in model text describe the element the text belongs to. The
   `sysml-*` macros inside a representation body shown by the list macros'
   `rep` attribute describe the item's element (the member, the connected
@@ -52,7 +60,7 @@
   (whose glue applies a returned inline node's `subs` with the node itself
   as the receiver); the block and list-item contexts work on v0.2.1 as
   well.
-- `sysml-members-list`'s target names the element whose members are shown
+- `sysml-member-list`'s target names the element whose members are shown
   (the page's element without one), and the new `filter` attribute (also the
   second positional attribute, after `rep`) names a SysML v2 element-filter
   expression, read as `expose` reads the filter of
@@ -61,14 +69,14 @@
   runs, and only the members it admits are listed, without their types.
   `@T` is the conformance `@T` states — an annotation of a metadata type
   that conforms to `T`, or the member's own metaclass, which is how a kind
-  is selected (`sysml-members-list::[filter="@SysML::PartUsage"]`; an
+  is selected (`sysml-member-list::[filter="@SysML::PartUsage"]`; an
   interface usage conforms to `PartUsage`). A member the expression cannot
   judge is kept, and the macro warns once — an unevaluable filter never
   silently hides model content. The old element and kind name forms are
-  gone: `sysml-members-list::Wheel[]` — which listed the members
+  gone: `sysml-member-list::Wheel[]` — which listed the members
   specializing `Wheel` — has no direct successor (write a filter over the
-  members' metadata), and `sysml-members-list::partUsage[]` is
-  `sysml-members-list::[filter="@SysML::PartUsage"]`; a kind name in the
+  members' metadata), and `sysml-member-list::partUsage[]` is
+  `sysml-member-list::[filter="@SysML::PartUsage"]`; a kind name in the
   target fails, saying to write `filter="@SysML::<kind>"`. Known gap: a
   feature comparison in a filter (`@tag and tag::priority > 2`) is judged
   by the service's expression evaluator, which reads the metadata def's
@@ -93,7 +101,7 @@
   working, and the old positional depth (`[2]`) names the language `2`.
 
 ### Added
-- The `rep` attribute of the list macros (MC-33): `sysml-members-list`,
+- The `rep` attribute of the list macros (MC-33): `sysml-member-list`,
   `sysml-iface-ends`, `sysml-ifaces`, `sysml-derived-from`, `sysml-derives`,
   `sysml-satisfied-by`, `sysml-satisfies` and `sysml-assumptions` take
   `rep=<language>` (also the first positional attribute), and each list

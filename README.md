@@ -463,8 +463,8 @@ the element that owns the representation.
 | `sysml-rep::[<element>][<language>]` | block | the body of the element's representation in that language, read as AsciiDoc: its markup renders and the macros in it run and describe the page's element |
 | `sysml-value:<attribute>[]` | inline | the attribute's value with its unit, `8 kg`; also another element's attribute (`System::uavSystem::uav::battery`) by a qualified or relative name, or a feature chain (`battery.voltage`); a metadata attribute: `@m::owner` |
 | `sysml-doc::[<element>][]` | block | the element's `doc` comments |
-| `sysml-members-list::[]` | block | a list of the element's members with their types (the page's element without a target) |
-| `sysml-members-list::<element>[filter=<expression>]` | block | the element's members the element-filter expression admits, as `expose` judges one: `@SysML::PartUsage` for the part usages (`@T` is conformance), `@tag` for the members carrying that metadata (`filter` is also the second positional attribute); without the interface usages: `filter="@SysML::PartUsage and not @SysML::InterfaceUsage"` — conformance is what makes an interface usage a `PartUsage`, so negation is the tool (for every connection omitted, `not @SysML::ConnectionUsage`) |
+| `sysml-member-list::[]` | block | a list of the element's members with their types (the page's element without a target) |
+| `sysml-member-list::<element>[filter=<expression>]` | block | the element's members the element-filter expression admits, as `expose` judges one: `@SysML::PartUsage` for the part usages (`@T` is conformance), `@tag` for the members carrying that metadata (`filter` is also the second positional attribute); without the interface usages: `filter="@SysML::PartUsage and not @SysML::InterfaceUsage"` — conformance is what makes an interface usage a `PartUsage`, so negation is the tool (for every connection omitted, `not @SysML::ConnectionUsage`) |
 | `sysml-derived-from::[<requirement>][]` | block | the requirements a requirement derives from |
 | `sysml-derives::[<requirement>][]` | block | the requirements derived from it |
 | `sysml-satisfied-by::[<requirement>][]` | block | what satisfies it: each `satisfy`'s `by` feature, else the part the satisfy belongs to |
@@ -482,10 +482,10 @@ Without a target, `sysml-name`, `sysml-qualified-name`, `sysml-short-name`,
 element; give them an element (`sysml-name:battery[]`,
 `sysml-doc::UavDefinitions::UavPart[]`) to describe that one instead.
 
-The eight list macros — `sysml-members-list`, `sysml-iface-ends`,
+The eight list macros — `sysml-member-list`, `sysml-iface-ends`,
 `sysml-ifaces`, `sysml-derived-from`, `sysml-derives`, `sysml-satisfied-by`,
 `sysml-satisfies` and `sysml-assumptions` — also take a `rep` attribute
-(first positional: `sysml-members-list::[adoc]`): each list item's text is
+(first positional: `sysml-member-list::[adoc]`): each list item's text is
 then the item element's representation in that language, read as inline
 AsciiDoc — its own representation, else the nearest inherited one; an
 element without one keeps the default item text, and the macro warns. On
@@ -510,7 +510,7 @@ part def Pump {
 
         == Members
 
-        sysml-members-list::[]
+        sysml-member-list::[]
         */
 }
 ```

@@ -1,4 +1,4 @@
-// sysml-members-list (MC-12). Expected lists, as "name (types)" items; the
+// sysml-member-list (MC-12). Expected lists, as "name (types)" items; the
 // types are the API's type of the member, which folds a written type
 // specialized by another written one (Sport :> Wheel):
 //
@@ -12,7 +12,7 @@
 // expression cannot judge is kept, and the macro warns once.
 //
 // On M::pd's page:
-//   sysml-members-list::[]   every owned member, in declaration order, with
+//   sysml-member-list::[]   every owned member, in declaration order, with
 //                            its types; no docs, representations, metadata:
 //     mass (Real), a*b*+++c (Port), sub (linked, Part), Unnamed (other),
 //     wheels (Wheel), front (Wheel, from wheels), spare (Sport), Racing,

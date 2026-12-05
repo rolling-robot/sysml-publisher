@@ -15,15 +15,15 @@ import (
 
 var itemRx = regexp.MustCompile(`<li>\s*<p>(.*?)</p>`)
 
-// The expectations are the // notes in testdata/members-list/members-list.sysml.
-func TestMembersList(t *testing.T) {
-	tr, ad := setupFixture(t, "members-list")
+// The expectations are the // notes in testdata/member-list/member-list.sysml.
+func TestMemberList(t *testing.T) {
+	tr, ad := setupFixture(t, "member-list")
 	cases := []struct {
 		name, page, macro string
 		want              []string // list items as HTML; nil: no list
 		warn              string   // a warning the conversion reports, checked as a substring (the service's error text is not pinned)
 	}{
-		{"all members with types", "M/pd", "sysml-members-list::[]", []string{
+		{"all members with types", "M/pd", "sysml-member-list::[]", []string{
 			"mass (Real)",
 			"a*b*&#43;&#43;&#43;c (Port)",
 			`<a href="sub/index.html">sub</a> (Part)`,
@@ -38,17 +38,17 @@ func TestMembersList(t *testing.T) {
 		// The filter is an element-filter expression, judged per member as
 		// expose judges one: `@T` is the conformance `@T` states, so an
 		// interface usage conforms to PartUsage.
-		{"kind by classification", "M/pd", `sysml-members-list::[filter="@SysML::PartUsage"]`,
+		{"kind by classification", "M/pd", `sysml-member-list::[filter="@SysML::PartUsage"]`,
 			[]string{`<a href="sub/index.html">sub</a>`, "Unnamed", "wheels", "front", "spare", "both", "link"}, ""},
-		{"definition kind", "M/pd", `sysml-members-list::[filter="@SysML::PartDefinition"]`, []string{"Racing"}, ""},
-		{"attribute kind", "M/pd", `sysml-members-list::[filter="@SysML::AttributeUsage"]`, []string{"mass"}, ""},
-		{"abstract metaclass: every usage", "M/pd", `sysml-members-list::[filter="@SysML::Usage"]`,
+		{"definition kind", "M/pd", `sysml-member-list::[filter="@SysML::PartDefinition"]`, []string{"Racing"}, ""},
+		{"attribute kind", "M/pd", `sysml-member-list::[filter="@SysML::AttributeUsage"]`, []string{"mass"}, ""},
+		{"abstract metaclass: every usage", "M/pd", `sysml-member-list::[filter="@SysML::Usage"]`,
 			[]string{"mass", "a*b*&#43;&#43;&#43;c", `<a href="sub/index.html">sub</a>`, "Unnamed", "wheels", "front", "spare", "both", "link"}, ""},
-		{"metadata classification", "M/pd", `sysml-members-list::[filter="@M::graded"]`,
+		{"metadata classification", "M/pd", `sysml-member-list::[filter="@M::graded"]`,
 			[]string{"front", "spare", "both"}, ""},
-		{"metadata nobody carries", "M/pd", `sysml-members-list::[filter="@M::tag"]`, nil, ""},
-		{"target names the element", "M/leaf", `sysml-members-list::pd[filter="@SysML::AttributeUsage"]`, []string{"mass"}, ""},
-		{"filter and rep, the second positional", "M/pd", `sysml-members-list::[adoc, @SysML::AttributeUsage]`, []string{"mass"},
+		{"metadata nobody carries", "M/pd", `sysml-member-list::[filter="@M::tag"]`, nil, ""},
+		{"target names the element", "M/leaf", `sysml-member-list::pd[filter="@SysML::AttributeUsage"]`, []string{"mass"}, ""},
+		{"filter and rep, the second positional", "M/pd", `sysml-member-list::[adoc, @SysML::AttributeUsage]`, []string{"mass"},
 			"no list item has a representation in language \"adoc\""},
 		// A feature comparison is judged by the service's expression
 		// evaluator, which reads the metadata def's default, not the
@@ -57,15 +57,15 @@ func TestMembersList(t *testing.T) {
 		// empty. The real filter keeps spare. This pins what the service
 		// answers today; it changes when upstream can read the binding.
 		{"feature comparison reads the default (the gap)", "M/pd",
-			`sysml-members-list::[filter="@M::graded and M::graded::least > 2"]`, nil, ""},
-		{"an expression that cannot be judged keeps every member", "M/pd", `sysml-members-list::[filter="@M::nothing"]`,
+			`sysml-member-list::[filter="@M::graded and M::graded::least > 2"]`, nil, ""},
+		{"an expression that cannot be judged keeps every member", "M/pd", `sysml-member-list::[filter="@M::nothing"]`,
 			[]string{"mass", "a*b*&#43;&#43;&#43;c", `<a href="sub/index.html">sub</a>`, "Unnamed", "wheels", "front", "spare", "Racing", "both", "link"},
 			"the filter could not judge any list item: opensysml: Evaluate: evaluation failed: filter condition cannot be evaluated"},
-		{"a non-boolean answer keeps every member", "M/pd", `sysml-members-list::[filter="1 + 2"]`,
+		{"a non-boolean answer keeps every member", "M/pd", `sysml-member-list::[filter="1 + 2"]`,
 			[]string{"mass", "a*b*&#43;&#43;&#43;c", `<a href="sub/index.html">sub</a>`, "Unnamed", "wheels", "front", "spare", "Racing", "both", "link"},
 			"the filter is not boolean-valued: it answers 3"},
-		{"the page's element's members only", "M/leaf", "sysml-members-list::[]", []string{"q (Port)"}, ""},
-		{"no members", "M/pd/sub", "sysml-members-list::[]", nil, ""},
+		{"the page's element's members only", "M/leaf", "sysml-member-list::[]", []string{"q (Port)"}, ""},
+		{"no members", "M/pd/sub", "sysml-member-list::[]", nil, ""},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -83,9 +83,9 @@ func TestMembersList(t *testing.T) {
 			if !slices.Equal(got, c.want) {
 				t.Errorf("items:\n got %q\nwant %q", got, c.want)
 			}
-			hasList := strings.Contains(out, `<div class="ulist sysml-members-list">`)
+			hasList := strings.Contains(out, `<div class="ulist sysml-member-list">`)
 			if hasList != (c.want != nil) {
-				t.Errorf("list with role sysml-members-list present = %v, want %v: %q", hasList, c.want != nil, out)
+				t.Errorf("list with role sysml-member-list present = %v, want %v: %q", hasList, c.want != nil, out)
 			}
 			if c.warn != "" {
 				ws := lastWarnings(t, ad)
@@ -105,16 +105,16 @@ func TestMembersList(t *testing.T) {
 	}
 }
 
-func TestMembersListErrors(t *testing.T) {
-	tr, ad := setupFixture(t, "members-list")
+func TestMemberListErrors(t *testing.T) {
+	tr, ad := setupFixture(t, "member-list")
 	page := Attributes(pageAt(t, tr, "M/pd").ID)
 	cases := []struct{ name, macro, want string }{
-		{"unknown element", "sysml-members-list::Nothing[]",
-			`M::pd: sysml-members-list::Nothing[]: the model has no element named "Nothing"`},
-		{"a kind name is no target", "sysml-members-list::partUsage[]",
-			`M::pd: sysml-members-list::partUsage[]: the model has no element named "partUsage"; partUsage is an element kind; to select the members of a kind, write filter="@SysML::PartUsage"`},
-		{"ambiguous plain name", "sysml-members-list::x[]",
-			`M::pd: sysml-members-list::x[]: "x" names several elements (M::A::x, M::B::x); use a qualified name`},
+		{"unknown element", "sysml-member-list::Nothing[]",
+			`M::pd: sysml-member-list::Nothing[]: the model has no element named "Nothing"`},
+		{"a kind name is no target", "sysml-member-list::partUsage[]",
+			`M::pd: sysml-member-list::partUsage[]: the model has no element named "partUsage"; partUsage is an element kind; to select the members of a kind, write filter="@SysML::PartUsage"`},
+		{"ambiguous plain name", "sysml-member-list::x[]",
+			`M::pd: sysml-member-list::x[]: "x" names several elements (M::A::x, M::B::x); use a qualified name`},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -127,7 +127,7 @@ func TestMembersListErrors(t *testing.T) {
 // multiplicities, each with its metaclass and its types, those a usage
 // gets through subsetting or redefinition included (MC-12).
 func TestMembers(t *testing.T) {
-	tr, _ := setupFixture(t, "members-list")
+	tr, _ := setupFixture(t, "member-list")
 	e := newEnv(t.Context(), tr.Model.Model, tr, nil)
 	ms, err := members(e, pageAt(t, tr, "M/pd").ID)
 	if err != nil {

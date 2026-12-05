@@ -19,7 +19,7 @@ func TestSemanticMetadataInheritance(t *testing.T) {
 	t.Run("an annotated usage inherits the kind's skeleton", func(t *testing.T) {
 		for _, c := range []struct{ dir, body string }{
 			{"Model/p", "sysml-doc::[]"},
-			{"Model/a", "sysml-members-list::[]"},
+			{"Model/a", "sysml-member-list::[]"},
 			{"Model/r", "sysml-satisfied-by::[]"},
 			{"Model/sys/i", "sysml-iface-ends::[]"},
 		} {

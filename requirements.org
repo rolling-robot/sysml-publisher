@@ -303,7 +303,7 @@ Rules every AsciiDoc macro of the tool follows; AM-1 is the first macro.
   replaced by the short name of the macro's element (MC-2), or of the element
   the target names (read as for =sysml-name=, MC-8, MC-15), the =a= of
   =part <a> aaaa=. An element without a short name gives nothing.
-- MC-12 :: The block macro =sysml-members-list::[<element>][]= shall be
+- MC-12 :: The block macro =sysml-member-list::[<element>][]= shall be
   replaced by a bullet list of the members the element the target names owns
   (MC-2), in declaration order, each shown by its name ("Unnamed" for one
   without) and linked to its page when it has one; without a target, the
@@ -446,7 +446,7 @@ Rules every AsciiDoc macro of the tool follows; AM-1 is the first macro.
   or when the text is empty (an element without a short name). In a
   document title, the link is kept in the page heading and dropped from the
   browser tab and the sidebar (PG-8). Every link a macro makes to a page
-  (these, =sysml-members-list=, =sysml-iface-ends=, =sysml-ifaces=, custom
+  (these, =sysml-member-list=, =sysml-iface-ends=, =sysml-ifaces=, custom
   macros' links,
   MC-20) shall be an Asciidoctor link written by the output's converter,
   marked with the element it leads to, so that an output whose links are
@@ -634,7 +634,7 @@ Rules every AsciiDoc macro of the tool follows; AM-1 is the first macro.
   target is not checked to be a requirement. An empty list drops the
   macro line (MC-12); a target that names no element fails the macro
   (MC-19). The requirements come from the same shared index (MC-3).
-- MC-33 :: The block macros =sysml-members-list= (MC-12), =sysml-iface-ends=
+- MC-33 :: The block macros =sysml-member-list= (MC-12), =sysml-iface-ends=
   (MC-17), =sysml-ifaces= (MC-23), =sysml-derived-from= (MC-28),
   =sysml-derives= (MC-29), =sysml-satisfied-by= (MC-30),
   =sysml-assumptions= (MC-31) and =sysml-satisfies= (MC-32) take an

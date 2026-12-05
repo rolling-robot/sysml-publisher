@@ -35,10 +35,10 @@ func wantWarnings(t *testing.T, ad *asciidoctor.Asciidoctor, want ...string) {
 	}
 }
 
-func TestRepMembersList(t *testing.T) {
+func TestRepMemberList(t *testing.T) {
 	tr, ad := setupFixture(t, "replists")
 	t.Run("each item's text is its representation", func(t *testing.T) {
-		out := convert(t, tr, ad, "R/Parts", "sysml-members-list::[adoc]")
+		out := convert(t, tr, ad, "R/Parts", "sysml-member-list::[adoc]")
 		want := []string{
 			"round and a < b",              // Wheel, its own representation, markup and all
 			"Frame",                        // no representation, own or inherited: the default text
@@ -91,18 +91,18 @@ func TestRepMembersList(t *testing.T) {
 		if strings.Contains(out, `href="`+href+`"`) {
 			t.Errorf("output %q links i1 from Skid's page, not the list's", out)
 		}
-		wantWarnings(t, ad, `R::Parts: sysml-members-list::[rep=adoc]: 2 of 8 list items have no representation in language "adoc"`)
+		wantWarnings(t, ad, `R::Parts: sysml-member-list::[rep=adoc]: 2 of 8 list items have no representation in language "adoc"`)
 	})
 	t.Run("a language no item has, every item falls back", func(t *testing.T) {
-		out := convert(t, tr, ad, "R/Parts", "sysml-members-list::[java]")
+		out := convert(t, tr, ad, "R/Parts", "sysml-member-list::[java]")
 		want := []string{"Wheel", "Frame", "Skid", "Mount", "w (Wheel)", "f (Frame)", "s (Skid)", "m (Mount)"}
 		if got := paragraphs(out); !slices.Equal(got, want) {
 			t.Errorf("paragraphs = %q\nwant %q", got, want)
 		}
-		wantWarnings(t, ad, `R::Parts: sysml-members-list::[rep=java]: no list item has a representation in language "java"`)
+		wantWarnings(t, ad, `R::Parts: sysml-member-list::[rep=java]: no list item has a representation in language "java"`)
 	})
 	t.Run("no rep attribute is the unchanged default", func(t *testing.T) {
-		out := convert(t, tr, ad, "R/Parts", "sysml-members-list::[]")
+		out := convert(t, tr, ad, "R/Parts", "sysml-member-list::[]")
 		want := []string{"Wheel", "Frame", "Skid", "Mount", "w (Wheel)", "f (Frame)", "s (Skid)", "m (Mount)"}
 		if got := paragraphs(out); !slices.Equal(got, want) {
 			t.Errorf("paragraphs = %q\nwant %q", got, want)
@@ -331,7 +331,7 @@ func TestRepSatisfies(t *testing.T) {
 // not one naming each item's element.
 func TestRepFailureWarnsThePage(t *testing.T) {
 	tr, ad := setupFixture(t, "replists")
-	out := convert(t, tr, ad, "R/Warns", "sysml-members-list::[adoc]")
+	out := convert(t, tr, ad, "R/Warns", "sysml-member-list::[adoc]")
 	if got := paragraphs(out); len(got) != 3 || got[0] != got[1] || got[1] != got[2] {
 		t.Errorf("paragraphs = %q, want three identical failing items", got)
 	}
@@ -384,7 +384,7 @@ func TestRepAssumptions(t *testing.T) {
 func TestRepHeaderItems(t *testing.T) {
 	tr, ad := setupFixture(t, "repheader")
 	t.Run("the header's title is the item's text, the content its attached block", func(t *testing.T) {
-		out := convert(t, tr, ad, "H/Parts", "sysml-members-list::[adoc]")
+		out := convert(t, tr, ad, "H/Parts", "sysml-member-list::[adoc]")
 		want := []string{
 			"Round wheel, < 4 kg",       // Wheel, its header's title, markup processed and < escaped
 			"identity: H::Parts::Wheel", // the attached block's item, naming the item's element
@@ -416,10 +416,10 @@ func TestRepHeaderItems(t *testing.T) {
 				t.Errorf("output %q does not contain %q", flat, want)
 			}
 		}
-		wantWarnings(t, ad, `H::Parts: sysml-members-list::[rep=adoc]: 1 of 5 list items have no representation in language "adoc"`)
+		wantWarnings(t, ad, `H::Parts: sysml-member-list::[rep=adoc]: 1 of 5 list items have no representation in language "adoc"`)
 	})
 	t.Run("the attached block is the item's block, not a sibling", func(t *testing.T) {
-		out := convert(t, tr, ad, "H/Parts", "sysml-members-list::[adoc]")
+		out := convert(t, tr, ad, "H/Parts", "sysml-member-list::[adoc]")
 		flat := strings.ReplaceAll(out, "\n", "")
 		i := strings.Index(flat, `<li><p><strong>Round</strong> wheel, &lt; 4 kg</p>`)
 		if i < 0 {

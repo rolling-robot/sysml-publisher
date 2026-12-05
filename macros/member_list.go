@@ -13,18 +13,18 @@ import (
 	asciidoctor "github.com/rolling-robot/asciidoctorg"
 )
 
-// MembersList is the block macro sysml-members-list::[<element>][],
+// MemberList is the block macro sysml-member-list::[<element>][],
 // replaced by a bullet list of the owned members of the element the target
 // names (MC-12), the page's element without one. The filter attribute names
 // a SysML v2 element-filter expression, read as expose reads one
 // (`expose X::*[<expression>]`), which keeps only the members it admits.
-const MembersList = "sysml-members-list"
+const MemberList = "sysml-member-list"
 
-// MembersListRole is the role of the list, for styling.
-const MembersListRole = "sysml-members-list"
+// MemberListRole is the role of the list, for styling.
+const MemberListRole = "sysml-member-list"
 
-func registerMembersList(g *asciidoctor.ExtensionGroup, e *env) {
-	block(g, e, MembersList, &asciidoctor.MacroOptions{PositionalAttributes: []string{"rep", "filter"}}, membersWritten,
+func registerMemberList(g *asciidoctor.ExtensionGroup, e *env) {
+	block(g, e, MemberList, &asciidoctor.MacroOptions{PositionalAttributes: []string{"rep", "filter"}}, membersWritten,
 		func(c call[asciidoctor.StructuralNode]) (asciidoctor.StructuralNode, error) {
 			n := c.element
 			id := n.id
@@ -59,7 +59,7 @@ func registerMembersList(g *asciidoctor.ExtensionGroup, e *env) {
 				return nil, nil // nothing to list; the macro line is dropped
 			}
 			rep := repOf(c.attrs)
-			list, err := asciidoctor.CreateList(c.parent, "ulist", asciidoctor.Attributes{"role": MembersListRole})
+			list, err := asciidoctor.CreateList(c.parent, "ulist", asciidoctor.Attributes{"role": MemberListRole})
 			if err != nil {
 				return nil, err
 			}
@@ -97,7 +97,7 @@ func registerMembersList(g *asciidoctor.ExtensionGroup, e *env) {
 		})
 }
 
-// member is an owned member as sysml-members-list shows it.
+// member is an owned member as sysml-member-list shows it.
 type member struct {
 	id        string
 	name      string // its name, or sysml.UnnamedName
@@ -108,7 +108,7 @@ type member struct {
 	types []string
 }
 
-// notMembers are the metaclasses of owned members that sysml-members-list
+// notMembers are the metaclasses of owned members that sysml-member-list
 // leaves out (MC-12): annotations, which annotate the owner rather than make
 // it up, and multiplicities, which are part of the owner's declaration
 // (OpenSysML gives every usage one, its implicit [1..1] included).
@@ -155,7 +155,7 @@ func members(e *env, id string) ([]member, error) {
 	return out, nil
 }
 
-// membersElement is the element whose members sysml-members-list shows:
+// membersElement is the element whose members sysml-member-list shows:
 // the target names an element (MC-15). A kind name is no target: kinds are
 // selected with a filter expression.
 func membersElement(target string, n element, e *env) (string, error) {
@@ -339,7 +339,7 @@ func membersFilter(filter string, n element, e *env) (func(member) (bool, error)
 	return func(m member) (bool, error) { return m.metaclass == kind, nil }, nil
 }
 
-// membersWritten is the written form of sysml-members-list: the macro as
+// membersWritten is the written form of sysml-member-list: the macro as
 // written, the rep attribute named-style like the other macros with more
 // attributes than one, and the filter expression with it.
 func membersWritten(name, sep, target string, attrs map[string]any) string {

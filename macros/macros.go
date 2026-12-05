@@ -110,7 +110,7 @@ func Register(ctx context.Context, ad *asciidoctor.Asciidoctor, m *sysml.Model, 
 	registerRepBlock(g, e)
 	registerQualifiedName(g, e)
 	registerShortName(g, e)
-	registerMembersList(g, e)
+	registerMemberList(g, e)
 	registerIfaceEnds(g, e)
 	registerIfaces(g, e)
 	registerFig(g, e)
@@ -152,7 +152,7 @@ type env struct {
 	// satisfies asserting them and the requirements they derive from, made
 	// on first use, by reqs (MC-28..MC-32); nil until then.
 	reqIdx *reqIndex
-	// filterVerdicts memoize what a sysml-members-list filter expression
+	// filterVerdicts memoize what a sysml-member-list filter expression
 	// answered for an element (MC-12); a verdict does not depend on the page
 	// showing the element (MC-3), so it is kept for the whole rendering.
 	filterVerdicts map[filterAsk]filterVerdict

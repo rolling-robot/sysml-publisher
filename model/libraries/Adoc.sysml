@@ -48,7 +48,7 @@ library package Adoc {
 
 		== Members
 
-		sysml-members-list::[]
+		sysml-member-list::[]
 		*/
 	}
 
@@ -65,7 +65,7 @@ library package Adoc {
 
 		== Steps
 
-		sysml-members-list::[]
+		sysml-member-list::[]
 		*/
 	}
 

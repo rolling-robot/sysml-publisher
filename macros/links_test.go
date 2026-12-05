@@ -61,7 +61,7 @@ func TestLinksAreWrittenByTheConverter(t *testing.T) {
 	}{
 		{"sysml-name", "sysml-name:Wheel[]", h.car,
 			`<a href="wheel.html">Wheel</a>`, link(h.wheel, "Wheel")},
-		{"sysml-members-list", "sysml-members-list::[]", pkg,
+		{"sysml-member-list", "sysml-member-list::[]", pkg,
 			`<a href="wheel.html">Wheel</a>`, link(h.wheel, "Wheel")},
 		{"custom", "my-link:Wheel[]", h.car,
 			`<a href="wheel.html">the Wheel</a>`, link(h.wheel, "the Wheel")},
