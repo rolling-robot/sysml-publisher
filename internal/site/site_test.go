@@ -159,6 +159,52 @@ func TestOptionsTitleAndCanonical(t *testing.T) {
 	}
 }
 
+// The sidebar shows a page's Publisher icon before its title: the ligature
+// name in the icon font the model (or the default) names, with the colour the
+// model names, or the fallback glyph (SB-7, SB-8).
+func TestSidebarIcons(t *testing.T) {
+	s := renderSite(t, "icons")
+	mustContain(t, s, "Icons/Wheel/index.html",
+		// The current page's own icon, with its colour.
+		`<a href="index.html" aria-current="page"><span class="icon icon-font" aria-hidden="true" style="color: #0f62fe">settings</span>Wheels</a>`,
+		// An inherited one, on a page that does not own the annotation.
+		`<a href="../front/index.html"><span class="icon icon-font" aria-hidden="true" style="color: #0f62fe">settings</span>Wheels-2</a>`,
+		// A name another icon font has, in that family. (The title's number
+		// follows its siblings, so only the prefix is pinned.)
+		`<a href="../custom/index.html"><span class="icon icon-font" aria-hidden="true" style="font-family: Font Awesome 6 Free">fa-house</span>Wheels`,
+		// The fallback glyph, in no icon font.
+		`<a href="../broken/index.html"><span class="icon icon-fallback" aria-hidden="true">💩</span>Wheels`,
+		// A Material Symbols name, in the font the site ships for it (SB-8).
+		`<a href="../Building/index.html"><span class="icon icon-symbols" aria-hidden="true" style="color: #0f62fe">brick</span>Buildings`,
+		// A page with no Publisher has no icon before its title.
+		`<a href="../index.html">Icons</a>`)
+	// The icon font goes with a site that shows an icon, with its licence …
+	if len(s.Files["assets/material-icons.woff2"]) == 0 || len(s.Files["assets/material-icons.LICENSE"]) == 0 {
+		t.Error("the icon font or its licence is missing from a site with icons")
+	}
+	// … and Material Symbols, with its licence, only with an icon that uses
+	// it.
+	if len(s.Files["assets/material-symbols.woff2"]) == 0 || len(s.Files["assets/material-symbols.LICENSE"]) == 0 {
+		t.Error("the symbols font or its licence is missing from a site with a symbols icon")
+	}
+	// A site with only Material Icons icons carries that font and not the
+	// Symbols one.
+	legacy := renderSite(t, "icons-legacy")
+	if len(legacy.Files["assets/material-icons.woff2"]) == 0 {
+		t.Error("a site with Material Icons icons carries no icons font")
+	}
+	if _, ok := legacy.Files["assets/material-symbols.woff2"]; ok {
+		t.Error("a site with only Material Icons icons carries the symbols font")
+	}
+	// A site without icons carries neither font.
+	plain := renderSite(t, "inherit")
+	for _, f := range []string{"assets/material-icons.woff2", "assets/material-symbols.woff2"} {
+		if _, ok := plain.Files[f]; ok {
+			t.Errorf("a site without icons carries %s", f)
+		}
+	}
+}
+
 func TestWriteReplacesOnlyItsOwnFolder(t *testing.T) {
 	s := &Site{Files: map[string][]byte{"index.html": []byte("x"), Marker: []byte("m")}}
 	root := t.TempDir()

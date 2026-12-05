@@ -45,13 +45,16 @@
 </div>
 </body>
 </html>
+{{- define "icon" -}}
+{{- if .Icon}}<span class="{{.IconClass}}" aria-hidden="true"{{if .IconStyle}} style="{{.IconStyle}}"{{end}}>{{.Icon.Glyph}}</span>{{end -}}
+{{- end}}
 {{- define "tree"}}
 {{- if .}}
 <ul>
 {{- range .}}
-<li{{if .Empty}} class="empty"{{end}}>{{if .Branch}}<details data-branch="{{.Branch}}"{{if .Open}} open{{end}}><summary><a href="{{.Href}}"{{if .Current}} aria-current="page"{{end}}>{{.Title}}</a></summary>
+<li{{if .Empty}} class="empty"{{end}}>{{if .Branch}}<details data-branch="{{.Branch}}"{{if .Open}} open{{end}}><summary><a href="{{.Href}}"{{if .Current}} aria-current="page"{{end}}>{{template "icon" .}}{{.Title}}</a></summary>
 {{- template "tree" .Children}}
-</details>{{else}}<a href="{{.Href}}"{{if .Current}} aria-current="page"{{end}}>{{.Title}}</a>
+</details>{{else}}<a href="{{.Href}}"{{if .Current}} aria-current="page"{{end}}>{{template "icon" .}}{{.Title}}</a>
 {{- template "tree" .Children}}{{end}}</li>
 {{- end}}
 </ul>

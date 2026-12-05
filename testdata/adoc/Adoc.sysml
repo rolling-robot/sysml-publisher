@@ -28,10 +28,15 @@ library package Adoc {
 	private import Actions::*;
 	private import Requirements::*;
 	private import Interfaces::*;
+	private import ScalarValues::*;
 
 	/* The page skeletons. */
 
+	/* Every #adoc part, and every part that specializes one, shows this
+	 * icon before its page in the sidebar (SB-7, SB-8): Material Symbols has
+	 * a brick, with more detail than Material Icons' view_in_ar. */
 	abstract part def AdocPart :> Part {
+		@Publisher { icon = "brick"; iconFontFamily = "Material Symbols Outlined"; }
 		doc /* The adoc skeleton of a part's page. */
 		rep language "asciidoc"
 		/*
@@ -45,7 +50,10 @@ library package Adoc {
 		*/
 	}
 
+	/* Every #adoc action shows this icon before its page in the sidebar
+	 * (SB-7). */
 	abstract action def AdocAction :> Action {
+		@Publisher { icon = "label_important"; }
 		doc /* The adoc skeleton of an action's page. */
 		rep language "asciidoc"
 		/*
@@ -59,7 +67,10 @@ library package Adoc {
 		*/
 	}
 
+	/* Every #adoc requirement shows this icon before its page in the
+	 * sidebar (SB-7). */
 	abstract requirement def AdocRequirement {
+		@Publisher { icon = "checklist"; }
 		doc /* The adoc skeleton of a requirement's page: the requirement
 		     * relationship macros, composed. */
 		rep language "asciidoc"
@@ -82,7 +93,10 @@ library package Adoc {
 		*/
 	}
 
+	/* Every #adoc interface shows this icon before its page in the
+	 * sidebar (SB-7). */
 	abstract interface def AdocInterface :> Interface {
+		@Publisher { icon = "settings_ethernet"; }
 		doc /* The adoc skeleton of an interface's page. */
 		rep language "asciidoc"
 		/*
@@ -131,5 +145,24 @@ library package Adoc {
 			else if annotatedElement istype SysML::ActionUsage ? adocActions meta SysML::Usage
 			else if annotatedElement istype SysML::PartDefinition ? adocParts meta SysML::Usage
 			else adocParts meta SysML::Usage;
+	}
+
+	/* A page's sidebar icon (SB-7, SB-8). @Publisher on any element puts an
+	 * icon before its page in the sidebar:
+	 *
+	 *     @Publisher { icon = "settings"; iconColor = "#0f62fe"; }
+	 *
+	 * icon is the icon font's ligature name; iconColor a CSS colour, the
+	 * sidebar's by default; iconFontFamily the font to show the name in:
+	 * Material Icons by default, "Material Symbols Outlined" for that set's
+	 * own names (brick, for one), or another font's family, unchecked. An
+	 * element with no @Publisher shows the icon of the nearest element it
+	 * specializes; the nearest annotation that binds an icon wins. A name
+	 * the set does not have, or a colour that is no CSS colour, warns and
+	 * shows the fallback glyph. */
+	metadata def Publisher {
+		attribute icon : String;
+		attribute iconColor : String;
+		attribute iconFontFamily : String;
 	}
 }

@@ -104,7 +104,8 @@ CHANGELOG.md                changes per release
 internal/model/             reads the files' text, dials the Service, splits diagnostics; embeds *sysml.Model
 internal/service/           starts a local sysml-grpc (the CLI's -api local; the tests via servicetest)
 internal/servicetest/       the tests' address of a SysML service; skips when it cannot get one
-internal/tree/              which elements get pages, inheritance, names, paths (reads the model, writes nothing)
+internal/tree/              which elements get pages, inheritance, names, paths,
+                            sidebar icons (SB-7, SB-8) (reads the model, writes nothing)
 internal/render/            convert representations per page (asciidoctorg), titles;
                             source.go (where a macro is written, for warnings)
 internal/site/              lay a render result out as HTML files (html/template), write
@@ -113,10 +114,17 @@ internal/site/assets/       asciidoctor.css (Asciidoctor default, MIT), layout.c
                             sidebar.js (sidebar resizing, SB-5; collapsible
                             branches remembered, SB-6),
                             mermaid.min.js (Mermaid 12, MIT; MC-25; written with the site only when a
-                            page shows a figure)
+                            page shows a figure),
+                            material-icons.woff2 (Material Icons, Apache License
+                            2.0, material-icons.LICENSE; SB-7; written with the
+                            site only when a page shows an icon),
+                            material-symbols.woff2 (Material Symbols Outlined,
+                            the variable font, Apache License 2.0,
+                            material-symbols.LICENSE; SB-8; written only when a
+                            page shows one of its icons)
 internal/site/page.html.tmpl
-sysml/                      public: reads the model the Service parsed (Query, Props, element facts, Evaluate,
-                            RenderView)
+sysml/                      public: reads the model the Service parsed (Query, Props, element facts,
+                            metadata bindings, Evaluate, RenderView)
 macros/                     public: the sysml-* AsciiDoc macros, one file per macro;
                             names.go (element lookup), kinds.go (metaclass names),
                             req_index.go (requirement satisfies and
@@ -211,6 +219,14 @@ splits the diagnostics; the public package `sysml` reads the parsed model
   `Specializes` (transitive typing, subclassification or subsetting over
   `Generals`; `sysml-members-list`), `Redefined`. `Generals` of a library element are none and unread (§13,
   13).
+- **Metadata** (`metadata.go`): `Metadata(ctx, id, defName)` answers what the
+  element's own usage of the metadata def named `defName` binds, by
+  attribute name: a `Binding` holds the value's text and whether it is a
+  string literal; `ok` is false when the element carries no such usage.
+  Inherited annotations are not included: OpenSysML's `inheritedFeature`
+  leaves metadata usages out (owned through an `OwningMembership`) and
+  `inheritedMembership` has no nearest-first order, so the tree resolves
+  them over `Generals` (SB-7, §13).
 - `Stats()` counts queries, element reads and cache hits; the CLI logs them
   with the page tree record.
 - The SysML client stays open after a successful load for `Props`,
@@ -252,6 +268,19 @@ and reads only the elements that get pages and their surroundings.
   (case-insensitive) get `-2`, `-3`.
 - Nodes carry what pages need (name, qualified name, folder,
   representations), nothing for macros: macros read the model themselves.
+- **Icons** (`icon.go`, SB-7, SB-8): each page's `Icon` is the one its
+  nearest `@Publisher` annotation asks for — its own, else the nearest over
+  `Generals`, breadth first (PG-7's walk) — read with `Model.Metadata`, once
+  per element. `icon` is checked against the ligature names of the font
+  `iconFontFamily` names when the site ships that font (`material-icons.txt`
+  for Material Icons, the default; `material-symbols.txt`, the font's own
+  ligature table, for Material Symbols Outlined); a family the site does not
+  ship is the model's own and its names are unchecked. `iconColor` and the
+  family must match the grammar the site writes into a style attribute
+  (`cssColor`, `cssFontFamily`), so model text cannot leave the declaration.
+  An unusable value warns once per annotated element, naming it
+  (`FallbackIcon` for an icon, the sidebar's colour, `MaterialIconsFont`),
+  never failing the build (MC-19).
 - `Href(from, to)` is the one relative-link function (shortest path,
   segments URL-escaped, `+` as `%2B`). `Tree.Href(fromID, toID)` is the
   same by element id, `ok` false when either has no page: it makes the tree
@@ -301,6 +330,18 @@ default `LandingTitle`), `Options.BaseURL` gives every page a canonical link
 `html/template`. Its links are the tree's, so the result must be rendered
 with `Pages` nil. `site.Render(ctx, t, logger, views, o)` is `render.Tree`
 then `New`, and is what the CLI calls.
+
+A sidebar item shows its page's icon before the title (SB-7, SB-8): the
+tree's `Icon` as a span of class `icon icon-font` for Material Icons or
+another font the model named, `icon icon-symbols` for Material Symbols, or
+`icon icon-fallback` for the fallback glyph in the platform's emoji stack,
+`aria-hidden` because the title follows. The font family and colour the
+model named go in a `style` attribute built by `iconStyle` from the tree's
+checked values, written as `template.CSS`; a family the site ships is left
+to the stylesheet's class. Each icon font (`assets/material-icons.woff2`,
+`assets/material-symbols.woff2`) with its licence text is written with the
+site only when a page shows an icon in it, as `mermaid.js` is with a figure
+(MC-25).
 
 - `Site.Write` refuses to replace a non-empty folder without the
   `.sysml-publish` marker, then `RemoveAll`s and writes (CLI-4). Not atomic:

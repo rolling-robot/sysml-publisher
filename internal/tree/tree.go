@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 // Package tree decides which elements of a model get pages, what each page
-// shows, and where it is written (requirements PG-1..7, PT-1..6). It finds
+// shows, and where it is written (requirements PG-1..7, PT-1..6, SB-7). It finds
 // them by querying the model for its textual representations, then grows
 // the tree from their owners: the elements that inherit them, and the
 // owners of both up to the top of the model (DS-4).
@@ -48,8 +48,11 @@ type Node struct {
 	// Inherited are those it inherits, nearest specialization first (PG-7).
 	Own       []Rep
 	Inherited []Rep
-	Parent    *Node
-	Children  []*Node
+	// Icon is the element's sidebar icon, from its Publisher metadata or an
+	// inherited one (SB-7); nil when it has none.
+	Icon     *Icon
+	Parent   *Node
+	Children []*Node
 }
 
 // Documented reports whether the element has representations of its own or
@@ -66,7 +69,8 @@ type Tree struct {
 	Pages []*Node
 	// ByID finds a page by element id.
 	ByID map[string]*Node
-	// Warnings are skipped representations (PG-4) and unnamed pages (PG-5).
+	// Warnings are skipped representations (PG-4), unnamed pages (PG-5) and
+	// unusable Publisher values (SB-7).
 	Warnings []string
 }
 
@@ -93,7 +97,8 @@ func (t *Tree) Href(from, to string) (href string, ok bool) {
 //     declaration order, and give each a folder (PT-1, PT-6).
 func Build(ctx context.Context, m *model.Model) (*Tree, error) {
 	b := &builder{m: m, t: &Tree{Model: m, ByID: map[string]*Node{}}, ctx: ctx,
-		reps: map[string][]Rep{}, inheritedOf: map[string][]Rep{}, keep: map[string]bool{}}
+		reps: map[string][]Rep{}, inheritedOf: map[string][]Rep{}, keep: map[string]bool{},
+		icons: map[string]*Icon{}}
 	for _, step := range []func() error{b.collectReps, b.collectInherited, b.collectAncestors} {
 		if err := step(); err != nil {
 			return nil, err
@@ -106,6 +111,9 @@ func Build(ctx context.Context, m *model.Model) (*Tree, error) {
 		}
 	}
 	b.walk(b.t.Root)
+	if err := b.resolveIcons(); err != nil {
+		return nil, err
+	}
 	return b.t, nil
 }
 
@@ -119,6 +127,9 @@ type builder struct {
 	inheritedOf map[string][]Rep
 	// keep are the elements that get a page.
 	keep map[string]bool
+	// icons are the icons each element's own Publisher annotation asks for,
+	// nil where it has none, read once per element (SB-7).
+	icons map[string]*Icon
 }
 
 // isAsciiDoc reports whether a representation's language is AsciiDoc.

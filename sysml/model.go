@@ -4,7 +4,8 @@
 // Package sysml reads a SysML v2 model the way the SysML v2 API serves it
 // (requirement DS-4): element queries (Query), reads of one element's
 // metamodel properties (Props, cached), facts built on them (names, docs,
-// representations, specializations) and expression evaluation (Evaluate).
+// representations, specializations, metadata bindings) and expression
+// evaluation (Evaluate).
 // Nothing exports the whole model. It works on a model the SysML service
 // parsed and holds (github.com/Open-MBEE/OpenSysML's client, dialed to
 // sysml-grpc).

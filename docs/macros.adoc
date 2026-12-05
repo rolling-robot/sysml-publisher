@@ -1176,3 +1176,60 @@ The page of `range` shows: the heading "Range"; "The rover shall traverse
 its page. On `dailyRange`'s page, the *Derived from* section shows `range`
 instead. Leave a section
 out by not writing its macro, order them, and interleave your own prose.
+
+[[icons]]
+== Sidebar icons
+
+An element can give its page an icon in the sidebar with the `@Publisher`
+metadata of the Adoc library (`model/libraries/Adoc.sysml`). It is metadata,
+not a macro:
+
+[source,sysml]
+----
+private import Adoc::*;
+
+part def Wheel {
+	@Publisher { icon = "settings"; iconColor = "#0f62fe"; }
+	rep language "asciidoc"
+		/*
+		= Wheels
+		*/
+}
+----
+
+`icon` is the ligature name of a glyph in one of the two icon fonts the site
+ships with. By default it is Material Icons: `home`, `settings`, `folder`,
+`construction`, and so on — Material Icons' own names, found in its gallery.
+`iconColor` is a CSS colour for the glyph (`#0f62fe`, `steelblue`,
+`rgb(15, 98, 254)`); without one the icon takes the sidebar's colour.
+
+`iconFontFamily` names the font to show the name in. `"Material Symbols
+Outlined"` selects the second font the site ships, Material Symbols — the
+newer set, whose glyphs and names are in its gallery too, and are not all
+Material Icons' (`brick` is one it has and Material Icons has not). The site
+carries the Symbols font only when some page shows one of its icons. Any
+other family (`"Font Awesome 6 Free"`, say) is the reader's browser's to
+have, and its glyph names are not checked.
+
+An element without a `@Publisher` of its own shows the icon of the nearest
+element it specializes — a usage shows its definition's, a definition its
+supertype's — so one annotation can mark a family of elements. `icon` and
+`iconColor` always come from the same annotation, so one that only names a
+colour is passed over.
+
+The Adoc library's four skeletons each carry a `@Publisher`, so a page the
+`#adoc` keyword gives a skeleton to shows its kind's icon — `brick` for a
+part, in Material Symbols Outlined, `label_important` for an action,
+`checklist` for a requirement and `settings_ethernet` for an interface — as
+does any element typed by a skeleton. A nearer `@Publisher` of its own wins.
+
+A value that cannot be used does not fail the build: it is a warning naming
+the element that carries the annotation, and the fallback is shown — the
+pile of poo `💩` for a name the chosen font does not have (the warning names
+the font) or a value that is not a string, the sidebar's colour for a colour
+that is no CSS colour, and Material Icons for a family name that is not one.
+
+The icon appears in the sidebar only: the page title, member lists, tables
+and figures are unchanged. Each icon font (Material Icons and Material
+Symbols Outlined, both Apache License 2.0), with its licence text, is
+written with the site only when some page shows an icon in it.

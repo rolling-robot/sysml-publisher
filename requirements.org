@@ -182,6 +182,36 @@
   site ships with the stylesheets, keyed by the item's site path, and
   applies them on every page of the site, overriding the default; a page
   without the script keeps the default state.
+- SB-7 :: An element may give its page a sidebar icon with a =@Publisher=
+  metadata usage (=model/libraries/Adoc.sysml=): =icon=, the ligature name
+  of a glyph in the icon font the site ships with (Material Icons by
+  default, Apache License 2.0; SB-8 adds Material Symbols), shown before the
+  page's title in the sidebar; =iconColor=,
+  a CSS colour for it; and =iconFontFamily=, the CSS font family to show
+  the name in, Material Icons by default, in which case the name must be
+  one that font has. An element without a =@Publisher= of its own shows the
+  icon of the nearest element it specializes, breadth first over its
+  generals; =icon= and =iconColor= come from the annotation that binds the
+  icon, so an annotation that binds none is passed over. A name the icon set
+  does not have, a value that is not a string literal, a colour that is no
+  CSS colour, and a font family that is not a font family name each warn,
+  naming the element that carries the annotation once however many pages
+  show it, and fall back: the pile of poo (U+1F4A9, in the platform's emoji
+  font) for an icon, the sidebar's colour for a colour, Material Icons for a
+  family. A bad icon value never fails the run (MC-19). The font goes with a
+  site only when a page shows an icon. Icons appear in the sidebar only: a
+  page's title, its member lists, its tables and its figures are unchanged.
+
+- SB-8 :: The site shall ship a second icon font, Material Symbols Outlined
+  (the variable font, Apache License 2.0), which an icon selects with
+  =iconFontFamily = "Material Symbols Outlined"=. Its names shall be the
+  font's own ligature names, checked as SB-7 checks Material Icons'
+  (=brick= is a name Material Symbols has and Material Icons has not), and a
+  name it does not have shall warn, naming the family, and fall back to the
+  pile of poo. The font, with its licence text, goes with a site only when a
+  page shows an icon in it. Material Icons remains the default and the
+  family the fallback's glyph is shown in; a family that is neither is the
+  model's own (SB-7), its names unchecked.
 
 * Errors
 - ER-1 :: If the Service cannot be reached, does not answer, or does not

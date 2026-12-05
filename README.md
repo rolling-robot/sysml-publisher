@@ -418,8 +418,10 @@ site/
 │       ├── missionDistance/index.html
 │       └── rechargeTime/index.html
 ├── assets/                         asciidoctor.css, layout.css, sidebar.js,
-│                                   sort.js, and mermaid.min.js when a page
-│                                   shows a figure
+│                                   sort.js, mermaid.min.js when a page
+│                                   shows a figure, and Material Icons' and
+│                                   Material Symbols' fonts (with licences)
+│                                   when a page shows an icon in them
 └── .sysml-publish                  marker: this folder was written by the tool
 ```
 
@@ -429,6 +431,12 @@ site/
 - Every page has the whole tree as a sidebar on the left, with the current
   page marked; items with children are collapsible, and the browser
   remembers which ones you opened.
+- An element can give its page an icon in the sidebar with the `@Publisher`
+  metadata (`icon = "settings"`, `iconColor = "#0f62fe"`), and the elements
+  that specialize it show the same icon; the site carries the Material Icons
+  font, or Material Symbols when an icon names it, only when a page shows
+  one. See [docs/macros.adoc](docs/macros.adoc) and, for the fonts' source
+  and licences, [Third-party assets](#third-party-assets).
 - All links are relative, so the site works from `file://`, from any web
   server, and from any sub-path.
 - With `baseURL` configured, every page also carries a canonical link naming
@@ -703,9 +711,37 @@ This is a first version.
   reads, which are not in an OpenSysML release yet: it is built against a
   development commit of OpenSysML.
 
+## Third-party assets
+
+The site carries these files unmodified; each keeps its own licence.
+
+- `assets/material-icons.woff2` — **Material Icons**, font version 1.017
+  (`Copyright 2018 Google, Inc.`), Apache License 2.0, its text shipped as
+  `material-icons.LICENSE`. Copied from Google Fonts' CSS API,
+  `https://fonts.googleapis.com/icon?family=Material+Icons`, which serves
+  `https://fonts.gstatic.com/s/materialicons/v145/flUhRq6tzZclQEJ-Vdg-IuiaDsNc.woff2`
+  (md5 `53436aca8627a49f4deaaa44dc9e3c05`, fetched 2026-12-05). The glyphs
+  and their names are shown at <https://fonts.google.com/icons> (font
+  family: Material Icons); the upstream sources are Google's
+  [material-design-icons](https://github.com/google/material-design-icons).
+  Names are checked against `internal/tree/material-icons.txt`.
+- `assets/material-symbols.woff2` — **Material Symbols Outlined**, the
+  variable font (axes `FILL`, `GRAD`, `opsz`, `wght`), font version 2.987
+  (`Copyright 2026 Google LLC`), Apache License 2.0, its text shipped as
+  `material-symbols.LICENSE`. Copied from Google Fonts' CSS API,
+  `https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200`,
+  which serves
+  `https://fonts.gstatic.com/s/materialsymbolsoutlined/v389/kJEhBvYX7BgnkSrUwT8OhrdQw4oELdPIeeII9v6oFsI.woff2`
+  (md5 `c5cd6c3dff88fa5f9cd0fa1c5691f3c2`, fetched 2026-12-05). Names are
+  checked against `internal/tree/material-symbols.txt`, the font's own
+  ligature table.
+- `assets/mermaid.min.js` — [Mermaid](https://mermaid.js.org) 12.3.0, MIT.
+- `assets/asciidoctor.css` — the Asciidoctor default stylesheet, MIT.
+
 ## Further reading
 
-- [docs/macros.adoc](docs/macros.adoc): the macro reference.
+- [docs/macros.adoc](docs/macros.adoc): the macro and sidebar-icon
+  reference.
 - [requirements.org](requirements.org): the requirements, decisions and open
   questions, with the IDs the code and tests refer to.
 - [AGENTS.md](AGENTS.md): how the program is built, for anyone changing it.
