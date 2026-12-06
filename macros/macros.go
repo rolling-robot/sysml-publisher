@@ -116,6 +116,7 @@ func Register(ctx context.Context, ad *asciidoctor.Asciidoctor, m *sysml.Model, 
 	registerFig(g, e)
 	registerDoc(g, e)
 	registerMetadataTable(g, e)
+	registerValueTable(g, e)
 	registerValue(g, e)
 	registerView(g, e)
 	registerCatalog(g, e)

@@ -488,7 +488,8 @@ view: it parses a model, `sysml.Open`s it, registers with a map as
   HTML-escaped (`<` as `&lt;`), so they are `html.UnescapeString`ed first.
   Block macro targets (`sysml-doc`) arrive as written.
 - `nameIndex.resolve(name, page, accept)` (`names.go`): the one element
-  lookup (MC-15), used by `sysml-member-list` and `sysml-metadata-table`.
+  lookup (MC-15), used by `sysml-member-list`, `sysml-value-table` and
+  `sysml-metadata-table`.
   It walks names segment by segment over `ownedMember` (`Props`), so every
   segment may be a name or a short name: from the top-level elements, then
   from the page's element and each owner outward, then library qualified
@@ -501,9 +502,11 @@ view: it parses a model, `sysml.Open`s it, registers with a map as
   internal export tables, plus every `@type` a query over the whole model
   returns; built on first use.
 - `metadataIndex` (`metadata_table.go`): metadata defs (by `nameIndex`),
-  an element's usages of one (`metadataDefinition`), a def's attributes
-  (own, then supertypes'; redefined ones once) and an attribute's value
-  expression (bound, else the def's, following redefinitions).
+  an element's usages of one (`metadataDefinition`), an element's
+  attributes (`attributes`: own, then those over `Generals` nearest first;
+  a redefinition folded transitively, so a `:>>` chain leaves one row;
+  the walk stops at standard-library elements, §13, 13) and an attribute's
+  value expression (bound, else the def's, following redefinitions).
   `valueText` writes an expression back from its parts (literals,
   enumeration literals as `Level::low`, operators, parenthesised inside),
   since the model gives no source text (§13); anything else shows as its
@@ -544,16 +547,21 @@ view: it parses a model, `sysml.Open`s it, registers with a map as
   walk) — "" when the element has none, when the caller falls back to the
   default item text and says so with `missed`; `warning()` is the macro's
   one warning, and `repWritten` echoes a single-attribute macro's `rep`.
-- `filterJudge` (`member_list.go`) is `sysml-member-list`'s `filter`
-  attribute (MC-12): a SysML v2 element-filter expression judged per
-  member as `expose` judges one — `e.m.Evaluate` with the member as the
-  subject, the service running the same code a filter condition runs, so
-  `@T` is answered by conformance. A member the expression rejects is
-  dropped; one it cannot judge, or that answers something else than a
-  boolean (`filterNothing`: nothing is not true), is kept and the macro
-  warns once (`warning()`, nil-safe for a macro without a filter). The
-  verdicts are memoized on the `env` per (element, expression)
-  (`filterVerdict`), page-independent like a view's rendering (MC-3).
+- `filterJudge` (`member_list.go`) is the `filter` attribute of
+  `sysml-member-list` (MC-12) and `sysml-value-table` (MC-34): a SysML v2
+  element-filter expression judged per element as `expose` judges one —
+  `e.m.Evaluate` with the element as the subject, the service running the
+  same code a filter condition runs, so `@T` is answered by conformance.
+  An element the expression rejects is dropped; one it cannot judge, or
+  that answers something else than a boolean (`filterNothing`: nothing is
+  not true), is kept and the macro warns once (`warning()`, nil-safe for a
+  macro without a filter); the warning's noun is the caller's (`one`,
+  `many`: "list item", "table row"). The verdicts are memoized on the
+  `env` per (element, expression) (`filterVerdict`), page-independent like
+  a view's rendering (MC-3).
+- `targetElement` (`member_list.go`) resolves a block macro's target
+  (MC-15) through `nameIndex`, turning a kind name into the hint its
+  caller passes (`membersElement`, `valueTableElement`).
 - `Warning{Page, Macro, Message, Location}` and `Warn`: how a macro reports
   a problem while still producing output, a failure included. The macro
   fills the first three and never formats the page or macro into
@@ -574,6 +582,7 @@ view: it parses a model, `sysml.Open`s it, registers with a map as
 | `sysml-ifaces::[<element>][]` | block | `connIndex` (query `ConnectionUsage`/`InterfaceUsage`, then `connectorEnds`), `nameTarget`, `Model.Members` | ulist of the connections the target's owned `PortUsage` members are on: one item per connection, its name linked, ` -> `, then the distinct other ends' parts (owners of the leaf feature), linked, joined `, `; self-loop: connection alone (`i -> `); no ports or none referenced: line dropped; a target that is not a part (`PartUsage`/`PartDefinition`) fails; `name` (default `short`): each by short name when it has one, else by name; `long` always by name; `rep` (first positional, MC-33): item text from the connection's representation in that language, same fallback and warning |
 | `sysml-fig::[<element>][]` | block | `connIndex` (`connectorEnds`), `owners`, `nameTarget`, `Model.Name`, `Pages` (`Href`) | a figure of the target as Mermaid (MC-25), drawn in the browser by the site's mermaid.js (12, ELK layout) in OpenSysML's Mermaid interconnection style. An `InterfaceUsage`: the ends' deepest common ancestor as the figure's frame, drawn whatever it is (a package included; packages further down a chain not drawn, what they own hoisted), the end parts and the parts between nested as the model nests them, each box's title the keyword line above the name with the contents drawn below all the title's lines (ELK reserves the space; the Pilot colors pinned by classDefs), a stadium node per end feature, the edges one per pair of ends for a two-ended interface, one per end into the interface's own node (labelled `«interface»` and its name, drawn where the model owns it: inside its nearest drawn box ancestor, the frame included, else at the top of the figure) for one with more. A part (`PartUsage`/`PartDefinition`): the part's box with its owned ports as stadium nodes, and, per connection its ports are on, each end — an end on one of the part's ports anchored at the port's node, another end's leaf feature inside a box for its immediate owner, the owner beside the part's box or inside it when the model owns it there — the edges one per pair of the connection's ends for a two-ended connection, one per end into the connection's own node (labelled by its metaclass, `«interface»` or `«connection»`, and its name, drawn where the model owns it: inside its nearest drawn box ancestor, the part's box included, else at the top of the figure) for one with more; ports with no connections: ports and no edges. A drawn element with a page, not the page the figure is on, links to it in its label's HTML, styled as a link (mermaid takes no click on a subgraph; the frontmatter states `securityLevel: loose`). The source is written by the macro (`AttrFig`, `AttrMermaid`, `MermaidText`), no view and no Graphviz; no target: the context element; a resolvable target that is neither interface nor part echoes the macro text, no warning; no element, an interface with fewer than two ends / an end that connects nothing / no common ancestor, a part with no ports: failure |
 | `sysml-metadata-table::<def>[]` | block | `metadataIndex` (`Props`) | table per MetadataUsage; bound value, else def value, else "(no value)"; supertypes' attributes after own |
+| `sysml-value-table::[<element>][filter=<expression>]` | block | `metadataIndex.attributes`, `Model.Evaluate`, `nameIndex`, `Pages` | table of the element's attributes, own first then inherited over `Generals` nearest-first (library elements never read, redefinitions folded transitively); each value evaluated with the element as subject and shown as `sysml-value` shows one (`formatValue`), `(no value)` when absent or not evaluable, `[composite]` for one; the macro's reasons and the filter's are one warning (MC-7, MC-34); a name links to its page from the table's page; no rows → line dropped; role `sysml-value-table` |
 | `sysml-view::[<view>][]` | block | `nameIndex` (`ViewUsage`), `Views` | the host's `Views` renders the view by qualified name (`Registry.SetViews`; none: failure); diagram → image block (`CreateImageBlock`), target the SVG as a `data:image/svg+xml;base64,` URI, alt the view's name; table → table, header row first; both with role and `AttrView` (the qualified name), written by the output's converter as links are (MC-18; `ViewSVG` gives another converter the SVG) and the `.Title` written above set on the block itself, since the parser drops a block macro's attributes; no target: the context element, must be a view; a name that is no view → "X is a PartUsage, not a view" |
 | `sysml-value:<feature>[]` | inline | `Model.Evaluate` | target must be a feature reference (`featureRefRx`: names, `::`, `.`), not an expression, or `[<element>::]@<metadata>::<attribute>` (`parseMetadataRef`, value read as `sysml-metadata-table` does, not evaluated); OpenSysML evaluates it with the context element as subject; units formatted; composite → `[composite]` + warning |
 | `sysml-derived-from::[<element>][]` | block | `reqIndex` (Query `SatisfyRequirementUsage` + `ConnectionUsage` typed `DerivationConnections::Derivation`, `connectorEnds`), `nameTarget` | ulist of the requirements the target derives from (derivation connections' source ends), linked; empty → line dropped (MC-12); no target: the context element (MC-15); a non-requirement target fails (MC-28); `rep` (first positional, MC-33): item text from the listed requirement's representation in that language, same fallback and warning |

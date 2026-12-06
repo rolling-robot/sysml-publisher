@@ -469,17 +469,19 @@ the element that owns the representation.
 | `sysml-derives::[<requirement>][]` | block | the requirements derived from it |
 | `sysml-satisfied-by::[<requirement>][]` | block | what satisfies it: each `satisfy`'s `by` feature, else the part the satisfy belongs to |
 | `sysml-satisfies::[<element>][]` | block | the reverse: the requirements the element satisfies, each with its documentation (`doc=false` hides it) |
-| `sysml-assumptions::[<requirement>][]` | block | its `assume constraint` members, as `name: doc` || `sysml-catalog::[]` | block | on a view's page, a table of the elements the view exposes that carry the view's filter metadata: a Name column and one per metadata attribute |
+| `sysml-assumptions::[<requirement>][]` | block | its `assume constraint` members, as `name: doc` |
+| `sysml-catalog::[]` | block | on a view's page, a table of the elements the view exposes that carry the view's filter metadata: a Name column and one per metadata attribute |
 | `sysml-iface-ends::[<interface>][depth=<n>\|all][name=short\|long]` | block | the ends of an interface or connection, source first: `engine.air`; `depth` shows the last n segments of the port's qualified path (`engine::air`), `all` all of it; `name=long` names each segment by its name (short names are the default) |
 | `sysml-ifaces::[<element>][name=short\|long]` | block | the interfaces and connections the element's ports are on: `i1 -> y`, or `i3 -> y, z` for the other parts |
 | `sysml-metadata-table::<metadata def>[]` | block | a table of that metadata's attributes on the element |
+| `sysml-value-table::[<element>][filter=<expression>]` | block | a table of the element's attributes and their values, its own first then those it inherits (the page's element without a target); `filter` keeps the rows the element-filter expression admits, as `sysml-member-list`'s does |
 | `sysml-view::[<view>][]` | block | the view as OpenSysML renders it: a diagram as an SVG picture, a table view as a table; a diagram needs Graphviz's `dot` |
 | `sysml-fig::[<element>][]` | block | a Mermaid figure of an interface or a part: an interface's ends' common ancestor as the frame with an edge per pair of ends, or a part with its owned ports and the connections they are on; a part without ports fails with a placeholder |
 
 Inline macros go anywhere in text; block macros go on a line of their own.
 Without a target, `sysml-name`, `sysml-qualified-name`, `sysml-short-name`,
-`sysml-doc`, `sysml-rep` and the four requirement macros describe the page's
-element; give them an element (`sysml-name:battery[]`,
+`sysml-doc`, `sysml-rep`, `sysml-value-table` and the four requirement macros
+describe the page's element; give them an element (`sysml-name:battery[]`,
 `sysml-doc::UavDefinitions::UavPart[]`) to describe that one instead.
 
 The eight list macros — `sysml-member-list`, `sysml-iface-ends`,

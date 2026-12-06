@@ -3,6 +3,18 @@
 ## Unreleased
 
 ### Added
+- A block macro `sysml-value-table::[<element>][filter=<expression>]`
+  (MC-34) shows an element's attributes and their values as a table: its
+  own attributes first, then those it inherits through its general types,
+  nearest first, a redefinition replacing the attribute it redefines
+  (transitively, so a `:>>` chain leaves one row). Values are read with
+  the element as the subject and shown as `sysml-value` shows them; an
+  absent value shows `(no value)`, a composite one `[composite]`, one
+  that cannot be evaluated `(no value)` — the last two with one warning
+  naming the attributes concerned. Attribute names link to their pages
+  (MC-18); a standard-library type contributes no rows. `filter` is the
+  element-filter expression of `sysml-member-list`, judged per row; no
+  rows drops the macro line.
 - A representation body shown by a list macro's `rep` attribute can be a
   line plus an attached block. A body whose first non-blank line is an
   AsciiDoc header (`= Round wheel`) gives the item the header's title as

@@ -142,7 +142,8 @@
 html.sidebar-resizing,
 html.sidebar-resizing body { cursor: col-resize; }
 html.sidebar-resizing body { user-select: none; -webkit-user-select: none; }
-.sysml-metadata-table .no-value { color: rgba(0, 0, 0, .45); font-style: italic; }
+.sysml-metadata-table .no-value,
+.sysml-value-table .no-value { color: rgba(0, 0, 0, .45); font-style: italic; }
 /* The placeholder a failing macro leaves (MC-19): visible, but not mistaken for content. */
 .sysml-failed {
   color: #8a1f11;

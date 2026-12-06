@@ -42,10 +42,10 @@ func registerMemberList(g *asciidoctor.ExtensionGroup, e *env) {
 			withTypes := true
 			var judge *filterJudge
 			if expr := memberFilter(c.attrs); expr != "" {
-				judge = e.newFilterJudge(expr)
+				judge = e.newFilterJudge(expr, "list item", "list items")
 				members = nil
 				for _, m := range all {
-					ok, err := judge.admits(m)
+					ok, err := judge.admits(m.id)
 					if err != nil {
 						return nil, err
 					}
@@ -159,6 +159,14 @@ func members(e *env, id string) ([]member, error) {
 // the target names an element (MC-15). A kind name is no target: kinds are
 // selected with a filter expression.
 func membersElement(target string, n element, e *env) (string, error) {
+	return targetElement(target, n, e, func(kind string) string {
+		return fmt.Sprintf("to select the members of a kind, write filter=\"@SysML::%s\"", kind)
+	})
+}
+
+// targetElement is the element a macro's target names (MC-15); a kind name
+// is no target, and kindHint says what the reader can write instead.
+func targetElement(target string, n element, e *env, kindHint func(string) string) (string, error) {
 	r, err := e.names.resolve(target, n, nil)
 	if err == nil {
 		return r.ID, nil
@@ -169,7 +177,7 @@ func membersElement(target string, n element, e *env) (string, error) {
 			return "", kerr
 		}
 		if kind, ok := kinds.lookup(target); ok {
-			return "", fmt.Errorf("the model has no element named %q; %s is an element kind; to select the members of a kind, write filter=\"@SysML::%s\"", target, target, kind)
+			return "", fmt.Errorf("the model has no element named %q; %s is an element kind; %s", target, target, kindHint(kind))
 		}
 	}
 	return "", err
@@ -193,23 +201,25 @@ func memberFilter(attrs map[string]any) string {
 type filterJudge struct {
 	e       *env
 	expr    string
-	kept    int // members the expression admitted
-	dropped int // members the expression rejected
-	unsure  int // members kept because the expression could not be judged
+	one     string // what it judges, one: "list item", "table row"
+	many    string // what it judges, several: "list items", "table rows"
+	kept    int    // elements the expression admitted
+	dropped int    // elements the expression rejected
+	unsure  int    // elements kept because the expression could not be judged
 	why     error
 }
 
 // newFilterJudge is the macro call's filter expression, ready to judge the
-// members asked of it.
-func (e *env) newFilterJudge(expr string) *filterJudge {
-	return &filterJudge{e: e, expr: expr}
+// elements asked of it; one and many name them in the warning.
+func (e *env) newFilterJudge(expr, one, many string) *filterJudge {
+	return &filterJudge{e: e, expr: expr, one: one, many: many}
 }
 
-// admits is whether the member stays in the list; it never fails: an
-// expression that cannot be judged keeps the member for the warning to
+// admits is whether the element stays in the output; it never fails: an
+// expression that cannot be judged keeps the element for the warning to
 // report.
-func (f *filterJudge) admits(m member) (bool, error) {
-	keep, unsure, err := f.e.filterVerdict(m.id, f.expr)
+func (f *filterJudge) admits(id string) (bool, error) {
+	keep, unsure, err := f.e.filterVerdict(id, f.expr)
 	switch {
 	case unsure:
 		f.unsure++
@@ -233,10 +243,10 @@ func (f *filterJudge) warning() string {
 	case f == nil || f.unsure == 0:
 		return ""
 	case f.kept == 0 && f.dropped == 0:
-		return fmt.Sprintf("the filter could not judge any list item: %v", f.why)
+		return fmt.Sprintf("the filter could not judge any %s: %v", f.one, f.why)
 	default:
-		return fmt.Sprintf("the filter could not judge %d of %d list items: %v",
-			f.unsure, f.kept+f.dropped+f.unsure, f.why)
+		return fmt.Sprintf("the filter could not judge %d of %d %s: %v",
+			f.unsure, f.kept+f.dropped+f.unsure, f.many, f.why)
 	}
 }
 

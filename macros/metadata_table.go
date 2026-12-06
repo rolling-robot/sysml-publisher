@@ -109,13 +109,18 @@ func (md *metadataIndex) usages(elementID, def string) ([]sysml.Ref, error) {
 	return out, nil
 }
 
-// attributes are the attributes of def: its own, then those of its
-// supertypes, nearest first. One a nearer def redefines is not repeated.
-func (md *metadataIndex) attributes(def string) ([]sysml.Ref, error) {
-	var out []sysml.Ref
-	redefined := map[string]bool{}
+// attributes are the attributes of id: its own, then those of its
+// supertypes, nearest first. One a nearer feature redefines is not repeated,
+// transitively: a redefinition may itself redefine another attribute.
+//
+// The walk stops at standard-library elements, whose reads make OpenSysML
+// build a whole library document (AGENTS.md §13, 13); a root that is itself
+// a library element is still read, since a macro can name one.
+func (md *metadataIndex) attributes(root string) ([]sysml.Ref, error) {
+	var features []sysml.Ref
+	seen := map[string]bool{}
 	visited := map[string]bool{}
-	queue := []string{def}
+	queue := []string{root}
 	for len(queue) > 0 {
 		id := queue[0]
 		queue = queue[1:]
@@ -123,28 +128,64 @@ func (md *metadataIndex) attributes(def string) ([]sysml.Ref, error) {
 			continue
 		}
 		visited[id] = true
+		if id != root && !md.m.Contains(id) {
+			continue
+		}
 		members, err := md.m.Members(md.ctx, id)
 		if err != nil {
 			return nil, err
 		}
 		for _, f := range members {
-			if f.Metaclass != "AttributeUsage" && f.Metaclass != "ReferenceUsage" || redefined[f.ID] {
+			if f.Metaclass != "AttributeUsage" && f.Metaclass != "ReferenceUsage" || seen[f.ID] {
 				continue
 			}
-			rs, err := md.m.Redefined(md.ctx, f.ID)
-			if err != nil {
-				return nil, err
-			}
-			for _, r := range rs {
-				redefined[r] = true
-			}
-			out = append(out, f)
+			seen[f.ID] = true
+			features = append(features, f)
 		}
 		supers, err := md.m.Generals(md.ctx, id)
 		if err != nil {
 			return nil, err
 		}
 		queue = append(queue, supers...)
+	}
+	// Every feature a collected feature redefines is not repeated. The
+	// relation is followed transitively; a library feature's own
+	// redefinitions are not read.
+	redefined := map[string]bool{}
+	var mark func(string) error
+	mark = func(id string) error {
+		rs, err := md.m.Redefined(md.ctx, id)
+		if err != nil {
+			return err
+		}
+		for _, r := range rs {
+			if redefined[r] {
+				continue
+			}
+			redefined[r] = true
+			if md.m.Contains(r) {
+				if err := mark(r); err != nil {
+					return err
+				}
+			}
+		}
+		return nil
+	}
+	for _, f := range features {
+		// A library feature's own redefinitions are not read: the walk into
+		// a library is what AGENTS.md §13, 13 warns about.
+		if !md.m.Contains(f.ID) {
+			continue
+		}
+		if err := mark(f.ID); err != nil {
+			return nil, err
+		}
+	}
+	out := features[:0]
+	for _, f := range features {
+		if !redefined[f.ID] {
+			out = append(out, f)
+		}
 	}
 	return out, nil
 }

@@ -668,6 +668,31 @@ Rules every AsciiDoc macro of the tool follows; AM-1 is the first macro.
   how many items fell back; a language no item has warns that none has a
   representation in it. Without =rep= the lists are as MC-12, MC-17,
   MC-23 and MC-28..MC-32 give them.
+- MC-34 :: The block macro =sysml-value-table::[<element>][]= shall be
+  replaced by a table of the attributes of the element the target names
+  (MC-15), the macro's element without one (MC-2): one row per attribute,
+  the element's own first and those it inherits through its general types
+  after them, nearest first, each once, a redefinition replacing the
+  attribute it redefines, transitively, so a chain of =:>>= redefinitions
+  leaves one row. A standard-library element shall not be read: the walk
+  over the general types stops at the library, and such a type
+  contributes no rows (AGENTS §13, 13). Each row shows the attribute's
+  name, as declared and without quotes, linked to its page when it has one
+  and it is not the page the table is on (MC-18) — "Unnamed" and unlinked
+  for an attribute without a name (PG-5) — and the attribute's value,
+  evaluated with the element as its subject and shown as =sysml-value=
+  shows one (MC-14). A value that is absent but valid shows "(no
+  value)". A composite value, one made of attributes of its own, shows
+  =[composite]=. A value that cannot be evaluated shows "(no value)".
+  The macro shall warn once (MC-7, MC-19), naming the attributes whose
+  value is composite or could not be evaluated, and why. The table shall
+  have the header row Attribute and Value and the role
+  =sysml-value-table=. An element with no attributes gives nothing: the
+  macro line is dropped. The =filter= attribute, written named or as the
+  first positional one, is the element-filter expression of MC-12, judged
+  per row by the same evaluator; a row an expression cannot judge is kept
+  and reported in the same warning. A target that names no element, or
+  several, or an element kind as target, fails the macro (MC-19).
 * Open questions
 - TBD-9 :: (Decided: 3, behind the interface macros.Views, with =dot
   -Tsvg= for the layout as in 1; MC-21.)

@@ -18,8 +18,9 @@ text the macro runs.
 [[naming]]
 == Naming elements
 
-Macros that take an element (`sysml-member-list`, `sysml-metadata-table`)
-read its name the way a SysML reference is read, trying in turn:
+Macros that take an element (`sysml-member-list`, `sysml-value-table`,
+`sysml-metadata-table`) read its name the way a SysML reference is read,
+trying in turn:
 
 . a qualified name from the top of the model: `Vehicles::Wheel`;
 . a name inside the element the macro runs in the context of (see above),
@@ -898,6 +899,65 @@ part wing {
 On the page of `wing` this gives the rows Owner = Petr, Reviewed = false and
 Status = approved. An element without that metadata, an attribute the
 metadata def does not have, or a target without an attribute (`@m`) fails the macro (<<failures>>).
+
+== sysml-value-table
+
+Block macro, on a line of its own. Replaced by a table of the attributes of
+the element the target names — the element the macro runs in the context of
+without one — one row per attribute, its name and its value.
+
+* The element's own attributes come first, then those it inherits through
+  its general types, nearest first. A redefinition replaces the attribute it
+  redefines, transitively, so a chain of `:>>` redefinitions leaves one row,
+  with the element's own value: on a usage redefining a definition's `mass`
+  redefining its base's, the table has `mass` once.
+* Values are read with the element as the subject and shown as
+  <<sysml-value>> shows them: `7.5 kg`, `P-1`, `Level::low`, `true`.
+* An attribute with no value is shown as `(no value)`.
+* A composite value (one made of attributes of its own) is shown as
+  `[composite]`; a value that cannot be evaluated is shown as `(no value)`.
+  Either way the macro warns once, naming the attributes concerned and why.
+  The warnings of one table are joined into one line, since a warning is
+  reported once per page and macro.
+* An attribute's name links to its page when it has one and it is not the
+  page the table is on. An attribute with no name is shown as `Unnamed`,
+  without a link.
+* Attributes of a standard-library type are not listed: the walk up the
+  general types stops at the library.
+* An element with no attributes gives nothing: the macro line is dropped.
+
+Syntax:: `sysml-value-table::[]`, `sysml-value-table::<element>[]`,
+`sysml-value-table::<element>[filter=<expression>]`
+Attributes:: `filter` (also the first positional attribute): an
+element-filter expression, judged per row as `sysml-member-list` judges one
+(<<sysml-member-list>>), quoted when it holds spaces. There is no `rep`: the
+rows are attributes, each shown with its value.
+
+A missing, unknown or ambiguous element, or an element kind as target, fails
+the macro (<<failures>>).
+
+Example:
+
+[source,sysml]
+----
+part def Base {
+    attribute mass : ISQ::MassValue default 5 [kg];
+    attribute power : ISQ::PowerValue default 0 [W];
+}
+part def Pump :> Base {
+    rep language "asciidoc"
+        /* Technical data:
+
+        sysml-value-table::[] */
+    attribute :>> mass default 7.5 [kg];
+    attribute flowRate : Real default 2.5;
+    attribute label : String default "P-1";
+}
+----
+
+The page of `Pump` shows the rows mass = 7.5 kg, flowRate = 2.5,
+label = P-1, then power = 0 W. `sysml-value-table::[filter="@M::graded"]`
+would keep the rows of the attributes annotated `@graded`.
 
 == sysml-catalog
 
