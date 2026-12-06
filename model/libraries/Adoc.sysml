@@ -39,16 +39,25 @@ library package Adoc {
 		@Publisher {
             icon = "brick";
             iconFontFamily = "Material Symbols Outlined"; }
-		doc /* The adoc skeleton of a part's page. */
+		doc /* The adoc skeleton of a part's page: its documentation, its
+		     * attributes and values, its members and its interfaces. */
 		rep language "asciidoc"
 		/*
 		= sysml-name:[]
 
 		sysml-doc::[]
 
+		== Properties
+
+		sysml-value-table::[]
+
 		== Members
 
-		sysml-member-list::[]
+		sysml-member-list::[filter="@SysML::PartUsage"]
+
+		== Interfaces
+
+		sysml-ifaces::[]
 		*/
 	}
 
@@ -109,6 +118,10 @@ library package Adoc {
 		== Ends
 
 		sysml-iface-ends::[]
+
+        == Figure
+
+        sysml-fig::[]
 		*/
 	}
 

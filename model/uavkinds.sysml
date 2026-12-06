@@ -2,26 +2,14 @@ package UavKinds {
     private import ScalarValues::*;
     private import SI::*;
     private import UavDefinitions::*;
+    private import Adoc::*;
 
-    part <U> uav : UavDefinitions::UavPart {
+    #adoc part <U> uav :> UavDefinitions::UavPart {
         doc /*
         A general 50 kg fixed-wing UAV: a small electric air vehicle with a
         payload bay, a command-and-control link, a data link, a CAN bus and a
         power line. The system model specialises this kind for the UAV it
         actually flies.
-        */
-        rep language "asciidoc"
-        /*
-        == Flight data
-
-        [cols="1,1"]
-        |===
-        |cruise speed | sysml-value:cruiseSpeed[]
-        |endurance | sysml-value:endurance[]
-        |range | sysml-value:range[]
-        |empty mass | sysml-value:emptyMass[]
-        |payload capacity | sysml-value:payloadCapacity[]
-        |===
         */
         attribute :>> mass = 50 [kg];
         attribute cruiseSpeed : ISQ::SpeedValue default 25 [m/s];

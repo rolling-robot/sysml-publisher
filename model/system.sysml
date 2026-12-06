@@ -6,7 +6,7 @@ package System {
     private import StandardViewDefinitions::*;
     private import Adoc::*;
 
-    part <us> uavSystem {
+    #adoc part <us> uavSystem {
         doc /*
         The complete unmanned air vehicle system: the UAV with its payload,
         and the ground remote control with its operator.
@@ -46,13 +46,9 @@ package System {
         == Parts
 
         sysml-view::systemParts[]
-
-        == Figure
-
-        sysml-fig::[]
         */
 
-        part <U1> uav :> UavKinds::uav {
+        #adoc part <U1> uav :> UavKinds::uav {
             doc /*
             The air vehicle: the airframe, the electric propulsion, the
             avionics, the payload bay, the CAN bus, the power line and the two
@@ -83,21 +79,10 @@ package System {
             attribute serial : String default "UAV-001";
             attribute autonomous : Boolean default true;
 
-            part fuselage : UavPart {
+            #adoc part fuselage :> UavPart {
                 doc /*
                 The fuselage carries the avionics, the battery, the power line
                 and the payload bay, and mounts the wing and the tail.
-                */
-                rep language "asciidoc"
-                /*
-                == Airframe
-
-                [cols="1,1"]
-                |===
-                |length | sysml-value:length[]
-                |material | sysml-value:material[]
-                |watertight | sysml-value:watertight[]
-                |===
                 */
                 attribute :>> mass = 8 [kg];
                 attribute length : ISQ::LengthValue default 2.5 [m];
@@ -105,24 +90,10 @@ package System {
                 attribute watertight : Boolean default false;
             }
 
-            part <W> wing : UavPart {
+            #adoc part <W> wing :> UavPart {
                 doc /*
                 The wing gives the UAV its lift. It is built in two halves
                 and carries the ailerons.
-                */
-                rep language "asciidoc"
-                /*
-                == Geometry
-
-                [cols="1,1"]
-                |===
-                |span | sysml-value:span[]
-                |area | sysml-value:area[]
-                |mean chord | sysml-value:meanChord[]
-                |aspect ratio | sysml-value:aspectRatio[]
-                |airfoil | sysml-value:airfoil[]
-                |size | sysml-value:size[]
-                |===
                 */
                 attribute :>> mass = 10 [kg];
                 attribute span : ISQ::LengthValue default 5 [m];
@@ -132,74 +103,27 @@ package System {
                 attribute airfoil : String default "NACA 2412";
                 attribute size : Size;
 
-                part <LW> left {
+                #adoc part <LW> left {
                     doc /*
                     The left wing half, with the left aileron.
-                    */
-                    rep language "asciidoc"
-                    /*
-                    = sysml-name:[]
-
-                    sysml-doc::[]
-
-                    == Properties
-
-                    [cols="1,1"]
-                    |===
-                    |mass | sysml-value:mass[]
-                    |tip device | sysml-value:tipDevice[]
-                    |===
-
-                    == Figure
-
-                    sysml-fig::[]
                     */
                     attribute mass : ISQ::MassValue default 5 [kg];
                     attribute tipDevice : String default "none";
                 }
 
-                part <RW> right {
+                #adoc part <RW> right {
                     doc /*
                     The right wing half, with the right aileron.
-                    */
-                    rep language "asciidoc"
-                    /*
-                    = sysml-name:[]
-
-                    sysml-doc::[]
-
-                    == Properties
-
-                    [cols="1,1"]
-                    |===
-                    |mass | sysml-value:mass[]
-                    |tip device | sysml-value:tipDevice[]
-                    |===
-
-                    == Figure
-
-                    sysml-fig::[]
                     */
                     attribute mass : ISQ::MassValue default 5 [kg];
                     attribute tipDevice : String default "none";
                 }
             }
 
-            part tail : UavPart {
+            #adoc part tail :> UavPart {
                 doc /*
                 The tail carries the horizontal and vertical stabilisers and the
                 elevator and rudder.
-                */
-                rep language "asciidoc"
-                /*
-                == Tail data
-
-                [cols="1,1"]
-                |===
-                |configuration | sysml-value:configuration[]
-                |area | sysml-value:area[]
-                |incidence | sysml-value:incidence[]
-                |===
                 */
                 attribute :>> mass = 2.5 [kg];
                 attribute configuration : TailType default TailType::conventional;
@@ -207,21 +131,10 @@ package System {
                 attribute incidence : ISQ::AngularMeasureValue default 0 ['°'];
             }
 
-            part landingGear : UavPart {
+            #adoc part landingGear :> UavPart {
                 doc /*
                 The fixed tricycle landing gear lets the UAV take off and
                 land on a prepared strip.
-                */
-                rep language "asciidoc"
-                /*
-                == Gear data
-
-                [cols="1,1"]
-                |===
-                |wheels | sysml-value:wheels[]
-                |retractable | sysml-value:retractable[]
-                |track | sysml-value:track[]
-                |===
                 */
                 attribute :>> mass = 3 [kg];
                 attribute wheels : Integer default 3;
@@ -229,7 +142,7 @@ package System {
                 attribute track : ISQ::LengthValue default 1.2 [m];
             }
 
-            part motor : Motor {
+            #adoc part motor :> Motor {
                 doc /*
                 The brushless motor turns the propeller; the motor controller
                 sets its speed.
@@ -240,21 +153,15 @@ package System {
                 port :>> powerIn : UavLinks::PowerPort;
             }
 
-            part propeller : Propeller {
+            #adoc part propeller :> Propeller {
                 doc /*
                 The folding propeller provides the thrust in cruise.
                 */
             }
 
-            part battery : Battery {
+            #adoc part battery :> Battery {
                 doc /*
                 The twelve-cell pack powers the motor and the avionics.
-                */
-                rep language "asciidoc"
-                /*
-                == Requirements satisfied
-
-                sysml-satisfies::[]
                 */
                 @PartMetadata {
                     owner = "pete";
@@ -264,7 +171,7 @@ package System {
                 port :>> powerOut : UavLinks::PowerPort;
             }
 
-            part powerDistribution : PowerDistribution {
+            #adoc part powerDistribution :> PowerDistribution {
                 doc /*
                 The power line: it splits the battery's current to the BEC and
                 the motor controller.
@@ -274,7 +181,7 @@ package System {
                 port :>> motorController : UavLinks::PowerPort;
             }
 
-            part bec : Bec {
+            #adoc part bec :> Bec {
                 doc /*
                 The BEC regulates the battery voltage to 5 V for the avionics
                 and the payload.
@@ -287,7 +194,7 @@ package System {
                 port :>> payload : UavLinks::PowerPort;
             }
 
-            part motorController : MotorController {
+            #adoc part motorController :> MotorController {
                 doc /*
                 The motor controller drives the motor from the battery current.
                 */
@@ -296,7 +203,7 @@ package System {
                 port :>> can : UavLinks::CanPort;
             }
 
-            part flightController : FlightController {
+            #adoc part flightController :> FlightController {
                 doc /*
                 The flight controller stabilises the UAV and flies the
                 mission.
@@ -305,7 +212,7 @@ package System {
                 port :>> powerIn : UavLinks::PowerPort;
             }
 
-            part imu : Imu {
+            #adoc part imu :> Imu {
                 doc /*
                 The IMU measures the UAV's rotation rates and
                 accelerations.
@@ -314,7 +221,7 @@ package System {
                 port :>> powerIn : UavLinks::PowerPort;
             }
 
-            part gps : Gps {
+            #adoc part gps :> Gps {
                 doc /*
                 The GPS receiver fixes the UAV's position.
                 */
@@ -322,28 +229,17 @@ package System {
                 port :>> powerIn : UavLinks::PowerPort;
             }
 
-            part payloadBay : UavPart {
+            #adoc part payloadBay :> UavPart {
                 doc /*
                 The payload bay holds the mission payload and feeds it data and
                 power.
-                */
-                rep language "asciidoc"
-                /*
-                == Bay data
-
-                [cols="1,1"]
-                |===
-                |volume | sysml-value:volume[]
-                |maximum payload | sysml-value:maxPayload[]
-                |open | sysml-value:open[]
-                |===
                 */
                 attribute :>> mass = 1.5 [kg];
                 attribute volume : ISQ::VolumeValue default 8 [L];
                 attribute maxPayload : ISQ::MassValue default 8 [kg];
                 attribute open : Boolean default false;
 
-                part payload : Payloads::Payload {
+                #adoc part payload :> Payloads::Payload {
                     doc /*
                     The generic payload: a camera or a sensor package in the
                     bay.
@@ -356,7 +252,7 @@ package System {
                 }
             }
 
-            part payloadRadio : Payloads::PayloadRadio {
+            #adoc part payloadRadio :> Payloads::PayloadRadio {
                 doc /*
                 The payload radio sends the payload's data to the ground over
                 the data antenna, sits on the CAN bus and draws power from the
@@ -368,7 +264,7 @@ package System {
                 port :>> powerIn : UavLinks::PowerPort;
             }
 
-            part commandAntenna : Antenna {
+            #adoc part commandAntenna :> Antenna {
                 doc /*
                 The command antenna carries the pilot's control inputs.
                 */
@@ -381,7 +277,7 @@ package System {
                 attribute :>> gain = 3;
             }
 
-            part dataAntenna : Antenna {
+            #adoc part dataAntenna :> Antenna {
                 doc /*
                 The data antenna carries the telemetry and payload downlink.
                 */
@@ -409,24 +305,7 @@ package System {
 
             #adoc interface payloadPower connect (bec.payload, payloadBay.payload.powerIn);
 
-            interface canBusLink connect (flightController.can, imu.can, gps.can, payloadRadio.can, motorController.can) {
-                rep language "asciidoc"
-                /*
-                = sysml-name:[]
-
-                The CAN bus itself, as one interface joining the nodes on it:
-                the flight controller, the IMU, the GPS, the payload radio and
-                the motor controller.
-
-                == Ends
-
-                sysml-iface-ends::[]
-
-                == Figure
-
-                sysml-fig::[]
-                */
-            }
+            #adoc interface canBusLink connect (flightController.can, imu.can, gps.can, payloadRadio.can, motorController.can);
 
             #adoc interface payloadDataLink connect (payloadBay.payload.data, payloadRadio.data);
 
@@ -446,39 +325,10 @@ package System {
             }
         }
 
-        part <RC> remoteControl {
+        #adoc part <RC> remoteControl {
             doc /*
             The ground remote control: two receivers and the pilot, with a
             console port for the operator link.
-            */
-            rep language "asciidoc"
-            /*
-            = sysml-name:[]
-
-            sysml-doc::[]
-
-            == Properties
-
-            [cols="1,1"]
-            |===
-            |mass | sysml-value:mass[]
-            |channels | sysml-value:channels[]
-            |battery life | sysml-value:batteryLife[]
-            |range | sysml-value:range[]
-            |screen | sysml-value:screen[]
-            |===
-
-            == Parts
-
-            sysml-member-list::[filter="@SysML::PartUsage"]
-
-            == Interfaces
-
-            sysml-ifaces::[]
-
-            == Figure
-
-            sysml-fig::[]
             */
             attribute mass : ISQ::MassValue default 2.5 [kg];
             attribute channels : Integer default 16;
@@ -487,21 +337,21 @@ package System {
             attribute screen : Boolean default true;
             port console : UavLinks::ConsolePort;
 
-            part commandReceiver : CommandReceiver {
+            #adoc part commandReceiver :> CommandReceiver {
                 doc /*
                 The receiver for the command link.
                 */
                 port :>> rf : UavLinks::RfPort;
             }
 
-            part dataReceiver : DataReceiver {
+            #adoc part dataReceiver :> DataReceiver {
                 doc /*
                 The receiver for the data link.
                 */
                 port :>> rf : UavLinks::RfPort;
             }
 
-            part <O> operator : Operator {
+            #adoc part <O> operator :> Operator {
                 doc /*
                 The pilot who flies the UAV.
                 */
@@ -514,59 +364,11 @@ package System {
         attribute deployment : String default "field";
         attribute flightReady : Boolean default true;
 
-        interface commandLink connect (uav.commandAntenna.rf, remoteControl.commandReceiver.rf) {
-            rep language "asciidoc"
-            /*
-            = sysml-name:[]
+        #adoc interface commandLink connect (uav.commandAntenna.rf, remoteControl.commandReceiver.rf);
 
-            The command-and-control link: the pilot's inputs travel from the
-            ground receiver to the UAV's command antenna.
+        #adoc interface dataLink connect (uav.dataAntenna.rf, remoteControl.dataReceiver.rf);
 
-            == Ends
-
-            sysml-iface-ends::[]
-
-            == Figure
-
-            sysml-fig::[]
-            */
-        }
-
-        interface dataLink connect (uav.dataAntenna.rf, remoteControl.dataReceiver.rf) {
-            rep language "asciidoc"
-            /*
-            = sysml-name:[]
-
-            The data link: telemetry and payload data travel between the
-            UAV's data antenna and the ground receiver.
-
-            == Ends
-
-            sysml-iface-ends::[]
-
-            == Figure
-
-            sysml-fig::[]
-            */
-        }
-
-        interface operatorLink connect (remoteControl.operator.console, remoteControl.console) {
-            rep language "asciidoc"
-            /*
-            = sysml-name:[]
-
-            The operator link: the pilot's console connects to the remote
-            control.
-
-            == Ends
-
-            sysml-iface-ends::[]
-
-            == Figure
-
-            sysml-fig::[]
-            */
-        }
+        #adoc interface operatorLink connect (remoteControl.operator.console, remoteControl.console);
 
         view systemInterfaces {
             expose uavSystem;

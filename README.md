@@ -47,38 +47,24 @@ library (see below). The snippets below are
 shortened: the full files are in [`model/`](model/).
 
 `model/definitions.sysml` holds the shared part template and the component
-definitions. Every part inherits `UavPart`'s representation, so every page gets
-the same name, doc, metadata, value and figure sections:
+parts. None of them writes page text of its own: each is annotated `#adoc`, so
+its page is the library's `AdocPart` skeleton — the element's name and doc, a
+table of its attributes and values, its members and its interfaces. The parts
+are `abstract` usages, and a concrete part subsets the one it refines;
+subsetting carries the attributes, ports and skeleton along:
 
 ```sysml
 package UavDefinitions {
     private import ScalarValues::*;
     private import SI::*;
+    private import Adoc::*;
 
-    part def <up> UavPart {
-        rep language "asciidoc"
-        /*
-        = sysml-name:[]
-
-        sysml-doc::[]
-
-        == Properties
-
-        [cols="1,1"]
-        |===
-        |mass | sysml-value:mass[]
-        |power | sysml-value:power[]
-        |===
-
-        == Figure
-
-        sysml-fig::[]
-        */
+    abstract #adoc part <up> UavPart : Adoc::AdocPart {
         attribute mass : ISQ::MassValue default 0.1 [kg];
         attribute power : ISQ::PowerValue default 0 [W];
     }
 
-    part def Battery :> UavPart {
+    abstract #adoc part Battery :> UavPart {
         doc /*
         The flight battery stores the energy for the electric motor and the
         avionics.
@@ -91,6 +77,10 @@ package UavDefinitions {
 }
 ```
 
+`UavPart` names `AdocPart` explicitly because this OpenSysML build does not
+export the annotation's implied specialization for a definition or a typed
+usage (AGENTS.md §13, 20); the `#adoc` keyword still marks every part.
+
 `model/uavkinds.sysml` defines the general air vehicle the system specialises:
 
 ```sysml
@@ -98,8 +88,9 @@ package UavKinds {
     private import ScalarValues::*;
     private import SI::*;
     private import UavDefinitions::*;
+    private import Adoc::*;
 
-    part <U> uav : UavDefinitions::UavPart {
+    #adoc part <U> uav :> UavDefinitions::UavPart {
         attribute :>> mass = 50 [kg];
         attribute cruiseSpeed : ISQ::SpeedValue default 25 [m/s];
         attribute endurance : ISQ::DurationValue default 90 [min];
@@ -120,46 +111,42 @@ package System {
     private import UavDefinitions::*;
     private import Views::*;
     private import StandardViewDefinitions::*;
+    private import Adoc::*;
 
-    part uavSystem {
-        part uav :> UavKinds::uav {
+    #adoc part <us> uavSystem {
+        #adoc part <U1> uav :> UavKinds::uav {
             // fuselage, wing, tail, landing gear, motor, propeller,
             // flightController, imu, gps, payloadBay ...
-            part battery : Battery { port :>> powerOut : UavLinks::PowerPort; }
-            part powerDistribution : PowerDistribution {
+            #adoc part battery :> Battery { port :>> powerOut : UavLinks::PowerPort; }
+            #adoc part powerDistribution :> PowerDistribution {
                 port :>> battery : UavLinks::PowerPort;
                 port :>> bec : UavLinks::PowerPort;
                 port :>> motorController : UavLinks::PowerPort;
             }
-            part bec : Bec {
+            #adoc part bec :> Bec {
                 port :>> powerIn : UavLinks::PowerPort;
                 port :>> flightController : UavLinks::PowerPort;
             }
-            part motorController : MotorController {
+            #adoc part motorController :> MotorController {
                 port :>> powerIn : UavLinks::PowerPort;
                 port :>> motor : UavLinks::PowerPort;
             }
-            part canBus : CanBus {
-                port :>> flightController : UavLinks::CanPort;
-                port :>> motorController : UavLinks::CanPort;
-            }
-            part payloadRadio : Payloads::PayloadRadio {
+            #adoc part payloadRadio :> Payloads::PayloadRadio {
                 port :>> rf : UavLinks::RfPort;
                 port :>> data : Payloads::DataPort;
             }
-            part commandAntenna : Antenna { port :>> rf : UavLinks::RfPort; }
-            part dataAntenna : Antenna { port :>> rf : UavLinks::RfPort; }
+            #adoc part commandAntenna :> Antenna { port :>> rf : UavLinks::RfPort; }
+            #adoc part dataAntenna :> Antenna { port :>> rf : UavLinks::RfPort; }
 
-            interface batteryPower connect (battery.powerOut, powerDistribution.battery);
-            interface becPower connect (powerDistribution.bec, bec.powerIn);
-            interface motorControllerPower connect (powerDistribution.motorController, motorController.powerIn);
-            interface motorPower connect (motorController.motor, motor.powerIn);
-            interface flightControllerCan connect (canBus.flightController, flightController.can);
-            interface payloadRfLink connect (payloadRadio.rf, dataAntenna.rf);
+            #adoc interface batteryPower connect (battery.powerOut, powerDistribution.battery);
+            #adoc interface becPower connect (powerDistribution.bec, bec.powerIn);
+            #adoc interface motorControllerPower connect (powerDistribution.motorController, motorController.powerIn);
+            #adoc interface motorPower connect (motorController.motor, motor.powerIn);
+            #adoc interface payloadRfLink connect (payloadRadio.rf, dataAntenna.rf);
         }
-        part remoteControl {
-            part commandReceiver : CommandReceiver { port :>> rf : UavLinks::RfPort; }
-            part dataReceiver : DataReceiver { port :>> rf : UavLinks::RfPort; }
+        #adoc part <RC> remoteControl {
+            #adoc part commandReceiver :> CommandReceiver { port :>> rf : UavLinks::RfPort; }
+            #adoc part dataReceiver :> DataReceiver { port :>> rf : UavLinks::RfPort; }
         }
         interface commandLink connect (uav.commandAntenna.rf, remoteControl.commandReceiver.rf);
         interface dataLink connect (uav.dataAntenna.rf, remoteControl.dataReceiver.rf);
@@ -179,18 +166,20 @@ definitions).
 
 `model/libraries/Adoc.sysml` is the `#adoc` documentation library: writing
 `#adoc` on a part, action, requirement or interface annotates it with the
-library's `AdocMetadata` metadata definition, whose base type makes the
-element specialize the library's abstract definition of its kind — and
-inherit that definition's asciidoc page skeleton, so an annotated element's
-page documents itself without the model writing any representation:
+library's `AdocMetadata` metadata definition, and the annotation's base type
+makes the element specialize the library's abstract definition of its kind —
+or, for a usage, subset the plural feature typed by it — and inherit that
+definition's asciidoc page skeleton, so an annotated element's page documents
+itself without the model writing any representation:
 
 ```sysml
-#adoc part def Battery :> Part;
-#adoc part powerPack : Battery;   // powerPack's page shows the skeleton
+#adoc part powerPack;              // the annotation alone gives it the skeleton
+#adoc part battery :> powerPack;   // and subsetting passes it on
 ```
 
-The example uses it: the UAV's power and payload interfaces, and its three
-requirements, are documented with `#adoc` alone.
+The example uses it: every part, interface and requirement in `model/` is
+annotated `#adoc`; only `uavSystem` and `uav` add a bespoke representation of
+their own on top.
 
 Run it and open the result:
 
@@ -206,26 +195,27 @@ You get 75 pages, one per documented element plus the empty package ancestors,
 arranged as the model's containment tree:
 
 - `site/UavDefinitions/UavPart/index.html`, titled "UavPart (up)": the
-  definition whose representation every part inherits.
+  abstract part template whose `AdocPart` skeleton every part inherits.
 - `site/System/uavSystem/uav/becPower/index.html`: a power interface
   documented by `#adoc` alone — the library's interface skeleton, its two
   ends linked to their pages.
 - `site/System/flightEndurance/index.html`: a requirement documented by
   `#adoc`: the skeleton composed of the requirement macros — satisfied by
   `uav`, the `calmAir` assumption, and `missionDistance` derived from it.
-- `site/UavDefinitions/Battery/index.html`: the battery definition with its
+- `site/UavDefinitions/Battery/index.html`: the battery part with its
   electrical data, and `site/System/uavSystem/uav/battery/index.html`: the
-  same representation filled in for the part, with its metadata bindings.
+  system's battery, the same skeleton with the values filled in (mass 8 kg,
+  capacity 22 A*h, voltage 50.4 V).
 - `site/System/uavSystem/uav/index.html`, titled "uav (U1)": the air vehicle.
-  It shows its own representation first (including the 16 internal interfaces
-  and an avionics diagram), then the inherited `UavKinds::uav` flight data,
-  then the inherited `UavPart` template; the values speak about the air
+  It shows its own representation first — the flight data, its 12 internal
+  interfaces and an avionics diagram — then the inherited `AdocPart` skeleton:
+  its properties, members and interfaces. The values speak about the air
   vehicle: mass 50 kg, range 135000 m.
 - `site/System/uavSystem/uav/wing/index.html`, titled "wing (W)": span 5 m,
   area 1.5 m², mean chord 0.3 m, aspect ratio 16.7, and the composite
   `size` value as `[composite]` with a warning.
-- `site/System/uavSystem/uav/canBus/index.html`: the CAN bus and its five
-  connections to the flight controller, IMU, GPS, payload radio and motor
+- `site/System/uavSystem/uav/canBusLink/index.html`: the CAN bus interface and
+  its five ends: the flight controller, IMU, GPS, payload radio and motor
   controller.
 - `site/System/uavSystem/uav/powerDistribution/index.html`,
   `.../bec/index.html` and `.../motorController/index.html`: the power line,
@@ -239,10 +229,10 @@ arranged as the model's containment tree:
   metadata table, its three interfaces, its system diagram and its parts
   table.
 
-`sysml-fig` needs a part with an owned port, or an interface. A part without
-ports leaves a placeholder and logs a warning; the run still succeeds. The
-`UavPart` template, the airframe parts, the propeller and the UAV itself are
-in that group, so the example shows both the figure and the failure mode.
+`sysml-fig` needs an interface, or a part with an owned port. The part pages
+in the example no longer ask for a figure — their skeleton is the library's —
+and only the four interface pages draw one. A part without ports that does ask
+for a figure leaves a placeholder and logs a warning; the run still succeeds.
 
 ### Example output
 
@@ -250,26 +240,27 @@ in that group, so the example shows both the figure and the failure mode.
 [`model/`](model/), committed so you can look before building anything:
 
 - [landing page](docs/example/index.html)
-- [UavPart](docs/example/UavDefinitions/UavPart/index.html): the definition
-  whose representation every part inherits
+- [UavPart](docs/example/UavDefinitions/UavPart/index.html): the abstract part
+  whose skeleton every part inherits
 - [uavSystem](docs/example/System/uavSystem/index.html): the whole system,
   with both views
-- [uav](docs/example/System/uavSystem/uav/index.html): three representations,
-  own first, with its 16 internal interfaces and avionics diagram
+- [uav](docs/example/System/uavSystem/uav/index.html): its own representation
+  first, then the inherited skeleton, with its 12 internal interfaces and
+  avionics diagram
 - [wing](docs/example/System/uavSystem/uav/wing/index.html): the geometry and
   the composite `size`
 - [battery](docs/example/System/uavSystem/uav/battery/index.html): the
-  inherited technical data and metadata
+  skeleton with the battery's technical data
 - [commandLink](docs/example/System/uavSystem/commandLink/index.html): the
   interface figure
-- [canBus](docs/example/System/uavSystem/uav/canBus/index.html): the CAN bus
-  and its five connections
+- [canBusLink](docs/example/System/uavSystem/uav/canBusLink/index.html): the
+  CAN bus and its five ends
 - [powerDistribution](docs/example/System/uavSystem/uav/powerDistribution/index.html):
   the power line, with the BEC and the motor controller
 - [payloadRadio](docs/example/System/uavSystem/uav/payloadRadio/index.html):
   the payload radio and its four links
 - [CameraPayload](docs/example/Payloads/CameraPayload/index.html): a payload
-  definition specialising the generic one
+  part specialising the generic one
 
 Open them from a clone in a browser (`xdg-open docs/example/index.html`): a
 repository browser such as GitHub shows HTML files as source, not as pages.
@@ -390,8 +381,7 @@ site/
 │   ├── Battery/index.html          page of UavDefinitions::Battery
 │   ├── PowerDistribution/index.html
 │   ├── Bec/index.html
-│   ├── MotorController/index.html
-│   └── CanBus/index.html
+│   └── MotorController/index.html
 ├── UavKinds/
 │   ├── index.html                  page of UavKinds
 │   └── uav/index.html              page of UavKinds::uav
@@ -406,7 +396,7 @@ site/
 │       ├── uav/
 │       │   ├── index.html          page of System::uavSystem::uav
 │       │   ├── wing/index.html     page of ...::uav::wing
-│       │   ├── canBus/index.html
+│       │   ├── canBusLink/index.html
 │       │   ├── powerDistribution/index.html
 │       │   ├── bec/index.html
 │       │   ├── motorController/index.html
@@ -651,14 +641,13 @@ sysml-publish -api ADDR [-config FILE] [-model DIR] [-out DIR] [-v] [-log-format
 | `-dot CMD` | `dot` from `PATH` | Graphviz's `dot` command, which lays out the diagrams `sysml-view` shows; a diagram needs it, a table view needs no program |
 
 Everything the tool reports goes to stderr as log records (here for the UAV
-model, with the composite warning and one of the figure warnings):
+model, with the composite warning):
 
 ```
-level=INFO msg="model loaded" folder=model files=6 elements=433 warnings=0 duration=3.224110373s
+level=INFO msg="model loaded" folder=model files=6 elements=465 warnings=0 duration=1.183030729s
 level=INFO msg="page written" element=System::uavSystem::uav::wing empty=false path=docs/example/System/uavSystem/uav/wing/index.html
-level=WARN msg="model/system.sysml:119: System::uavSystem::uav::wing: sysml-value:size[]: size is composite; shown as [composite]"
-level=WARN msg="model/definitions.sysml:66: UavDefinitions::UavPart: sysml-fig::[]: has no ports; a figure needs at least one"
-level=INFO msg="site published" pages=75 landing=docs/example/index.html duration=52.88812304s
+level=WARN msg="model/libraries/Adoc.sysml:52: System::uavSystem::uav::wing: sysml-value-table::[]: size is composite; shown as [composite]"
+level=INFO msg="site published" pages=75 landing=docs/example/index.html duration=53.126944683s
 ```
 
 Exit status:
@@ -693,8 +682,9 @@ Exit status:
   location=model/parts.sysml:7`);
 - a representation in another language than AsciiDoc;
 - an unnamed element with a page;
-- a `sysml-value` whose attribute is composite (made of attributes of its
-  own), shown as `[composite]`; one warning per page and macro;
+- a `sysml-value` or a `sysml-value-table` row whose attribute is composite
+  (made of attributes of its own), shown as `[composite]`; one warning per
+  page and macro;
 - a `sysml-fig` target that is a part without an owned port, shown as a
   placeholder; one warning per page and macro;
 - a model with no documented elements at all: only the landing page is

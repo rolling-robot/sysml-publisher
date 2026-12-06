@@ -1157,8 +1157,12 @@ re-checked since; the workarounds still pass the tests.
     the definition binds, a definition subclassifies its type
     (`internal/semantic/semantics/metadata.go`). `ElementProperties` of an
     annotated **usage** shows nothing new (`ownedSpecialization` stays
-    empty), but the derived `type` carries the base (`Adoc::AdocPart`), so
-    `Model.Generals` reads it there. An annotated **definition**'s implied
+    empty), but the derived `type` carries the base (`Adoc::AdocPart`) when
+    the usage has **no written type**, so `Model.Generals` reads it there. A
+    usage with a written type or a subsetting (`#adoc part wing :> UavPart`)
+    answers only that type, so the base is lost; the example model types its
+    template `UavPart : Adoc::AdocPart` explicitly to carry the skeleton to
+    the parts that subset it. An annotated **definition**'s implied
     subclassification is visible in no read: `type`, `ownedSpecialization`
     and `general` are all empty, so `#adoc part def PD;` keeps no
     representation and gets no page until the export answers it.

@@ -4,6 +4,7 @@ package UavDefinitions {
     private import MeasurementReferences::*;
     private import SIPrefixes::*;
     private import UavLinks::*;
+    private import Adoc::*;
 
     attribute <MHz> megahertz : FrequencyUnit {
         :>> unitConversion: ConversionByPrefix {
@@ -36,59 +37,21 @@ package UavDefinitions {
         flyingWing;
     }
 
-    part def <up> UavPart {
-        rep language "asciidoc"
-        /*
-        = sysml-name:[]
-
-        sysml-doc::[]
-
-        sysml-metadata-table::PartMetadata[]
-
-        == Properties
-
-        [cols="1,1"]
-        |===
-        |mass | sysml-value:mass[]
-        |power | sysml-value:power[]
-        |===
-
-        == Members
-
-        sysml-member-list::[filter="@SysML::PartUsage"]
-
-        == Interfaces
-
-        sysml-ifaces::[]
-
-        == Figure
-
-        sysml-fig::[]
-        */
+    /* The common part definition. It specializes AdocPart explicitly: in
+     * this OpenSysML build the #adoc annotation's implied subclassification
+     * of AdocPart is not exported for a definition or for a typed usage
+     * (AGENTS.md §13, 20), so only an explicit specialization carries the
+     * adoc skeleton to the definitions and parts below. The #adoc keyword
+     * still marks every part, and gives an untyped usage the skeleton. */
+    abstract #adoc part <up> UavPart : Adoc::AdocPart {
         attribute mass : ISQ::MassValue default 0.1 [kg];
         attribute power : ISQ::PowerValue default 0 [W];
     }
 
-    part def Battery :> UavPart {
+    abstract #adoc part Battery :> UavPart {
         doc /*
         The flight battery stores the energy for the electric motor and the
         avionics. It is a twelve-cell lithium polymer pack.
-        */
-        rep language "asciidoc"
-        /*
-        == Technical data
-
-        [cols="1,1"]
-        |===
-        |capacity | sysml-value:capacity[]
-        |voltage | sysml-value:voltage[]
-        |energy | sysml-value:energy[]
-        |maximum current | sysml-value:maxCurrent[]
-        |specific energy | sysml-value:specificEnergy[]
-        |cells | sysml-value:cells[]
-        |chemistry | sysml-value:chemistry[]
-        |rechargeable | sysml-value:rechargeable[]
-        |===
         */
         attribute :>> mass = 8 [kg];
         attribute capacity : ISQ::ElectricChargeValue default 22 [A*h];
@@ -102,22 +65,11 @@ package UavDefinitions {
         port powerOut : PowerPort;
     }
 
-    part def PowerDistribution :> UavPart {
+    abstract #adoc part PowerDistribution :> UavPart {
         doc /*
         The power line: it takes the battery's main current and splits it to
         the BEC, which feeds the avionics and the payload, and to the motor
         controller.
-        */
-        rep language "asciidoc"
-        /*
-        == Technical data
-
-        [cols="1,1"]
-        |===
-        |maximum current | sysml-value:maxCurrent[]
-        |channels | sysml-value:channels[]
-        |fuse rating | sysml-value:fuseRating[]
-        |===
         */
         attribute :>> mass = 0.4 [kg];
         attribute :>> power = 0.5 [W];
@@ -129,21 +81,10 @@ package UavDefinitions {
         port motorController : PowerPort;
     }
 
-    part def Bec :> UavPart {
+    abstract #adoc part Bec :> UavPart {
         doc /*
         The battery eliminator circuit regulates the battery voltage down to
         the 5 V the avionics and the payload need.
-        */
-        rep language "asciidoc"
-        /*
-        == Technical data
-
-        [cols="1,1"]
-        |===
-        |output voltage | sysml-value:outputVoltage[]
-        |maximum current | sysml-value:maxCurrent[]
-        |efficiency | sysml-value:efficiency[]
-        |===
         */
         attribute :>> mass = 0.2 [kg];
         attribute :>> power = 1 [W];
@@ -158,21 +99,10 @@ package UavDefinitions {
         port payload : PowerPort;
     }
 
-    part def MotorController :> UavPart {
+    abstract #adoc part MotorController :> UavPart {
         doc /*
         The motor controller turns the flight controller's commands into the
         three-phase current that drives the motor.
-        */
-        rep language "asciidoc"
-        /*
-        == Technical data
-
-        [cols="1,1"]
-        |===
-        |maximum current | sysml-value:maxCurrent[]
-        |continuous current | sysml-value:continuousCurrent[]
-        |voltage | sysml-value:voltage[]
-        |===
         */
         attribute :>> mass = 0.9 [kg];
         attribute :>> power = 2 [W];
@@ -184,21 +114,10 @@ package UavDefinitions {
         port can : CanPort;
     }
 
-    part def Motor :> UavPart {
+    abstract #adoc part Motor :> UavPart {
         doc /*
         The brushless electric motor drives the propeller through the speed
         controller that the flight controller commands.
-        */
-        rep language "asciidoc"
-        /*
-        == Technical data
-
-        [cols="1,1"]
-        |===
-        |torque | sysml-value:torque[]
-        |motor constant | sysml-value:kv[]
-        |efficiency | sysml-value:efficiency[]
-        |===
         */
         attribute :>> mass = 2.5 [kg];
         attribute :>> power = 4 [kW];
@@ -208,22 +127,10 @@ package UavDefinitions {
         port powerIn : PowerPort;
     }
 
-    part def Propeller :> UavPart {
+    abstract #adoc part Propeller :> UavPart {
         doc /*
         The two-blade folding propeller converts the motor's torque into
         thrust.
-        */
-        rep language "asciidoc"
-        /*
-        == Technical data
-
-        [cols="1,1"]
-        |===
-        |diameter | sysml-value:diameter[]
-        |pitch | sysml-value:pitch[]
-        |static thrust | sysml-value:staticThrust[]
-        |blades | sysml-value:blades[]
-        |===
         */
         attribute :>> mass = 0.4 [kg];
         attribute diameter : ISQ::LengthValue default 610 [mm];
@@ -232,21 +139,10 @@ package UavDefinitions {
         attribute blades : Integer default 2;
     }
 
-    part def FlightController :> UavPart {
+    abstract #adoc part FlightController :> UavPart {
         doc /*
         The flight controller runs the attitude and navigation loops and
         commands the motor and the control surfaces.
-        */
-        rep language "asciidoc"
-        /*
-        == Technical data
-
-        [cols="1,1"]
-        |===
-        |update rate | sysml-value:updateRate[]
-        |processor | sysml-value:processor[]
-        |firmware | sysml-value:firmware[]
-        |===
         */
         attribute :>> mass = 0.15 [kg];
         attribute :>> power = 5 [W];
@@ -257,21 +153,10 @@ package UavDefinitions {
         port powerIn : PowerPort;
     }
 
-    part def Imu :> UavPart {
+    abstract #adoc part Imu :> UavPart {
         doc /*
         The inertial measurement unit supplies angular rates and
         accelerations to the flight controller.
-        */
-        rep language "asciidoc"
-        /*
-        == Technical data
-
-        [cols="1,1"]
-        |===
-        |sample rate | sysml-value:sampleRate[]
-        |gyro range | sysml-value:gyroRange[]
-        |calibrated | sysml-value:calibrated[]
-        |===
         */
         attribute :>> mass = 0.03 [kg];
         attribute :>> power = 0.2 [W];
@@ -282,21 +167,10 @@ package UavDefinitions {
         port powerIn : PowerPort;
     }
 
-    part def Gps :> UavPart {
+    abstract #adoc part Gps :> UavPart {
         doc /*
         The GPS receiver gives the position and time the navigation loops
         need.
-        */
-        rep language "asciidoc"
-        /*
-        == Technical data
-
-        [cols="1,1"]
-        |===
-        |update rate | sysml-value:updateRate[]
-        |accuracy | sysml-value:accuracy[]
-        |constellations | sysml-value:constellations[]
-        |===
         */
         attribute :>> mass = 0.08 [kg];
         attribute :>> power = 0.5 [W];
@@ -307,21 +181,10 @@ package UavDefinitions {
         port powerIn : PowerPort;
     }
 
-    part def Antenna :> UavPart {
+    abstract #adoc part Antenna :> UavPart {
         doc /*
         A small omnidirectional antenna for one of the radio links. The
         command link and the data link each use one.
-        */
-        rep language "asciidoc"
-        /*
-        == Technical data
-
-        [cols="1,1"]
-        |===
-        |frequency | sysml-value:frequency[]
-        |gain | sysml-value:gain[]
-        |connector | sysml-value:connector[]
-        |===
         */
         attribute :>> mass default 0.1 [kg];
         attribute frequency : ISQ::FrequencyValue default 2400 [MHz];
@@ -330,20 +193,10 @@ package UavDefinitions {
         port rf : RfPort;
     }
 
-    part def CommandReceiver :> UavPart {
+    abstract #adoc part CommandReceiver :> UavPart {
         doc /*
         The command receiver on the ground station turns the pilot's inputs
         into a control stream for the flight controller.
-        */
-        rep language "asciidoc"
-        /*
-        == Technical data
-
-        [cols="1,1"]
-        |===
-        |frequency | sysml-value:frequency[]
-        |sensitivity | sysml-value:sensitivity[]
-        |===
         */
         attribute :>> mass = 0.2 [kg];
         attribute :>> power = 1 [W];
@@ -352,21 +205,10 @@ package UavDefinitions {
         port rf : RfPort;
     }
 
-    part def DataReceiver :> UavPart {
+    abstract #adoc part DataReceiver :> UavPart {
         doc /*
         The data receiver carries the telemetry and payload downlink between
         the UAV and the ground station.
-        */
-        rep language "asciidoc"
-        /*
-        == Technical data
-
-        [cols="1,1"]
-        |===
-        |frequency | sysml-value:frequency[]
-        |sensitivity | sysml-value:sensitivity[]
-        |data rate | sysml-value:dataRate[]
-        |===
         */
         attribute :>> mass = 0.3 [kg];
         attribute :>> power = 2 [W];
@@ -376,21 +218,10 @@ package UavDefinitions {
         port rf : RfPort;
     }
 
-    part def Operator :> UavPart {
+    abstract #adoc part Operator :> UavPart {
         doc /*
         The human operator flies the UAV from the ground station and monitors
         the payload.
-        */
-        rep language "asciidoc"
-        /*
-        == Technical data
-
-        [cols="1,1"]
-        |===
-        |role | sysml-value:role[]
-        |certified | sysml-value:certified[]
-        |flight hours | sysml-value:flightHours[]
-        |===
         */
         attribute :>> mass = 80 [kg];
         attribute role : String default "pilot";
