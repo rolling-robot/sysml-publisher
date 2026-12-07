@@ -1,5 +1,6 @@
-// sysml-rep:[<element>][<language>] (MC-16): the body of an element's own
-// textual representation in a language, read as inline AsciiDoc.
+// sysml-rep:[<element>][<language>] (MC-16): the body of an element's
+// textual representation in a language — its own, or the nearest one it
+// inherits — read as inline AsciiDoc.
 //
 // On R::Engine's page:
 //   sysml-rep:[python]         power = torque * speed
@@ -15,13 +16,21 @@
 //                              self.mass &gt; 0 and a &lt; b
 //   sysml-rep:R::Other[OCL]    the same, by qualified name
 // On R::e's page (e : Engine):
+//   sysml-rep:[python]         e owns none, so the nearest inherited one,
+//                              Engine's: power = torque * speed
+//   sysml-rep:[LATEX]          both of Engine's latex representations
+//   sysml-rep:[sayname]        the sysml-name inside names the element the
+//                              body is shown for, e: Named: e
 //   sysml-rep:E[python]        Engine by its short name: power = torque * speed
 //   sysml-rep:E[sayname]       the sysml-name inside names the body's
 //                              element, Engine, not this page's e:
 //                              Named: Engine
-//   sysml-rep:[python]         error: e has no python representation of its
-//                              own (inherited ones do not count)
-// Errors: sysml-rep:Other[] (no language), sysml-rep:Nothing[ocl].
+// On R::Engine's page (m : MidRep :> BaseRep, n : NearRep :> BaseRep):
+//   sysml-rep:m[chain]         mid — the nearest inherited one, not base
+//   sysml-rep:n[chain]         base — NearRep has no chain, so the walk
+//                              reaches BaseRep
+// Errors: sysml-rep:Other[] (no language), sysml-rep:Nothing[ocl],
+//   sysml-rep:[ocl] on R::e (no representation own or inherited).
 //
 // sysml-rep::[<element>][<language>] (MC-27): the same representations,
 // each parsed as AsciiDoc into an open block of role sysml-rep.
@@ -38,8 +47,13 @@
 //   sysml-rep::Manual[adoc]   Manual's representations; the sysml-name
 //                             inside describes the body's element, so
 //                             "The torque is Manual's own." unlinked
+// On R::e's page:
+//   sysml-rep::[adoc]      Engine's adoc body, the nearest inherited one,
+//                          parsed; the sysml-rep:[md] inside shows Engine's
+//                          md body for e: "The engine. Marked: bold and em
+//                          and a < b."
 // Errors: sysml-rep::Engine[] (no language), sysml-rep::Engine[ocl]
-// (no representation in it), sysml-rep::Nothing[adoc].
+// (no representation own or inherited), sysml-rep::Nothing[adoc].
 // sysml-doc::Other[] on any page: Other's doc, parsed; the sysml-name
 // inside describes the element the docs belong to, Other: Named: Other.
 package R {
@@ -60,6 +74,24 @@ package R {
             /* Named: sysml-name:[] */
     }
     part e : Engine;
+
+    // The nearest inherited representation: m reaches MidRep before
+    // BaseRep, n finds NearRep without a "chain" and walks on to BaseRep.
+    part def BaseRep {
+        rep language "chain"
+            /* base */
+    }
+    part def MidRep :> BaseRep {
+        rep language "chain"
+            /* mid */
+    }
+    part def NearRep :> BaseRep {
+        rep language "other"
+            /* other */
+    }
+    part m : MidRep;
+    part n : NearRep;
+
     part def Other {
         rep language "ocl"
             /* self.mass > 0 and a < b */

@@ -381,34 +381,42 @@ Rules every AsciiDoc macro of the tool follows; AM-1 is the first macro.
   the same step, the name is ambiguous.
 - MC-16 :: The inline macro =sysml-rep:[<element>][<language>]= shall be
   replaced by the body of the textual representation in =<language>= that
-  the element owns: the macro's element without a target, else the element
+  the element owns, or, when it owns none in that language, the nearest one
+  it inherits: the macro's element without a target, else the element
   the target names, read as for =sysml-name= (MC-8, MC-15). The language is
   compared in any letter case; several representations in it are joined in
-  declaration order. The body is read as inline AsciiDoc: the inline
-  substitutions (special characters, quotes, attributes, replacements,
-  macros, post-replacements) are applied to it before it is inserted, so
-  its markup — bold, monospace, links, the =sysml-*= inline macros — is
-  processed, and its literal text stays escaped. The =sysml-*= macros in
-  the body shall describe the element the body belongs to (the target, or
-  the macro's element without one), as the body carries its element; a
-  macro without a target names that element, and a relative target is read
-  from it, and the macro's links lead from the page's element (MC-18).
+  declaration order. Own representations come first; none in the language,
+  those of the element's specializations, breadth first, nearest first,
+  each element once, the first reached element with one in the language
+  giving its bodies — the walk PG-7 shows inherited representations with
+  and the list macros' =rep= attribute reads (MC-33). The body is read as
+  inline AsciiDoc: the inline substitutions (special characters, quotes,
+  attributes, replacements, macros, post-replacements) are applied to it
+  before it is inserted, so its markup — bold, monospace, links, the
+  =sysml-*= inline macros — is processed, and its literal text stays
+  escaped. The =sysml-*= macros in the body shall describe the element the
+  body is shown for (the target, or the macro's element without one), as
+  the body carries its element — not the element that owns an inherited
+  representation; a macro without a target names that element, and a
+  relative target is read from it, and the macro's links lead from the
+  page's element (MC-18).
   Block markup in it (a heading, a list) is not parsed; the block
-  form (MC-27) reads whole blocks. Inherited representations do not
-  count. A missing language, or an element without a representation in it,
-  shall fail the macro (MC-19).
+  form (MC-27) reads whole blocks. A missing language, or an element
+  without a representation in it, own or inherited, shall fail the macro
+  (MC-19).
 - MC-27 :: The block macro =sysml-rep::[<element>][<language>]= shall be
   replaced by the body of the textual representation in =<language>= that
-  the element owns, read as MC-16 reads it (the macro's element without a
+  the element owns, or, when it owns none in that language, the nearest one
+  it inherits, read as MC-16 reads it (the macro's element without a
   target, else the element the target names, MC-15; the language compared
-  in any letter case; several representations in declaration order;
-  inherited ones do not count), each body parsed as AsciiDoc into an open
-  block in declaration order; the =sysml-*= macros in the bodies shall
-  describe the element the bodies belong to, as MC-16 has it, their links
-  leading from the page's element (MC-18). This is the
-  second reading of model text as AsciiDoc, with =sysml-doc= (MC-10). A
-  missing language, or an element without a representation in it, shall
-  fail the macro (MC-19).
+  in any letter case; several representations in declaration order; own
+  ones first, else the nearest inherited, MC-16's walk), each body parsed
+  as AsciiDoc into an open block in declaration order; the =sysml-*= macros
+  in the bodies shall describe the element the bodies are shown for, as
+  MC-16 has it, their links leading from the page's element (MC-18). This
+  is the second reading of model text as AsciiDoc, with =sysml-doc=
+  (MC-10). A missing language, or an element without a representation in
+  it, own or inherited, shall fail the macro (MC-19).
 
 - MC-17 :: The block macro =sysml-iface-ends::[<element>][]= shall be
   replaced by a bullet list of the ends of an interface or connection: the

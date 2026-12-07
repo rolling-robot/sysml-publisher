@@ -32,6 +32,11 @@ func TestRep(t *testing.T) {
 		{"another element, the < and > escaped as source", "R/Engine", "sysml-rep:Other[ocl]", "self.mass &gt; 0 and a &lt; b"},
 		{"qualified name", "R/Engine", "sysml-rep:R::Other[OCL]", "self.mass &gt; 0 and a &lt; b"},
 		{"short name, from a usage's page", "R/e", "sysml-rep:E[python]", "power = torque * speed"},
+		{"inherited representation when the element owns none", "R/e", "sysml-rep:[python]", "power = torque * speed"},
+		{"inherited representations joined in order", "R/e", "sysml-rep:[LATEX]", "P = \\tau \\omega\n\\omega = 2 \\pi n"},
+		{"an inherited body names the element it is shown for", "R/e", "sysml-rep:[sayname]", "Named: e"},
+		{"the nearest inherited representation, not a farther one", "R/Engine", "sysml-rep:m[chain]", "mid"},
+		{"the walk past an owner without the language", "R/Engine", "sysml-rep:n[chain]", "base"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -49,8 +54,8 @@ func TestRep(t *testing.T) {
 func TestRepErrors(t *testing.T) {
 	tr, ad := setupFixture(t, "rep")
 	cases := []struct{ name, page, src, want string }{
-		{"own representations only", "R/e", "sysml-rep:[python]",
-			`R::e: sysml-rep:[python]: R::e has no representation in language "python"`},
+		{"no representation own or inherited", "R/e", "sysml-rep:[ocl]",
+			`R::e: sysml-rep:[ocl]: R::e has no representation in language "ocl", own or inherited`},
 		{"no language", "R/Engine", "sysml-rep:Other[]",
 			"R::Engine: sysml-rep:Other[]: no language named; write sysml-rep:[<element>][<language>]"},
 		{"unknown element", "R/Engine", "sysml-rep:Nothing[ocl]",
@@ -117,6 +122,17 @@ func TestRepBlock(t *testing.T) {
 			t.Errorf("output %q does not contain %q", out, want)
 		}
 	})
+	t.Run("an inherited representation, macros see the usage", func(t *testing.T) {
+		out, err := ad.Convert("sysml-rep::[adoc]", &asciidoctor.Options{Attributes: Attributes(pageAt(t, tr, "R/e").ID)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		// e owns no adoc; Engine's adoc body is the nearest inherited one,
+		// and the sysml-rep:[md] in it reads Engine's md body for e too.
+		if want := `<p>The engine. Marked: <strong>bold</strong> and <em>em</em> and a &lt; b.</p>`; !strings.Contains(out, want) {
+			t.Errorf("output %q does not contain %q", out, want)
+		}
+	})
 }
 
 func TestRepBlockErrors(t *testing.T) {
@@ -125,7 +141,7 @@ func TestRepBlockErrors(t *testing.T) {
 		{"no language", "R/Engine", "sysml-rep::Engine[]",
 			"R::Engine: sysml-rep::Engine[]: no language named; write sysml-rep::[<element>][<language>]"},
 		{"no representation in the language", "R/Engine", "sysml-rep::Engine[ocl]",
-			`R::Engine: sysml-rep::Engine[ocl]: R::Engine has no representation in language "ocl"`},
+			`R::Engine: sysml-rep::Engine[ocl]: R::Engine has no representation in language "ocl", own or inherited`},
 		{"unknown element", "R/Engine", "sysml-rep::Nothing[adoc]",
 			`R::Engine: sysml-rep::Nothing[adoc]: the model has no element named "Nothing"`},
 	}

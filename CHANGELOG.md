@@ -46,6 +46,15 @@
   context element (`Call.Element` and `Call.Resolve` read the scope).
 
 ### Changed
+- `sysml-rep:` and `sysml-rep::` show the element's own representations in
+  the language, and, when it owns none in it, the nearest one it inherits
+  (MC-16, MC-27): its specializations' representations, breadth first,
+  nearest first, the first element with the language giving its bodies —
+  the walk pages show inherited representations with (PG-7) and the list
+  macros' `rep` attribute reads (MC-33). The `sysml-*` macros in an
+  inherited body describe the element the body is shown for (the usage),
+  not the element that owns it. Before, inherited representations did not
+  count and such a macro failed.
 - The block macro `sysml-members-list` is renamed `sysml-member-list`, and
   its list's role with it (`sysml-member-list`, for styling). The old name
   is not aliased: a model that still writes `sysml-members-list::[]` gets

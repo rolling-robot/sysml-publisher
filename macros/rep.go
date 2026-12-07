@@ -13,9 +13,10 @@ import (
 
 // Rep is the macro name of the inline macro sysml-rep:[<element>][<language>]
 // and the block macro sysml-rep::[<element>][<language>]: the body of the
-// textual representation in that language that the element owns. The inline
-// one inserts the body read as inline AsciiDoc, its markup processed
-// (MC-16); the block one parses each body as AsciiDoc blocks (MC-27).
+// textual representation in that language that the element owns, or, when it
+// owns none, the nearest one it inherits. The inline one inserts the body
+// read as inline AsciiDoc, its markup processed (MC-16); the block one
+// parses each body as AsciiDoc blocks (MC-27).
 const Rep = "sysml-rep"
 
 // RepRole is the role of the open block the block macro's parsed content is
@@ -60,11 +61,11 @@ func registerRep(g *asciidoctor.ExtensionGroup, e *env) {
 		})
 }
 
-// repBodies reads the language attribute and the bodies of the target's own
-// representations in it, joined in declaration order (MC-16's read, MC-27
-// and MC-16 alike). hint is the form's syntax in the no-language error. The
-// second answer is the element's id, whose body the macros in it describe;
-// the third is its name as read, for failure messages.
+// repBodies reads the language attribute and the bodies of the target's
+// representations in it, own ones first, else the nearest inherited
+// (MC-16's and MC-27's read). hint is the form's syntax in the no-language
+// error. The second answer is the element's id, whose body the macros in it
+// describe; the third is its name as read, for failure messages.
 func repBodies[P asciidoctor.Node](c call[P], e *env, hint string) ([]string, string, string, error) {
 	language := repLanguage(c.attrs)
 	if language == "" {
@@ -80,14 +81,55 @@ func repBodies[P asciidoctor.Node](c call[P], e *env, hint string) ([]string, st
 			return nil, "", "", err
 		}
 	}
-	bodies, err := ownReps(e, id, language)
+	bodies, err := elementReps(e, id, language)
 	if err != nil {
 		return nil, "", "", err
 	}
 	if len(bodies) == 0 {
-		return nil, "", "", fmt.Errorf("%s has no representation in language %q", name, language)
+		return nil, "", "", fmt.Errorf("%s has no representation in language %q, own or inherited", name, language)
 	}
 	return bodies, id, name, nil
+}
+
+// elementReps are the bodies of the element's representations in the
+// language: its own, in declaration order; none, the nearest inherited
+// ones — its specializations breadth first, nearest first, each once, the
+// first reached element with one in the language giving its bodies (PG-7's
+// walk, as the list macros' rep attribute reads them, MC-33). OpenSysML
+// rejects specialization cycles; the visited set keeps the walk safe
+// regardless.
+func elementReps(e *env, id, language string) ([]string, error) {
+	bodies, err := ownReps(e, id, language)
+	if err != nil || len(bodies) > 0 {
+		return bodies, err
+	}
+	seen := map[string]bool{id: true}
+	frontier := []string{id}
+	for len(frontier) > 0 {
+		var next []string
+		for _, id := range frontier {
+			generals, err := e.m.Generals(e.ctx, id)
+			if err != nil {
+				return nil, err
+			}
+			for _, gen := range generals {
+				if seen[gen] {
+					continue
+				}
+				seen[gen] = true
+				bodies, err := ownReps(e, gen, language)
+				if err != nil {
+					return nil, err
+				}
+				if len(bodies) > 0 {
+					return bodies, nil
+				}
+				next = append(next, gen)
+			}
+		}
+		frontier = next
+	}
+	return nil, nil
 }
 
 // ownReps are the bodies of the element's own representations in the
@@ -190,43 +232,10 @@ func (r *repItems) warning() string {
 }
 
 // bodies are the element's representations in the language, own ones first;
-// none, the nearest inherited ones: its specializations breadth first,
-// nearest first, each once, the first reached element with one in the
-// language giving its bodies (PG-7's walk; Generals stops at library
-// elements without reading them, AGENTS §13, 13). OpenSysML rejects
-// specialization cycles; the visited set keeps the walk safe regardless.
+// none, the nearest inherited ones (elementReps, PG-7's walk; Generals stops
+// at library elements without reading them, AGENTS §13, 13).
 func (r *repItems) bodies(e *env, id string) ([]string, error) {
-	bodies, err := ownReps(e, id, r.language)
-	if err != nil || len(bodies) > 0 {
-		return bodies, err
-	}
-	seen := map[string]bool{id: true}
-	frontier := []string{id}
-	for len(frontier) > 0 {
-		var next []string
-		for _, id := range frontier {
-			generals, err := e.m.Generals(e.ctx, id)
-			if err != nil {
-				return nil, err
-			}
-			for _, gen := range generals {
-				if seen[gen] {
-					continue
-				}
-				seen[gen] = true
-				bodies, err := ownReps(e, gen, r.language)
-				if err != nil {
-					return nil, err
-				}
-				if len(bodies) > 0 {
-					return bodies, nil
-				}
-				next = append(next, gen)
-			}
-		}
-		frontier = next
-	}
-	return nil, nil
+	return elementReps(e, id, r.language)
 }
 
 // addItem is a list item of a list macro: the text, and, when it came from

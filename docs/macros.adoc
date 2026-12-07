@@ -150,20 +150,26 @@ a snippet of code.
 
 The language is compared in any letter case and may be quoted:
 `sysml-rep:["python"]`. If the element owns several representations in the
-language, they are joined in the order they are declared. Only the
-element's own representations count, not inherited ones.
+language, they are joined in the order they are declared. An element that
+owns none in the language shows the nearest one it inherits — its
+specializations' representations, nearest first, the first one with the
+language giving its bodies — the same fallback the `rep` attribute of the
+list macros has (<<rep-attribute>>). An inherited body's `sysml-*` macros
+describe the element it is shown for, the usage, not the element that owns
+the representation.
 
 The body is read as inline AsciiDoc: its markup — bold, monospace, links,
 and the other `sysml-*` inline macros — is processed before it is inserted,
 and its literal text stays escaped (a `<` shows as `<`). The `sysml-*`
-macros in the body describe the element the body belongs to — the target,
+macros in the body describe the element the body is shown for — the target,
 or the element the macro runs in the context of without one: a
 `sysml-name:[]` in it names that element, and a link it makes leads from
 the page the representation is shown on. It is one phrase: block markup in
 the body, a heading or a list,
 is not parsed — the block form <<sysml-rep block form>> reads whole blocks.
 
-A missing language, or an element without a representation in it, fails the macro (<<failures>>).
+A missing language, or an element without a representation in it, own or
+inherited, fails the macro (<<failures>>).
 
 Representations in other languages are still reported by the warning
 "skipped representation in language ...", since they get no page of their
@@ -205,9 +211,10 @@ content is put in a block with the role `sysml-rep`.
 
 The language is compared in any letter case and may be quoted. Several
 representations in the language are inserted in the order they are declared,
-in one block. Only the element's own representations count, not inherited
-ones. A missing language, or an element without a representation in it, fails
-the macro (<<failures>>).
+in one block. An element that owns none in the language shows the nearest
+one it inherits, as the inline form does. A missing language, or an element
+without a representation in it, own or inherited, fails the macro
+(<<failures>>).
 
 One markup caveat: a representation inserted this way is parsed as content
 blocks, not as a document, so a `=` section heading line does not become a
