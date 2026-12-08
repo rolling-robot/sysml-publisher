@@ -1,8 +1,10 @@
-// Fixture for the block macro sysml-catalog::[], which on a view's page
-// turns the view's expose + filter into a table: one row per element of the
-// exposed tree that carries the filter metadata. The macro takes no target
-// or attributes: the root and filter come solely from the page's view
-// (the user must not re-state them). The // notes give the expected table.
+// Fixture for the block macro sysml-catalog::[<view>][], which shows a
+// table of a view's exposed elements: one row per element of the exposed
+// tree that carries the filter metadata. The target names the view as
+// sysml-name names an element; without one the context element is the view.
+// The target view must be typed by the standard library's GridView, directly
+// or through a view definition specializing it. The // notes give the
+// expected table.
 package Catalog {
     private import ScalarValues::*;
     private import Views::*;
@@ -122,5 +124,41 @@ package Catalog {
             /* = sysml-name:[]
 
                sysml-catalog::[] */
+    }
+
+    // A view typed through a specializing view definition: its catalog is
+    // the same as protocolCatalog's, reached over the specialization
+    // (typedByGridView walks the generals).
+    view def GridViewSub :> GridView;
+
+    view subCatalog : GridViewSub {
+        rep language "asciidoc"
+            /* = sysml-name:[] */
+        expose Protocols::*;
+        filter @LogicalProtocolMetadata;
+    }
+
+    // A view typed by something other than GridView: the macro fails, with
+    // and without a target.
+    view def PlainCatalogView;
+
+    view otherCatalog : PlainCatalogView {
+        rep language "asciidoc"
+            /* = sysml-name:[] */
+        expose Protocols::*;
+        filter @LogicalProtocolMetadata;
+    }
+
+    // Several exposes: the rows are the union of all the exposed trees, in
+    // expose statement order, each element once — Protocols's direct
+    // members (tcp, udp), then the recursive expose of group (its root
+    // carries no metadata, inner does).
+    // Rows: tcp (1, alpha), udp ((no value), none), inner ((no value), beta).
+    view mixedCatalog : GridView {
+        rep language "asciidoc"
+            /* = sysml-name:[] */
+        expose Protocols::*;
+        expose Protocols::group::**;
+        filter @LogicalProtocolMetadata;
     }
 }

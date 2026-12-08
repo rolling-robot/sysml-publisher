@@ -49,7 +49,13 @@ var (
 // table as a header row and data rows; nil when the macro line was dropped.
 func catalogOf(t *testing.T, ad *asciidoctor.Asciidoctor, tr *tree.Tree, dir string) (header []string, rows [][]string) {
 	t.Helper()
-	out, err := ad.Convert("sysml-catalog::[]", &asciidoctor.Options{Attributes: Attributes(pageAt(t, tr, dir).ID)})
+	return catalogOfSrc(t, ad, tr, dir, "sysml-catalog::[]")
+}
+
+// catalogOfSrc converts src, a sysml-catalog call, on the page at dir.
+func catalogOfSrc(t *testing.T, ad *asciidoctor.Asciidoctor, tr *tree.Tree, dir, src string) (header []string, rows [][]string) {
+	t.Helper()
+	out, err := ad.Convert(src, &asciidoctor.Options{Attributes: Attributes(pageAt(t, tr, dir).ID)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -115,6 +121,17 @@ func TestCatalog(t *testing.T) {
 		},
 		// emptyCatalog: nothing exposed carries the metadata; line dropped.
 		"Catalog/emptyCatalog": {header: nil, rows: nil},
+		// mixedCatalog: three exposes — Protocols::* (tcp, udp), Empty::*
+		// (members without the metadata, no rows) and Protocols::group::**
+		// (inner) — unioned in statement order, each element once.
+		"Catalog/mixedCatalog": {
+			header: []string{"Name", "priority", "Description"},
+			rows: [][]string{
+				{"tcp", "1", "alpha"},
+				{"udp", "(no value)", "none"},
+				{"inner", "(no value)", "beta"},
+			},
+		},
 	}
 	for dir, want := range cases {
 		h, rows := catalogOf(t, ad, tr, dir)
@@ -153,6 +170,67 @@ func cellsContaining(out, want string) string {
 		}
 	}
 	return ""
+}
+
+// The target form: the view the target names is catalogued where the macro
+// is written, with the same table the view's page shows; a view typed by a
+// specializing view definition is a catalog too.
+func TestCatalogTarget(t *testing.T) {
+	tr, ad := setupCatalog(t)
+	want := struct {
+		header []string
+		rows   [][]string
+	}{
+		header: []string{"Name", "priority", "Description"},
+		rows: [][]string{
+			{"tcp", "1", "alpha"},
+			{"udp", "(no value)", "none"},
+		},
+	}
+	// protocolCatalog named from another page, by name and by qualified
+	// name; subCatalog typed through the specializing GridViewSub.
+	cases := []struct{ name, dir, src string }{
+		{"another page, by name", "Catalog/notAView", "sysml-catalog::protocolCatalog[]"},
+		{"another page, by qualified name", "Catalog/notAView", "sysml-catalog::Catalog::protocolCatalog[]"},
+		{"own page", "Catalog/protocolCatalog", "sysml-catalog::protocolCatalog[]"},
+		{"typed through a specializing definition", "Catalog/notAView", "sysml-catalog::subCatalog[]"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			h, rows := catalogOfSrc(t, ad, tr, c.dir, c.src)
+			if !reflect.DeepEqual(h, want.header) {
+				t.Errorf("header %v, want %v", h, want.header)
+			}
+			if !reflect.DeepEqual(rows, want.rows) {
+				t.Errorf("rows %v, want %v", rows, want.rows)
+			}
+		})
+	}
+}
+
+// The target's failure cases (MC-19): a name that is no view, an unknown
+// name and a view typed by something other than GridView each leave a
+// placeholder and a warning; so does the context element, when the page's
+// view is not typed by GridView.
+func TestCatalogTargetErrors(t *testing.T) {
+	tr, ad := setupCatalog(t)
+	notTyped := "the view Catalog::otherCatalog is not typed by " + gridViewDef +
+		"; a catalog is a GridView's exposed elements"
+	cases := []struct{ name, dir, src, want string }{
+		{"target names a part", "Catalog/notAView", "sysml-catalog::plain[]",
+			"Catalog::notAView: sysml-catalog::plain[]: Catalog::Protocols::plain is a PartUsage, not a view"},
+		{"target names no element", "Catalog/notAView", "sysml-catalog::nosuch[]",
+			`Catalog::notAView: sysml-catalog::nosuch[]: the model has no element named "nosuch"`},
+		{"target names a view GridView does not type", "Catalog/notAView", "sysml-catalog::otherCatalog[]",
+			"Catalog::notAView: sysml-catalog::otherCatalog[]: " + notTyped},
+		{"the page's view GridView does not type", "Catalog/otherCatalog", "sysml-catalog::[]",
+			"Catalog::otherCatalog: sysml-catalog::[]: " + notTyped},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			mustFail(t, ad, c.src, Attributes(pageAt(t, tr, c.dir).ID), c.want)
+		})
+	}
 }
 
 // The failure cases (MC-19): a page that is not a view, a view with no

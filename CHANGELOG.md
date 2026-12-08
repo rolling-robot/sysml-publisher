@@ -33,8 +33,19 @@
   and, in a list, the item. All eight list macros take the split; the
   macros in the title and the attached blocks describe the item's
   element, and links lead from the page the list is on.
+- `sysml-catalog` takes a target naming the view whose exposed elements the
+  table shows (`sysml-catalog::protocolCatalog[]`), read as `sysml-name`
+  reads an element (MC-15); without one the context element is the view, as
+  before. The target must be a view typed by the standard library's
+  `GridView`, directly or through a view definition specializing it; any
+  other element or view fails the macro with a warning, as does the
+  context element of a page whose view is not typed by `GridView`.
 
 ### Fixed
+- `sysml-catalog` uses every `expose` statement of its view: the rows are
+  the union of all the exposed trees, in statement order, each element
+  once. A view with several exposes previously showed only the last one's
+  elements.
 - A macro inside model text links from the page it is shown on. The body
   context of the change below made `sysml-name`, `sysml-short-name` and
   `sysml-qualified-name` compute their links from the element the text

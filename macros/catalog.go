@@ -14,23 +14,128 @@ import (
 	"github.com/rolling-robot/sysml-publisher/sysml"
 )
 
-// Catalog is the block macro sysml-catalog::[], replaced, on a view's page,
-// by a table of that view's exposed elements: one row per element of the
-// exposed tree that carries the view's filter metadata, with a Name column
-// and one column per metadata def attribute (MC-24). The macro takes no
-// target or attributes: the exposed root and the filter come solely from the
-// page's view element, so the user never re-states them.
+// Catalog is the block macro sysml-catalog::[<view>][], replaced by a table
+// of a view's exposed elements: one row per element of the exposed tree that
+// carries the view's filter metadata, with a Name column and one column per
+// metadata def attribute (MC-24). The target names the view as sysml-name
+// names an element (MC-15), the element whose context the macro runs in
+// without one; it must be a view typed by the standard library's GridView,
+// directly or through a view definition specializing it. The exposed root
+// and the filter come solely from the view element and its expose / filter,
+// so the user never re-states them.
 const Catalog = "sysml-catalog"
 
 // CatalogRole is the role of the block holding the catalog table, for
 // styling.
 const CatalogRole = "sysml-catalog"
 
+// gridViewDef is the standard-library view definition a catalog's view is
+// typed by. A view's type reference carries the library qualified name, so
+// the check needs no read of the library element (AGENTS.md §13).
+const gridViewDef = "StandardViewDefinitions::GridView"
+
 func registerCatalog(g *asciidoctor.ExtensionGroup, e *env) {
 	block(g, e, Catalog, nil, nil,
 		func(c call[asciidoctor.StructuralNode]) (asciidoctor.StructuralNode, error) {
 			return e.catalogTable(c)
 		})
+}
+
+// catalogView is the view a sysml-catalog shows the catalog of (MC-24): the
+// view the target names, read as sysml-name reads an element (MC-15), or the
+// element whose context the macro runs in without one (MC-2). The view must
+// be a ViewUsage typed by the library's GridView; a target naming no view,
+// or a view typed by anything else, fails the macro.
+func catalogView(target string, n element, e *env) (sysml.Ref, error) {
+	if target == "" {
+		p, err := e.m.Props(e.ctx, n.id, "name")
+		if err != nil {
+			return sysml.Ref{}, err
+		}
+		if p.Element.Metaclass != viewMetaclass {
+			return sysml.Ref{}, fmt.Errorf("the element %s is a %s, not a view; a catalog is a view's exposed elements", n.qualifiedName, p.Element.Metaclass)
+		}
+		return gridViewTyped(p.Element, e)
+	}
+	isView := func(r sysml.Ref) bool { return r.Metaclass == viewMetaclass }
+	v, err := e.names.resolve(target, n, isView)
+	if !errors.Is(err, errNoSuchName) {
+		if err != nil {
+			return sysml.Ref{}, err
+		}
+		return gridViewTyped(v, e)
+	}
+	// No view of that name: say what the name is, if anything.
+	other, err2 := e.names.resolve(target, n, nil)
+	if err2 != nil {
+		return sysml.Ref{}, err
+	}
+	qn, err2 := e.names.qualifiedName(other.ID)
+	if err2 != nil {
+		return sysml.Ref{}, err2
+	}
+	return sysml.Ref{}, fmt.Errorf("%s is a %s, not a view", qn, other.Metaclass)
+}
+
+// gridViewTyped is the view when it is typed by the library's GridView, the
+// error saying so when it is not.
+func gridViewTyped(v sysml.Ref, e *env) (sysml.Ref, error) {
+	ok, err := e.typedByGridView(v.ID)
+	if err != nil {
+		return sysml.Ref{}, err
+	}
+	if !ok {
+		return sysml.Ref{}, fmt.Errorf("the view %s is not typed by %s; a catalog is a GridView's exposed elements", v.QualifiedName, gridViewDef)
+	}
+	return v, nil
+}
+
+// typedByGridView is whether the view's types — those it gets through
+// typing, subsetting or redefinition (the API's derived type answer) —
+// reach the library's GridView: each type checked as written, and, for a
+// model element, the generals its owned specializations name, breadth
+// first, so a view typed by a specializing view definition passes. The walk
+// never reads a library element (AGENTS.md §13): its references are checked
+// as they are, and a library element's own generals are unread.
+func (e *env) typedByGridView(viewID string) (bool, error) {
+	types, err := e.m.Types(e.ctx, viewID)
+	if err != nil {
+		return false, err
+	}
+	seen := map[string]bool{}
+	queue := types
+	for len(queue) > 0 {
+		r := queue[0]
+		queue = queue[1:]
+		if isGridView(r) {
+			return true, nil
+		}
+		if !e.m.Contains(r.ID) || seen[r.ID] {
+			continue
+		}
+		seen[r.ID] = true
+		p, err := e.m.Props(e.ctx, r.ID, "ownedSpecialization")
+		if err != nil {
+			return false, err
+		}
+		for _, s := range p.Refs("ownedSpecialization") {
+			sp, err := e.m.Props(e.ctx, s.ID, "general")
+			if errors.Is(err, sysml.ErrNoSuchElement) {
+				continue // a library relationship that cannot be read (§13, 12)
+			}
+			if err != nil {
+				return false, err
+			}
+			queue = append(queue, sp.Ref("general"))
+		}
+	}
+	return false, nil
+}
+
+// isGridView is whether the reference is the library's GridView: the
+// reference carries the qualified name, so no library read is made.
+func isGridView(r sysml.Ref) bool {
+	return r.Metaclass == "ViewDefinition" && r.QualifiedName == gridViewDef
 }
 
 // exposure is one view's expose: the root the view exposes and whether it
@@ -41,48 +146,49 @@ type exposure struct {
 	recursive bool
 }
 
-// viewExposure reads a view element's expose: its NamespaceExpose (direct)
-// or MembershipExpose (recursive) relationship and the root it exposes.
-func viewExposure(ctx context.Context, m *sysml.Model, viewID string) (exposure, error) {
+// viewExposure reads a view element's exposes: one per NamespaceExpose
+// (direct) or MembershipExpose (recursive) relationship, in declaration
+// order, so a view with several expose statements exposes all of their
+// roots. An expose statement none of whose roots can be read is skipped;
+// a view with none that can is an error.
+func viewExposure(ctx context.Context, m *sysml.Model, viewID string) ([]exposure, error) {
 	p, err := m.Props(ctx, viewID, "ownedRelationship")
 	if err != nil {
-		return exposure{}, err
+		return nil, err
 	}
-	var ex exposure
-	found := false
+	var out []exposure
 	for _, r := range p.Refs("ownedRelationship") {
 		switch r.Metaclass {
 		case "NamespaceExpose":
 			ep, err := m.Props(ctx, r.ID, "memberNamespace", "importedNamespace")
 			if err != nil {
-				return exposure{}, err
+				return nil, err
 			}
 			if root := ep.Ref("memberNamespace"); root.ID != "" {
-				ex.root = root
+				out = append(out, exposure{root: root})
 			} else if root := ep.Ref("importedNamespace"); root.ID != "" {
-				ex.root = root
+				out = append(out, exposure{root: root})
 			}
-			found = true
 		case "MembershipExpose":
 			ep, err := m.Props(ctx, r.ID, "importedMembership")
 			if err != nil {
-				return exposure{}, err
+				return nil, err
 			}
 			if member := ep.Ref("importedMembership"); member.ID != "" {
 				mp, err := m.Props(ctx, member.ID, "memberElement")
 				if err != nil {
-					return exposure{}, err
+					return nil, err
 				}
-				ex.root = mp.Ref("memberElement")
-				ex.recursive = true
+				if root := mp.Ref("memberElement"); root.ID != "" {
+					out = append(out, exposure{root: root, recursive: true})
+				}
 			}
-			found = true
 		}
 	}
-	if !found || ex.root.ID == "" {
-		return exposure{}, errors.New("this view exposes nothing")
+	if len(out) == 0 {
+		return nil, errors.New("this view exposes nothing")
 	}
-	return ex, nil
+	return out, nil
 }
 
 // viewFilter reads a view element's filter: the metadata def its
@@ -124,22 +230,19 @@ func viewFilter(ctx context.Context, m *sysml.Model, viewID string) (sysml.Ref, 
 	return sysml.Ref{}, errors.New("this view has no element filter")
 }
 
-// catalogTable is the catalog of the view whose context the macro runs in:
-// its exposed elements that carry the view's filter metadata, as a table
-// with a Name column and one column per filter-def attribute.
+// catalogTable is the catalog of the view the target named or the context
+// element: its exposed elements that carry the view's filter metadata, as a
+// table with a Name column and one column per filter-def attribute.
 func (e *env) catalogTable(c call[asciidoctor.StructuralNode]) (asciidoctor.StructuralNode, error) {
-	p, err := e.m.Props(e.ctx, c.element.id, "name")
+	v, err := catalogView(c.target, c.element, e)
 	if err != nil {
 		return nil, err
 	}
-	if p.Element.Metaclass != "ViewUsage" {
-		return nil, fmt.Errorf("the element %s is a %s, not a view; a catalog is a view's exposed elements", c.element.qualifiedName, p.Element.Metaclass)
-	}
-	ex, err := viewExposure(e.ctx, e.m, c.element.id)
+	ex, err := viewExposure(e.ctx, e.m, v.ID)
 	if err != nil {
 		return nil, err
 	}
-	filter, err := viewFilter(e.ctx, e.m, c.element.id)
+	filter, err := viewFilter(e.ctx, e.m, v.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -167,43 +270,46 @@ func (e *env) catalogTable(c call[asciidoctor.StructuralNode]) (asciidoctor.Stru
 	return e.catalogTableOf(c.parent, c.page.id, filter.ID, rows, cols)
 }
 
-// exposedElements are the elements of the view's exposed tree, in order: the
-// direct members of the root for a * expose, the whole subtree (BFS, member
-// declaration order) for a ** expose, the root itself first in both.
-func (e *env) exposedElements(ctx context.Context, ex exposure) ([]sysml.Ref, error) {
+// exposedElements are the elements of the view's exposed trees, in order:
+// per expose statement, the direct members of its root for a * expose, the
+// whole subtree (BFS, member declaration order) for a ** expose, the root
+// itself first in both — each element once, however many exposes reach it.
+func (e *env) exposedElements(ctx context.Context, exs []exposure) ([]sysml.Ref, error) {
 	var out []sysml.Ref
 	seen := map[string]bool{}
-	if ex.root.ID != "" && e.m.Contains(ex.root.ID) {
-		out = append(out, ex.root)
-		seen[ex.root.ID] = true
-	}
-	members, err := e.m.Members(ctx, ex.root.ID)
-	if err != nil {
-		return nil, err
-	}
-	if !ex.recursive {
-		for _, m := range members {
-			if e.m.Contains(m.ID) && !seen[m.ID] {
-				seen[m.ID] = true
-				out = append(out, m)
-			}
+	for _, ex := range exs {
+		if ex.root.ID != "" && e.m.Contains(ex.root.ID) && !seen[ex.root.ID] {
+			out = append(out, ex.root)
+			seen[ex.root.ID] = true
 		}
-		return out, nil
-	}
-	queue := members
-	for len(queue) > 0 {
-		cur := queue[0]
-		queue = queue[1:]
-		if !e.m.Contains(cur.ID) || seen[cur.ID] {
-			continue
-		}
-		seen[cur.ID] = true
-		out = append(out, cur)
-		next, err := e.m.Members(ctx, cur.ID)
+		members, err := e.m.Members(ctx, ex.root.ID)
 		if err != nil {
 			return nil, err
 		}
-		queue = append(queue, next...)
+		if !ex.recursive {
+			for _, m := range members {
+				if e.m.Contains(m.ID) && !seen[m.ID] {
+					seen[m.ID] = true
+					out = append(out, m)
+				}
+			}
+			continue
+		}
+		queue := members
+		for len(queue) > 0 {
+			cur := queue[0]
+			queue = queue[1:]
+			if !e.m.Contains(cur.ID) || seen[cur.ID] {
+				continue
+			}
+			seen[cur.ID] = true
+			out = append(out, cur)
+			next, err := e.m.Members(ctx, cur.ID)
+			if err != nil {
+				return nil, err
+			}
+			queue = append(queue, next...)
+		}
 	}
 	return out, nil
 }

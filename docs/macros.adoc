@@ -969,20 +969,29 @@ would keep the rows of the attributes annotated `@graded`.
 
 == sysml-catalog
 
-Block macro, on a line of its own, written on a view's page. Replaced by a
-table of that view's exposed elements: one row per element of the exposed
-tree that carries the view's filter metadata, with a Name column and one
-column per metadata def attribute.
+Block macro, on a line of its own. Replaced by a table of a view's exposed
+elements: one row per element of the exposed tree that carries the view's
+filter metadata, with a Name column and one column per metadata def
+attribute.
 
-The macro takes no target and no attributes: the exposed root and the filter
-come solely from the page's view element and its `expose` / `filter`
-statements, so the user never re-states them.
+The target names the view, as described in <<naming>> (`sysml-catalog::protocolCatalog[]`),
+or, with `sysml-catalog::[]`, the element whose context the macro runs in —
+the page's element, or the element a `sysml-doc` or a list item carries. The
+target must be a view typed by the standard library's `GridView`, directly
+(`view protocolCatalog : GridView`) or through a view definition
+specializing it (`view def CatalogView :> GridView`); any other element, or
+a view typed by anything else, fails the macro. The macro takes no
+attributes: the exposed root and the filter come solely from the view
+element and its `expose` / `filter` statements, so the user never re-states
+them.
 
 * The root and the filter are read from the view itself: `expose
   Protocols::*` names the root, `filter @LogicalProtocolMetadata` the filter
   type a row must carry.
 * A `*` expose lists the root's direct members; a `**` expose lists the whole
   exposed subtree.
+* Several `expose` statements: the rows are the union of all the exposed
+  trees, in statement order, each element once.
 * A row is an exposed element that owns a metadata usage of the filter type.
   Its Name cell is the element's name, linked to its page when it has one.
 * The columns are the filter type's attributes, each labelled by the
@@ -991,14 +1000,15 @@ statements, so the user never re-states them.
 * A cell's value is the element's bound value, else the filter type's default
   or fixed value, else `(no value)`.
 
-A page whose element is not a view, a view with no `expose` or no `filter`,
-and an exposed root or filter type the model cannot resolve fail the macro
-(<<failures>>). An exposed tree with no element carrying the filter metadata
-gives nothing: the macro line is dropped.
+A target that names no element, or that is not a view typed by `GridView`,
+a view with no `expose` or no `filter`, and an exposed root or filter type
+the model cannot resolve fail the macro (<<failures>>). An exposed tree
+with no element carrying the filter metadata gives nothing: the macro line
+is dropped.
 
 The table has the role `sysml-catalog`, for styling.
 
-Syntax:: `sysml-catalog::[]`
+Syntax:: `sysml-catalog::[<view>]`
 Attributes:: none
 
 Example:
@@ -1032,7 +1042,8 @@ view protocolCatalog : GridView {
 ----
 
 The page of `protocolCatalog` shows a table with the columns Name,
-Описание and the rows tcp = reliable, udp = none.
+Описание and the rows tcp = reliable, udp = none. Another page names the
+view to show the same table there: `sysml-catalog::protocolCatalog[]`.
 
 == sysml-view
 
