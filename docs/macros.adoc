@@ -254,13 +254,13 @@ The eight list macros — `sysml-member-list`, `sysml-iface-ends`,
 `sysml-satisfied-by`, `sysml-satisfies` and `sysml-assumptions` — take an
 attribute `rep` naming a representation language, written named
 (`sysml-member-list::[rep=adoc]`) or as the first positional one
-(`sysml-member-list::[adoc]`). With it, each list item's text is the
+(`sysml-member-list::[adoc]`). With it, each list item is built from the
 representation in that language of the element the item is of — the
 member, the feature an end connects, the connection, the listed
-requirement or satisfier, the assumption — read as inline AsciiDoc, like
-the inline `sysml-rep` inserts a body: the body's markup — bold,
+requirement or satisfier, the assumption — parsed as AsciiDoc blocks, like
+the block `sysml-rep::` parses a body: the body's markup — bold,
 monospace, links — is processed, its literal text stays escaped, and the
-`sysml-*` inline macros in it run. They describe the *item's* element —
+`sysml-*` macros in it run. They describe the *item's* element —
 the member, the connected feature, the connection, the listed requirement,
 the assumption — not the page's element: a `sysml-name:[]` in the body
 names the item's element, a relative target is read from it, and a link
@@ -270,16 +270,17 @@ describing the item's element, not the representation's owner.
 
 A body whose first non-blank line is an AsciiDoc header (`= Round wheel`)
 is split there: the header's title becomes the item's line, and the
-content after it becomes a block attached under the line, as the `+`
-continuation attaches one to a list item — a nested list, a table,
-`sysml-doc`, another list macro, any block content. The macros in the
-title and in the attached block describe the item's element, as
+content after it becomes blocks attached under the line, as the `+`
+continuation attaches them to a list item — a nested list, a table,
+`sysml-doc`, another list macro, any block content. A body without a
+header gives the item the empty line — the `{empty}` text, nothing
+written — and attaches the whole body as its blocks. The macros in the
+title and in the attached blocks describe the item's element, as
 everywhere in the body. This is the same line a page shows as the
 element's page title, so one body does both: write the representation as
 a small document, title first, and the element's page gets the title over
 the content, while a list on another page gets the title as the item's
-line and the content attached under it. A body without a header stays
-wholly the item's line, as before.
+line and the content attached under it.
 
 The item element's own representations come first; none, the nearest
 inherited ones — its specializations breadth first, nearest first. This is
@@ -1125,9 +1126,9 @@ requirement the target names (`sysml-satisfied-by::range[]`), read as for
 not a requirement, fails the macro (<<failures>>). An empty list drops the
 macro line, so a requirement without a relationship shows nothing there.
 
-All of them take the `rep` attribute (see <<rep-attribute>>): each item's
-text is then the listed requirement's or satisfier's representation in
-that language, read as inline AsciiDoc, instead of the linked name.
+All of them take the `rep` attribute (see <<rep-attribute>>): each item is
+then built from the listed requirement's or satisfier's representation in
+that language, parsed as AsciiDoc blocks, instead of the linked name.
 
 === sysml-derived-from
 

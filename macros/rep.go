@@ -178,11 +178,12 @@ func repWritten(name, sep, target string, attrs map[string]any) string {
 }
 
 // repItems is the rep attribute of a list macro (MC-33): the language whose
-// representation each list item's text comes from, interpreted as inline
-// AsciiDoc like sysml-rep inserts a body (MC-16) — the list item's own
-// substitutions do the interpreting, so the text is the bodies raw. An item
-// whose element has no representation in the language, own or inherited,
-// falls back to the item's default text, and the macro warns once.
+// representation each list item is built from. The body is read as AsciiDoc
+// blocks, like sysml-rep:: inserts a body (MC-27): its first non-blank line
+// as a header gives the item's text (addItem), a body without one the
+// {empty} text, and the rest the item's attached blocks. An item whose
+// element has no representation in the language, own or inherited, falls
+// back to the item's default text, and the macro warns once.
 type repItems struct {
 	language string // "" when the macro has no rep attribute
 	found    int    // items whose text came from a representation
@@ -198,10 +199,10 @@ func repOf(attrs map[string]any) *repItems {
 func (r *repItems) enabled() bool { return r.language != "" }
 
 // text is the list item's text from the element's representations in the
-// language: the bodies joined, raw, for the list item to substitute with
-// its normal substitutions — the reading sysml-rep gives a body (MC-16).
-// The answer is "" when the element has none: the caller falls back to the
-// item's default text and says so with missed.
+// language: the bodies joined, raw, for addItem to split at a header and
+// parse as the item's blocks — the reading sysml-rep:: gives a body
+// (MC-27). The answer is "" when the element has none: the caller falls
+// back to the item's default text and says so with missed.
 func (r *repItems) text(e *env, id string) (string, error) {
 	bodies, err := r.bodies(e, id)
 	if err != nil {
@@ -238,18 +239,32 @@ func (r *repItems) bodies(e *env, id string) ([]string, error) {
 	return elementReps(e, id, r.language)
 }
 
+// repEmptyText is the principal text of a list item whose representation
+// body has no AsciiDoc header (MC-33): the built-in {empty} attribute
+// resolves to nothing, so the item carries the attached blocks and no line
+// of its own.
+const repEmptyText = "{empty}"
+
 // addItem is a list item of a list macro: the text, and, when it came from
 // the element's representation (MC-33), the element's id as the
 // sysml-element attribute, so the macros in the body describe the element
 // the item is of — the usage, when the representation is inherited — not
-// the page's. A fallback item, the default text, carries none. When the
-// body has an AsciiDoc header (repHeader), the header's title is the
-// item's text and the content after it is parsed as the item's attached
-// block, the macros in it describing the item's element like the text's.
+// the page's. A fallback item, the default text, carries none. The body's
+// first non-blank line as an AsciiDoc header (repHeader) gives the item the
+// header's title as its text and parses the content after it as the item's
+// attached blocks; a body without a header gives the item the {empty} text
+// and parses the whole body as its attached blocks, the macros in them
+// describing the item's element like a title's.
 func addItem(list *asciidoctor.List, id, text string, fromRep bool) (*asciidoctor.ListItem, error) {
 	var rest string
 	if fromRep {
-		text, rest = repHeader(text)
+		body := text
+		title, content, ok := repHeader(body)
+		if ok {
+			text, rest = title, content
+		} else {
+			text, rest = repEmptyText, body
+		}
 	}
 	item, err := asciidoctor.CreateListItem(list, text)
 	if err != nil {
@@ -270,27 +285,27 @@ func addItem(list *asciidoctor.List, id, text string, fromRep bool) (*asciidocto
 // a body whose first non-blank line is the doctitle form — one =, then
 // whitespace and text, Asciidoctor's level-0 atx title, the same line the
 // page rendering reads for the page title (PG-10; Asciidoctor skips the
-// blank lines before it) — gives the title text and the content after
-// that line: a list item whose line is the title and whose attached block
-// is the content. A body without one gives the whole body and no content.
-func repHeader(body string) (title, rest string) {
+// blank lines before it) — gives the title and the content after that
+// line, ok true: a list item whose line is the title and whose attached
+// blocks are the content. A body without one gives ok false and no answer.
+func repHeader(body string) (title, rest string, ok bool) {
 	lines := strings.Split(body, "\n")
 	i := 0
 	for i < len(lines) && strings.TrimSpace(lines[i]) == "" {
 		i++
 	}
 	if i == len(lines) {
-		return body, ""
+		return "", "", false
 	}
 	line := lines[i]
 	// The doctitle form is a single = followed by whitespace and text
 	// (Asciidoctor's AtxSectionTitleRx at level 0): =T and ==T are not it.
 	if len(line) < 2 || line[0] != '=' || (line[1] != ' ' && line[1] != '\t') {
-		return body, ""
+		return "", "", false
 	}
 	title = strings.TrimSpace(line[1:])
 	if title == "" {
-		return body, ""
+		return "", "", false
 	}
 	// A trailing marker of the opening's length closes the title, as the
 	// atx rule has it: "= T =" titles T, "= T= " does not.
@@ -299,7 +314,7 @@ func repHeader(body string) (title, rest string) {
 			title = before
 		}
 	}
-	return title, strings.Join(lines[i+1:], "\n")
+	return title, strings.Join(lines[i+1:], "\n"), true
 }
 
 // registerRepBlock registers the block macro sysml-rep::[<element>][<language>],

@@ -14,14 +14,20 @@ import (
 )
 
 // pTexts is a conversion's paragraphs and list items as plain text, tags
-// stripped, in order: a list macro's items read as their texts.
+// stripped, in order: a list macro's items read as their texts. A rep item
+// without a title has an empty {empty} line before its attached blocks
+// (MC-33), which is no text and is left out.
 var pTexts = regexp.MustCompile(`<p>(.*?)</p>`)
 
 func paragraphs(out string) []string {
 	var got []string
 	for _, m := range pTexts.FindAllStringSubmatch(out, -1) {
 		text := regexp.MustCompile(`<[^>]*>`).ReplaceAllString(m[1], "")
-		got = append(got, html.UnescapeString(strings.TrimSpace(text)))
+		text = html.UnescapeString(strings.TrimSpace(text))
+		if text == "" {
+			continue
+		}
+		got = append(got, text)
 	}
 	return got
 }

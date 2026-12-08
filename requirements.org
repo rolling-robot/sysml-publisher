@@ -657,25 +657,27 @@ Rules every AsciiDoc macro of the tool follows; AM-1 is the first macro.
   =sysml-assumptions= (MC-31) and =sysml-satisfies= (MC-32) take an
   attribute =rep= naming a representation language, written named
   (=[rep=adoc]=) or as the first positional one (=[adoc]=). With =rep=,
-  each list item's text shall be the representation in that language of
-  the element the item is of — the member (MC-12), the feature an end
+  each list item shall be built from the representation in that language
+  of the element the item is of — the member (MC-12), the feature an end
   connects (MC-17), the connection (MC-23), the listed requirement or
   satisfier (MC-28..MC-30), the assumption (MC-31), the requirement
-  (MC-32) — read as inline AsciiDoc like =sysml-rep= inserts a body
-  (MC-16): the list item's own substitutions process the body's markup,
-  escape its literal text and run the =sysml-*= inline macros in it, which
-  describe the element the item is of — the member, the connected feature,
-  the connection, the listed requirement, the assumption — not the page's
-  element, the body carrying its element like =sysml-rep= carries its
-  (MC-16); a representation inherited from a specialization shows with the
-  macros describing the item's element, not the rep's owner. A no-target
-  name in a body names the item's element and links its page from the page
-  the list is on (MC-18). A body whose first non-blank line is an AsciiDoc
-  header (one = = line, Asciidoctor's level-0 atx title, the same line
-  PG-10 reads for the page title) is instead split there: the header's
-  title is the item's text and the body's content after that line is
-  parsed as the item's attached block, the macros in both describing the
-  item's element; a body without a header stays wholly the item's text.
+  (MC-32) — parsed as AsciiDoc blocks like =sysml-rep::= parses a body
+  (MC-27): the body's markup is processed, its literal text escaped, and
+  the =sysml-*= macros in it run, which describe the element the item is
+  of — the member, the connected feature, the connection, the listed
+  requirement, the assumption — not the page's element, the body carrying
+  its element like =sysml-rep::= carries its (MC-27); a representation
+  inherited from a specialization shows with the macros describing the
+  item's element, not the rep's owner. A no-target name in a body names
+  the item's element and links its page from the page the list is on
+  (MC-18). A body whose first non-blank line is an AsciiDoc header (one =
+  = line, Asciidoctor's level-0 atx title, the same line PG-10 reads for
+  the page title) is instead split there: the header's title is the
+  item's text and the body's content after that line is parsed as the
+  item's attached blocks, the macros in both describing the item's
+  element; a body without a header gives the item the ={empty}= text —
+  nothing written on the line — and parses the whole body as its attached
+  blocks.
   The element's
   own representations come first; none, the nearest inherited ones: its
   specializations breadth first, nearest first, each once (PG-7's walk).

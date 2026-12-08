@@ -378,9 +378,10 @@ func TestRepAssumptions(t *testing.T) {
 
 // A representation body's AsciiDoc header splits a rep item (MC-33): the
 // header's title is the item's text and the content after it the item's
-// attached block, the macros in both describing the item's element. The
-// same line is the element's page title (PG-10). The // notes in
-// testdata/repheader state the expectations.
+// attached blocks, the macros in both describing the item's element. A body
+// without a header gives the item the {empty} line and attaches the whole
+// body as its blocks. The same header line is the element's page title
+// (PG-10). The // notes in testdata/repheader state the expectations.
 func TestRepHeaderItems(t *testing.T) {
 	tr, ad := setupFixture(t, "repheader")
 	t.Run("the header's title is the item's text, the content its attached block", func(t *testing.T) {
@@ -389,7 +390,9 @@ func TestRepHeaderItems(t *testing.T) {
 			"Round wheel, < 4 kg",       // Wheel, its header's title, markup processed and < escaped
 			"identity: H::Parts::Wheel", // the attached block's item, naming the item's element
 			"A cap",                     // Cap, a header-only body: the title, nothing attached
-			"bold bolt",                 // Bolt, no header: the whole body as the text, as before
+			"bold bolt",                 // Bolt, no header: the {empty} line, the body attached
+			"a sturdy nut",              // Nut, no header: the {empty} line, the blocks attached
+			"material: steel",           // the second attached block
 			"None",                      // no representation: the default text
 			"Round wheel, < 4 kg",       // w, inheriting Wheel's header body
 			"identity: H::Parts::w",     // the attached block names the usage, not the rep's owner
@@ -416,7 +419,18 @@ func TestRepHeaderItems(t *testing.T) {
 				t.Errorf("output %q does not contain %q", flat, want)
 			}
 		}
-		wantWarnings(t, ad, `H::Parts: sysml-member-list::[rep=adoc]: 1 of 5 list items have no representation in language "adoc"`)
+		// A body without a header gives the item the {empty} line and
+		// attaches the blocks: the empty paragraph, then the processed
+		// body's own block structure.
+		for _, c := range []struct{ item, block string }{
+			{`<li><p></p><div class="paragraph"><p><strong>bold</strong> bolt</p></div></li>`, "Bolt"},
+			{`<li><p></p><div class="paragraph"><p>a <strong>sturdy</strong> nut</p></div><div class="ulist"><ul><li><p>material: steel</p></li></ul></div></li>`, "Nut"},
+		} {
+			if !strings.Contains(flat, c.item) {
+				t.Errorf("%s's item %q lacks the {empty} line and its attached blocks", c.block, flat)
+			}
+		}
+		wantWarnings(t, ad, `H::Parts: sysml-member-list::[rep=adoc]: 1 of 6 list items have no representation in language "adoc"`)
 	})
 	t.Run("the attached block is the item's block, not a sibling", func(t *testing.T) {
 		out := convert(t, tr, ad, "H/Parts", "sysml-member-list::[adoc]")

@@ -1,17 +1,18 @@
 // Fixture for a representation body as a list item's line plus attached
-// block (MC-33): a list macro's rep attribute with a body whose first
+// blocks (MC-33): a list macro's rep attribute with a body whose first
 // non-blank line is an AsciiDoc header — one = line, the same line the
 // page rendering reads for the page title (PG-10) — gives the item the
 // header's title as its text and the body's content after that line as
-// its attached block, the macros in both describing the item's element.
-// A body without a header stays wholly the item's text, as before. The
-// // notes state the expected lists; the tests in macros/rep_list_test.go
-// check them.
+// its attached blocks, the macros in both describing the item's element.
+// A body without a header gives the item the {empty} text and parses the
+// whole body as its attached blocks. The // notes state the expected
+// lists; the tests in macros/rep_list_test.go check them.
 package H {
 
     // Wheel has a header body with content; Cap a header-only body;
-    // Bolt a plain body without a header; None no representation at all;
-    // w inherits Wheel's header body, its item describing w, not Wheel.
+    // Bolt a plain body without a header; Nut a headerless body of
+    // several blocks; None no representation at all; w inherits Wheel's
+    // header body, its item describing w, not Wheel.
     package Parts {
         part def Wheel {
             rep language "adoc"
@@ -27,17 +28,27 @@ package H {
         part def Bolt {
             rep language "adoc" /* *bold* bolt */
         }
+        part def Nut {
+            rep language "adoc"
+                /*
+                a *sturdy* nut
+
+                - material: steel
+                */
+        }
         part def None;
         part w : Wheel;
         // sysml-member-list::[adoc], in declaration order: Wheel's item
         // is *Round* wheel, < 4 kg processed and escaped, with the
         // identity list attached under it naming H::Parts::Wheel,
         // Wheel's page linked from this page (MC-18); Cap's item is A
-        // cap, nothing attached; Bolt's item is bold bolt, wholly text
-        // as before; None falls back to its name; w's item is Wheel's
-        // body, inherited — the same title, with the identity list
-        // naming H::Parts::w, w's page linked. One warning: 1 of 5 list
-        // items have no representation in language "adoc".
+        // cap, nothing attached; Bolt's item is the empty line with the
+        // paragraph bold bolt attached under it; Nut's the empty line
+        // with its paragraph and its list attached; None falls back to
+        // its name; w's item is Wheel's body, inherited — the same
+        // title, with the identity list naming H::Parts::w, w's page
+        // linked. One warning: 1 of 6 list items have no representation
+        // in language "adoc".
     }
 
     // i1's body has a header and one paragraph after it; Box's port p a

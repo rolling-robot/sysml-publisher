@@ -2,12 +2,12 @@
 // sysml-member-list, sysml-iface-ends, sysml-ifaces, sysml-derived-from,
 // sysml-derives, sysml-satisfied-by, sysml-satisfies and
 // sysml-assumptions take rep (the first positional attribute) naming a
-// language: each list item's text is the item element's representation in
-// that language, read as inline AsciiDoc (MC-16) — the element's own
-// representation, else the nearest inherited one; an element without one
-// falls back to the item's default text, and the macro warns once. The
-// // notes state the expected lists; the tests in macros/rep_list_test.go
-// check them.
+// language: each list item is built from the item element's
+// representation in that language, parsed as AsciiDoc blocks (MC-27) —
+// the element's own representation, else the nearest inherited one; an
+// element without one falls back to the item's default text, and the
+// macro warns once. The // notes state the expected lists; the tests in
+// macros/rep_list_test.go check them.
 package R {
     // Every def but Frame has an adoc representation, and each usage
     // inherits its def's.

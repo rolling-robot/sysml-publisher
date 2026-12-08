@@ -25,14 +25,14 @@
 - A representation body shown by a list macro's `rep` attribute can be a
   line plus an attached block. A body whose first non-blank line is an
   AsciiDoc header (`= Round wheel`) gives the item the header's title as
-  its text and the content after it as a block attached under it — a
+  its text and the content after it as blocks attached under it — a
   nested list, a table, `sysml-doc`, another list macro, any block
-  content. The same header is the element's page title (PG-10), so one
-  body titles the element's page and, in a list, the item. A body
-  without a header stays wholly the item's text, as before. All eight
-  list macros take the split; the macros in the title and the attached
-  block describe the item's element, and links lead from the page the
-  list is on.
+  content. A body without a header gives the item the empty `{empty}`
+  line and attaches the whole body as its blocks. The same header is the
+  element's page title (PG-10), so one body titles the element's page
+  and, in a list, the item. All eight list macros take the split; the
+  macros in the title and the attached blocks describe the item's
+  element, and links lead from the page the list is on.
 
 ### Fixed
 - A macro inside model text links from the page it is shown on. The body
