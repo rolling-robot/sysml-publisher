@@ -1,0 +1,14 @@
+# Build output and scratch, and nothing the build does not read. go.work
+# especially: its replace lines point at local checkouts (§2).
+/bin/
+/site/
+/sysml-publish
+*.api.json
+*~
+.git/
+go.work
+go.work.sum
+docs/
+testdata/
+CHANGELOG.md
+requirements.org
