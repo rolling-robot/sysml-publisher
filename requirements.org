@@ -61,10 +61,11 @@
   the model file and line they are about.
 - CLI-7 :: Interrupting the tool (Ctrl-C, SIGTERM) shall stop it, write
   nothing, and exit with status 130.
-- CLI-8 :: The user may give the command a diagram is laid out with (MC-21):
-  =-dot= for Graphviz's =dot=; if omitted, =dot= shall be found on =PATH=.
-  It is needed only when a representation uses a =sysml-view= that is a
-  diagram: a table view is written from the rendering's rows.
+- CLI-8 :: The user may give the command a =dot= rendering is laid out
+  with (MC-21): =-dot= for Graphviz's =dot=; if omitted, =dot= shall be
+  found on =PATH=. It is needed only by the default =dot= renderer: the
+  =mermaid=, =plantuml=, =d2= and =drawio= renderings, and a table view's
+  rows, need no program.
 - CLI-9 :: The user shall give the Service's address on the command line:
   =-api ADDR=, spelled as the SysML client dials it (=localhost:50051=,
   =https://sysml.example.com=). The address =local= names no service: it
@@ -476,20 +477,28 @@ Rules every AsciiDoc macro of the tool follows; AM-1 is the first macro.
   tool's macros (MC-1).
 - MC-21 :: The block macro =sysml-view::[<view>][]= (AM-3) shall be
   replaced by the view as OpenSysML renders it, in process through the
-  SysML v2 API's render-view operation (TBD-9); Graphviz's =dot= shall lay
-  a diagram out. A diagram shall be put in the page as an SVG picture, a
-  table view (one the rendering gives as columns and rows, not as a
-  diagram) as a table. The target
+  SysML v2 API's render-view operation (TBD-9). Its =renderer= attribute
+  shall select the renderer: =dot= (the default), =mermaid=, =plantuml=,
+  =d2= or =drawio=. Graphviz's =dot= shall lay a =dot= rendering out; a
+  diagram shall be put in the page as an SVG picture, a table view (one the
+  rendering gives as columns and rows, not as a diagram) as a table. A
+  =mermaid= rendering shall be put in the page as a pre of class =mermaid=,
+  drawn by the site's mermaid.js; a =plantuml=, =d2= or =drawio= rendering
+  shall be put in the page as a listing of its source. Table and matrix
+  views shall not be rendered by a renderer other than =dot=. The target
   names the view as MC-15 says; without a target, the macro's element shall
   be the view. A block title written above the macro (=.Title=) shall be
-  the picture's or the table's title. Like a link (MC-18), the picture and
-  the table shall be Asciidoctor blocks written by the output's converter
-  (an image, its SVG in the image's target; a table), marked with the
-  view's qualified name, so that an output whose pictures are not =<img>=
-  (Confluence's attachments) writes its own. A view shown on several pages shall be rendered once per run.
+  the picture's, the table's or the source's title. Like a link (MC-18), the
+  picture, the table and the source shall be Asciidoctor blocks written by
+  the output's converter (an image, its SVG in the image's target; a table;
+  a listing), marked with the view's qualified name and, for a source
+  rendering, its renderer and source, so that an output whose pictures are
+  not =<img>= (Confluence's attachments) writes its own. A view shown on
+  several pages shall be rendered once per run and renderer.
   A target that names no view, a macro's element that is not a view, a
-  program that cannot be run and a view the renderer cannot render shall
-  fail the macro (MC-19), with the message the renderer gives.
+  renderer the macro does not take, a program that cannot be run and a view
+  the renderer cannot render shall fail the macro (MC-19), with the message
+  the renderer gives.
 - MC-23 :: The block macro =sysml-ifaces::[<element>][]= shall be replaced by
   a bullet list of the interfaces and connections the target is on: every
   =ConnectionUsage= and =InterfaceUsage= of the whole model whose ends
@@ -702,8 +711,9 @@ Rules every AsciiDoc macro of the tool follows; AM-1 is the first macro.
   and reported in the same warning. A target that names no element, or
   several, or an element kind as target, fails the macro (MC-19).
 * Open questions
-- TBD-9 :: (Decided: 3, behind the interface macros.Views, with =dot
-  -Tsvg= for the layout as in 1; MC-21.)
+- TBD-9 :: (Decided: 3, behind the interfaces macros.Views and
+  macros.RendererViews, with =dot -Tsvg= for the layout as in 1 and the
+  =renderer= attribute for the other forms; MC-21.)
   For AM-3: how a view becomes a picture. OpenSysML's public Go API
   (=RenderView=) gave only the view's data (nodes, edges, geometry) when
   this was decided; its DOT and Mermaid writers were in an internal package

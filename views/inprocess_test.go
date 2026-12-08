@@ -13,6 +13,7 @@ import (
 
 	"github.com/Open-MBEE/OpenSysML/client/opensysml"
 	"github.com/rolling-robot/sysml-publisher/internal/servicetest"
+	"github.com/rolling-robot/sysml-publisher/macros"
 	"github.com/rolling-robot/sysml-publisher/sysml"
 	"github.com/rolling-robot/sysml-publisher/views"
 )
@@ -115,6 +116,80 @@ func TestInProcessNeedsNoProgramForATable(t *testing.T) {
 	_, err = v.Render(t.Context(), "V::sys::interfaces")
 	if err == nil || !strings.HasPrefix(err.Error(), "cannot run dot: ") {
 		t.Errorf("error %v, want cannot run dot: ...", err)
+	}
+}
+
+// The renderers other than dot write the view as their source, with no
+// program: mermaid and plantuml and d2 and drawio.
+func TestInProcessSourceRenderers(t *testing.T) {
+	v := &views.InProcess{Model: loadViews(t)}
+	cases := []struct{ renderer, want string }{
+		{macros.RendererMermaid, "flowchart"},
+		{macros.RendererPlantUML, "@startuml"},
+		{macros.RendererD2, ""},
+		{macros.RendererDrawio, "<mxfile"},
+	}
+	for _, c := range cases {
+		t.Run(c.renderer, func(t *testing.T) {
+			r, err := v.RenderWith(t.Context(), "V::sys::interfaces", c.renderer)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if r.Renderer != c.renderer {
+				t.Errorf("renderer %q, want %q", r.Renderer, c.renderer)
+			}
+			if r.Source == "" {
+				t.Fatal("no source")
+			}
+			if c.want != "" && !strings.Contains(r.Source, c.want) {
+				t.Errorf("source %.200q lacks %q", r.Source, c.want)
+			}
+			if r.SVG != nil || r.Table != nil {
+				t.Errorf("a source rendering with SVG %t and table %q", r.SVG != nil, r.Table)
+			}
+		})
+	}
+}
+
+// dot is the default renderer, and the only one a table view is written by:
+// the other renderers write graph views only.
+func TestInProcessTableIsDefaultOnly(t *testing.T) {
+	v := &views.InProcess{Model: loadViews(t)}
+	_, err := v.RenderWith(t.Context(), "V::partsTable", macros.RendererMermaid)
+	if err == nil || !strings.HasPrefix(err.Error(), "V::partsTable: ") || !strings.Contains(err.Error(), "not written as mermaid") {
+		t.Errorf("error %v, want V::partsTable: ... not written as mermaid", err)
+	}
+}
+
+// A renderer this tool does not know is refused before the service is asked.
+func TestInProcessUnknownRenderer(t *testing.T) {
+	_, err := (&views.InProcess{Model: loadViews(t)}).RenderWith(t.Context(), "V::sys::interfaces", "svg")
+	want := `unknown renderer "svg"; the renderers are dot, mermaid, plantuml, d2, drawio`
+	if err == nil || err.Error() != want {
+		t.Errorf("error %v, want %s", err, want)
+	}
+}
+
+// Renderings are kept per renderer: a view shown as mermaid and as dot is
+// rendered twice, and the same renderer once.
+func TestInProcessRenderedOncePerRenderer(t *testing.T) {
+	m := loadViews(t)
+	v := &views.InProcess{Model: m}
+	first, err := v.RenderWith(t.Context(), "V::sys::interfaces", macros.RendererMermaid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := m.Close(); err != nil { // the cache, not the service, answers again
+		t.Fatal(err)
+	}
+	again, err := v.RenderWith(t.Context(), "V::sys::interfaces", macros.RendererMermaid)
+	if err != nil || again != first {
+		t.Errorf("second rendering %p, %v; want the first, %p", again, err, first)
+	}
+	// Another renderer is another rendering: the closed client makes it fail,
+	// showing that the mermaid rendering was not kept for dot.
+	if _, err := v.RenderWith(t.Context(), "V::sys::interfaces", macros.RendererDOT); err == nil {
+		t.Error("dot was answered by the mermaid rendering")
 	}
 }
 

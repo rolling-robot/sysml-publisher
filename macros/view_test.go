@@ -18,11 +18,16 @@ import (
 	"github.com/rolling-robot/sysml-publisher/internal/tree"
 )
 
+// viewAsk is one view rendered by one renderer.
+type viewAsk struct{ qn, renderer string }
+
 // fakeViews renders the views it has, and records the qualified names it
-// is asked for.
+// is asked for, by renderer.
 type fakeViews struct {
-	views map[string]*Rendering
-	asked []string
+	views     map[string]*Rendering
+	with      map[viewAsk]*Rendering
+	asked     []string
+	askedWith []viewAsk
 }
 
 func (f *fakeViews) Render(_ context.Context, qn string) (*Rendering, error) {
@@ -31,6 +36,14 @@ func (f *fakeViews) Render(_ context.Context, qn string) (*Rendering, error) {
 		return r, nil
 	}
 	return nil, errors.New("sysml: cannot render " + qn)
+}
+
+func (f *fakeViews) RenderWith(_ context.Context, qn, renderer string) (*Rendering, error) {
+	f.askedWith = append(f.askedWith, viewAsk{qn, renderer})
+	if r, ok := f.with[viewAsk{qn, renderer}]; ok {
+		return r, nil
+	}
+	return nil, errors.New("sysml: cannot render " + qn + " as " + renderer)
 }
 
 const testSVG = `<?xml version="1.0" encoding="UTF-8" standalone="no"?>
@@ -78,6 +91,15 @@ func fixtureViews() *fakeViews {
 			{"V::sys::x", "part"},
 			{"<b>&", "a*b*"},
 		}},
+	}, with: map[viewAsk]*Rendering{
+		{"V::sys::interfaces", RendererMermaid}: {
+			Source: "flowchart LR\n A --> B\n", Renderer: RendererMermaid},
+		{"V::sys::interfaces", RendererPlantUML}: {
+			Source: "@startuml\nA --> B\n@enduml\n", Renderer: RendererPlantUML},
+		{"V::sys::interfaces", RendererD2}: {
+			Source: "a -> b\n", Renderer: RendererD2},
+		{"V::sys::interfaces", RendererDrawio}: {
+			Source: "<mxfile/>\n", Renderer: RendererDrawio},
 	}}
 }
 
@@ -136,6 +158,124 @@ func TestView(t *testing.T) {
 	}
 }
 
+// A renderer names how the view is written (MC-21): mermaid as the pre the
+// site's mermaid.js draws, the others as a listing of their source.
+func TestViewRenderers(t *testing.T) {
+	views := fixtureViews()
+	tr, ad := setupViews(t, views)
+	sys := Attributes(pageAt(t, tr, "V/sys").ID)
+	cases := []struct {
+		name, src string
+		renderer  string
+		want      []string
+	}{
+		{"mermaid is drawn in the browser", "sysml-view::interfaces[renderer=mermaid]", RendererMermaid, []string{
+			`class="openblock sysml-view"`, `<pre class="mermaid">flowchart LR`,
+			`A --&gt; B`}},
+		{"mermaid with a title", ".Wiring\nsysml-view::interfaces[renderer=mermaid]", RendererMermaid, []string{
+			`<div class="title">Wiring</div>`, `<pre class="mermaid">flowchart LR`}},
+		{"plantuml source", "sysml-view::interfaces[renderer=plantuml]", RendererPlantUML, []string{
+			`listingblock`, `language-plantuml`, `@startuml`, `A --&gt; B`}},
+		{"plantuml source with a title", ".Wiring\nsysml-view::interfaces[renderer=plantuml]", RendererPlantUML, []string{
+			`<div class="title">Wiring</div>`, `listingblock`, `language-plantuml`}},
+		{"d2 source", "sysml-view::interfaces[renderer=d2]", RendererD2, []string{
+			`listingblock`, `language-d2`, `a -&gt; b`}},
+		{"drawio source", "sysml-view::interfaces[renderer=drawio]", RendererDrawio, []string{
+			`listingblock`, `language-drawio`, `&lt;mxfile/&gt;`}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			views.asked, views.askedWith = nil, nil
+			out, err := ad.Convert(c.src, &asciidoctor.Options{Attributes: sys})
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, w := range c.want {
+				if !strings.Contains(out, w) {
+					t.Errorf("output %q lacks %q", out, w)
+				}
+			}
+			if len(views.asked) != 0 {
+				t.Errorf("the default renderer was asked for %q", views.asked)
+			}
+			want := viewAsk{"V::sys::interfaces", c.renderer}
+			if len(views.askedWith) != 1 || views.askedWith[0] != want {
+				t.Errorf("rendered %q, want [%v]", views.askedWith, want)
+			}
+		})
+	}
+}
+
+// dot is the default renderer: naming it renders as no renderer does.
+func TestViewDotIsTheDefaultRenderer(t *testing.T) {
+	views := fixtureViews()
+	tr, ad := setupViews(t, views)
+	sys := Attributes(pageAt(t, tr, "V/sys").ID)
+	out, err := ad.Convert("sysml-view::interfaces[renderer=dot]", &asciidoctor.Options{Attributes: sys})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out, "data:image/svg+xml;base64,") {
+		t.Errorf("output %q is no SVG picture", out)
+	}
+	if len(views.asked) != 1 || views.asked[0] != "V::sys::interfaces" {
+		t.Errorf("rendered %q, want [V::sys::interfaces]", views.asked)
+	}
+	if len(views.askedWith) != 0 {
+		t.Errorf("a named renderer was asked for %q", views.askedWith)
+	}
+}
+
+// ViewSource gives the source and renderer of a view a renderer wrote, for a
+// converter that renders it itself.
+func TestViewSource(t *testing.T) {
+	views := fixtureViews()
+	tr, ad := setupViews(t, views)
+	sys := Attributes(pageAt(t, tr, "V/sys").ID)
+	cases := []struct{ src, renderer, source string }{
+		{"sysml-view::interfaces[renderer=mermaid]", RendererMermaid, "flowchart LR\n A --> B\n"},
+		{"sysml-view::interfaces[renderer=plantuml]", RendererPlantUML, "@startuml\nA --> B\n@enduml\n"},
+		{"sysml-view::interfaces[renderer=d2]", RendererD2, "a -> b\n"},
+		{"sysml-view::interfaces[renderer=drawio]", RendererDrawio, "<mxfile/>\n"},
+	}
+	for _, c := range cases {
+		t.Run(c.renderer, func(t *testing.T) {
+			doc, err := ad.Load(c.src, &asciidoctor.Options{Attributes: sys})
+			if err != nil {
+				t.Fatal(err)
+			}
+			source, renderer, ok := ViewSource(doc.Blocks()[0])
+			if !ok || source != c.source || renderer != c.renderer {
+				t.Errorf("ViewSource = %q, %q, %t; want %q, %q, true", source, renderer, ok, c.source, c.renderer)
+			}
+		})
+	}
+}
+
+// An unknown renderer fails the macro, naming the ones it takes.
+func TestViewUnknownRenderer(t *testing.T) {
+	tr, ad := setupViews(t, fixtureViews())
+	sys := Attributes(pageAt(t, tr, "V/sys").ID)
+	mustFail(t, ad, "sysml-view::interfaces[renderer=svg]", sys,
+		`V::sys: sysml-view::interfaces[renderer=svg]: renderer "svg" is not one this macro renders with; write renderer=dot, mermaid, plantuml, d2, drawio`)
+}
+
+// plainViews is a host that renders the default renderer only.
+type plainViews struct{}
+
+func (plainViews) Render(context.Context, string) (*Rendering, error) {
+	return &Rendering{SVG: []byte(testSVG)}, nil
+}
+
+// A host that names no renderers fails a named one rather than quietly
+// writing the default.
+func TestViewRendererWithoutRendererViews(t *testing.T) {
+	tr, ad := setupViews(t, plainViews{})
+	sys := Attributes(pageAt(t, tr, "V/sys").ID)
+	mustFail(t, ad, "sysml-view::interfaces[renderer=mermaid]", sys,
+		`V::sys: sysml-view::interfaces[renderer=mermaid]: renderer "mermaid" is not available here; the view renderer names no renderers`)
+}
+
 // A view is ordinary nodes the document's converter writes (MC-21), as a
 // link is (MC-18): html5 writes a diagram as an image, another converter
 // tells the diagram's image block and the table by AttrView and writes its
@@ -190,6 +330,9 @@ func TestViewSVGOfOtherNodes(t *testing.T) {
 	img := doc.Blocks()[0]
 	if svg, ok := ViewSVG(img); ok {
 		t.Errorf("ViewSVG of a plain image = %q, true", svg)
+	}
+	if source, renderer, ok := ViewSource(img); ok {
+		t.Errorf("ViewSource of a plain image = %q, %q, true", source, renderer)
 	}
 }
 

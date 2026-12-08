@@ -3,6 +3,13 @@
 ## Unreleased
 
 ### Added
+- A `renderer` attribute on `sysml-view` (MC-21) selects how a view is
+  written: `dot` (the default) as an SVG picture laid out by Graphviz,
+  `mermaid` as a `pre` the site's mermaid.js draws in the browser, and
+  `plantuml`, `d2` or `drawio` as their source in a listing. Table and
+  matrix views are shown by `dot` only. A host renders a named renderer by
+  implementing `macros.RendererViews`; one that does not fails the macro
+  rather than quietly writing `dot`.
 - A block macro `sysml-value-table::[<element>][filter=<expression>]`
   (MC-34) shows an element's attributes and their values as a table: its
   own attributes first, then those it inherits through its general types,

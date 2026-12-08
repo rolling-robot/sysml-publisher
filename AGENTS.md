@@ -130,7 +130,9 @@ macros/                     public: the sysml-* AsciiDoc macros, one file per ma
                             req_index.go (requirement satisfies and
                             derivations, MC-28..MC-32);
                             example_test.go (use from another module)
-views/                      public: renders views for sysml-view through the Service, with Graphviz's dot
+views/                      public: renders views for sysml-view through the Service, in
+                            the renderer named (dot laid out with Graphviz, mermaid and
+                            the others as source)
 model/                      the user's model (default input);
                             libraries/Adoc.sysml the #adoc documentation
                             library (PG-7, §13 20)
@@ -305,7 +307,10 @@ take the same converted pages: `internal/render` converts and titles,
   (MC-18; nil: the tree's relative links, `tree.Tree.Href`). An output
   whose pages are not the site's folders passes its own. `Options.Views`
   renders `sysml-view`'s views (`Registry.SetViews`; nil: every
-  `sysml-view` fails).
+  `sysml-view` fails). A `Views` that is also a `macro.RendererViews`
+  renders the renderer the macro names (`dot`, `mermaid`, `plantuml`, `d2`,
+  `drawio`); another host renders the default `dot` only, and a named
+  renderer fails rather than quietly writing `dot` (MC-21).
 - **Pass 1** (`renderer.body`): each page converts each of its
   representations with `ConvertDocumentContext`, passing the page's element id as
   the document attribute `sysml-element` (`macros.Attributes`). The first
@@ -396,13 +401,16 @@ internal type:
   be macro names and not start with `sysml-` (`checkName`). This is public
   API: changing `Call` or these functions breaks other modules' macros.
 - `Views` is the host's say on views (MC-21): `Render(ctx, qualifiedName)
-  (*Rendering, error)`, a `Rendering` being an SVG or a table's rows;
-  `Registry.SetViews` sets it after `Register`, so `Register`'s signature
-  did not change. `views.InProcess` (package `views`) is this tool's: the
-  model's `RenderView` gives a diagram as DOT, laid out by Graphviz's `dot`,
-  or a table as its rows, which needs no program. A view's
-  rendering does not depend on the page, so caching it per view does not
-  break MC-3.
+  (*Rendering, error)`, a `Rendering` being an SVG, a table's rows, or a
+  renderer's source; a host that implements `RendererViews` too renders the
+  `renderer` the macro names (`dot`, `mermaid`, `plantuml`, `d2`,
+  `drawio`). `Registry.SetViews` sets it after `Register`, so `Register`'s
+  signature did not change. `views.InProcess` (package `views`) is this
+  tool's: the model's `RenderView` gives a `dot` diagram, laid out by
+  Graphviz's `dot`, a table as its rows, or a `mermaid`, `plantuml`, `d2`
+  or `drawio` rendering as its source; only `dot` needs a program. A view's
+  rendering does not depend on the page, so caching it per view and renderer
+  does not break MC-3.
 - `Pages` is the host's say on links: `Href(fromID, toID) (href, ok)`.
   `*tree.Tree` implements it for this tool; nil links nothing.
 - `Attributes(elementID)` are the document attributes to convert a
@@ -459,7 +467,10 @@ view: it parses a model, `sysml.Open`s it, registers with a map as
   HTML).
   `sysml-view` follows the same rule for pictures (MC-21): an image block
   carrying `AttrView`, never SVG or `<img>` markup in a pass block
-  (`TestViewsAreWrittenByTheConverter`).
+  (`TestViewsAreWrittenByTheConverter`). A view a renderer writes as source
+  is an open block holding a `<pre class="mermaid">` pass for mermaid (a
+  pass block would show no title), or a source listing for plantuml, d2 and
+  drawio, carrying `AttrViewRenderer` and `AttrViewSource` (`ViewSource`).
 - **Failing macros (MC-19)**: every macro is registered through
   `inline(g, e, name, opts, written, body)` or `block(...)`. They read the
   page's element, unescape inline targets, write the macro as it appears in
@@ -583,7 +594,7 @@ view: it parses a model, `sysml.Open`s it, registers with a map as
 | `sysml-fig::[<element>][]` | block | `connIndex` (`connectorEnds`), `owners`, `nameTarget`, `Model.Name`, `Pages` (`Href`) | a figure of the target as Mermaid (MC-25), drawn in the browser by the site's mermaid.js (12, ELK layout) in OpenSysML's Mermaid interconnection style. An `InterfaceUsage`: the ends' deepest common ancestor as the figure's frame, drawn whatever it is (a package included; packages further down a chain not drawn, what they own hoisted), the end parts and the parts between nested as the model nests them, each box's title the keyword line above the name with the contents drawn below all the title's lines (ELK reserves the space; the Pilot colors pinned by classDefs), a stadium node per end feature, the edges one per pair of ends for a two-ended interface, one per end into the interface's own node (labelled `«interface»` and its name, drawn where the model owns it: inside its nearest drawn box ancestor, the frame included, else at the top of the figure) for one with more. A part (`PartUsage`/`PartDefinition`): the part's box with its owned ports as stadium nodes, and, per connection its ports are on, each end — an end on one of the part's ports anchored at the port's node, another end's leaf feature inside a box for its immediate owner, the owner beside the part's box or inside it when the model owns it there — the edges one per pair of the connection's ends for a two-ended connection, one per end into the connection's own node (labelled by its metaclass, `«interface»` or `«connection»`, and its name, drawn where the model owns it: inside its nearest drawn box ancestor, the part's box included, else at the top of the figure) for one with more; ports with no connections: ports and no edges. A drawn element with a page, not the page the figure is on, links to it in its label's HTML, styled as a link (mermaid takes no click on a subgraph; the frontmatter states `securityLevel: loose`). The source is written by the macro (`AttrFig`, `AttrMermaid`, `MermaidText`), no view and no Graphviz; no target: the context element; a resolvable target that is neither interface nor part echoes the macro text, no warning; no element, an interface with fewer than two ends / an end that connects nothing / no common ancestor, a part with no ports: failure |
 | `sysml-metadata-table::<def>[]` | block | `metadataIndex` (`Props`) | table per MetadataUsage; bound value, else def value, else "(no value)"; supertypes' attributes after own |
 | `sysml-value-table::[<element>][filter=<expression>]` | block | `metadataIndex.attributes`, `Model.Evaluate`, `nameIndex`, `Pages` | table of the element's attributes, own first then inherited over `Generals` nearest-first (library elements never read, redefinitions folded transitively); each value evaluated with the element as subject and shown as `sysml-value` shows one (`formatValue`), `(no value)` when absent or not evaluable, `[composite]` for one; the macro's reasons and the filter's are one warning (MC-7, MC-34); a name links to its page from the table's page; no rows → line dropped; role `sysml-value-table` |
-| `sysml-view::[<view>][]` | block | `nameIndex` (`ViewUsage`), `Views` | the host's `Views` renders the view by qualified name (`Registry.SetViews`; none: failure); diagram → image block (`CreateImageBlock`), target the SVG as a `data:image/svg+xml;base64,` URI, alt the view's name; table → table, header row first; both with role and `AttrView` (the qualified name), written by the output's converter as links are (MC-18; `ViewSVG` gives another converter the SVG) and the `.Title` written above set on the block itself, since the parser drops a block macro's attributes; no target: the context element, must be a view; a name that is no view → "X is a PartUsage, not a view" |
+| `sysml-view::[<view>][renderer=<renderer>]` | block | `nameIndex` (`ViewUsage`), `Views`/`RendererViews` | the host renders the view by qualified name (`Registry.SetViews`; a named renderer through `RendererViews`; none: failure); `renderer` (`dot` default, `mermaid`, `plantuml`, `d2`, `drawio`, MC-21): `dot` → image block (`CreateImageBlock`), target the SVG as a `data:image/svg+xml;base64,` URI, alt the view's name; `mermaid` → open block holding a `<pre class="mermaid">` pass, drawn by the site's mermaid.js; `plantuml`/`d2`/`drawio` → source listing (language the renderer's name); a table view → table, header row first, `dot` only; all with role and `AttrView` (the qualified name), a source rendering also `AttrViewRenderer`/`AttrViewSource`, written by the output's converter as links are (MC-18; `ViewSVG`/`ViewSource` give another converter the SVG or source) and the `.Title` written above set on the block itself, since the parser drops a block macro's attributes; no target: the context element, must be a view; a name that is no view → "X is a PartUsage, not a view"; an unknown renderer, or a host that names no renderers, fails |
 | `sysml-value:<feature>[]` | inline | `Model.Evaluate` | target must be a feature reference (`featureRefRx`: names, `::`, `.`), not an expression, or `[<element>::]@<metadata>::<attribute>` (`parseMetadataRef`, value read as `sysml-metadata-table` does, not evaluated); OpenSysML evaluates it with the context element as subject; units formatted; composite → `[composite]` + warning |
 | `sysml-derived-from::[<element>][]` | block | `reqIndex` (Query `SatisfyRequirementUsage` + `ConnectionUsage` typed `DerivationConnections::Derivation`, `connectorEnds`), `nameTarget` | ulist of the requirements the target derives from (derivation connections' source ends), linked; empty → line dropped (MC-12); no target: the context element (MC-15); a non-requirement target fails (MC-28); `rep` (first positional, MC-33): item text from the listed requirement's representation in that language, same fallback and warning |
 | `sysml-derives::[<element>][]` | block | `reqIndex`, `nameTarget` | ulist of the requirements derived from the target (derivation connections' target ends), linked; empty → line dropped; no target: the context element; a non-requirement target fails (MC-29); `rep` (first positional, MC-33): item text from the listed requirement's representation in that language, same fallback and warning |
@@ -642,8 +653,9 @@ message.
   `logger`), not taken from `slog.Default`; see the asciidoctorg quirk in §9.
 - **Views (MC-21, CLI-8)**: `publish` gives `site.Render` a `views.InProcess`
   with the loaded model and the `-dot` command. A view is rendered in
-  process; a missing program is no usage error, and only a diagram's
-  `sysml-view` macro fails without `dot` (a table needs no program).
+  process in the renderer named; a missing program is no usage error, and
+  only a `dot` view's `sysml-view` macro fails without `dot` (a table and
+  the other renderers need no program).
 - **Cancellation (CLI-7)**: `main` uses `signal.NotifyContext`; the context
   flows into `Load`, `Render` (checked between pages, and passed to
   `ConvertDocumentContext`, which stops a conversion at asciidoctorg's next

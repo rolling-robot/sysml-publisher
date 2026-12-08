@@ -60,7 +60,7 @@ func run(ctx context.Context, args []string, stderr io.Writer) int {
 	configPath := fs.String("config", "", "configuration file (TOML); "+DefaultConfigFile+" in the working directory when unset (CFG-1)")
 	verbose := fs.Bool("v", false, "also log debug records: the duration of every stage and page")
 	logFormat := fs.String("log-format", "text", "format of the log on stderr: text or json")
-	dotCmd := fs.String("dot", "dot", "Graphviz's dot command, which lays out the diagrams sysml-view shows")
+	dotCmd := fs.String("dot", "dot", "Graphviz's dot command, which lays out a sysml-view whose renderer is dot (the default)")
 	fs.Usage = func() {
 		fmt.Fprintln(stderr, "Usage: sysml-publish -api ADDR [-config FILE] [-model DIR] [-out DIR] [-v] [-log-format text|json] [-dot CMD]")
 		fmt.Fprintln(stderr, "\nBuilds a static HTML page tree from the AsciiDoc textual representations of a SysML v2 model, parsed by a sysml-grpc service.")

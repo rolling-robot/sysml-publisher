@@ -4,6 +4,7 @@
 package site
 
 import (
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
@@ -14,6 +15,7 @@ import (
 	"github.com/rolling-robot/sysml-publisher/internal/model"
 	"github.com/rolling-robot/sysml-publisher/internal/servicetest"
 	"github.com/rolling-robot/sysml-publisher/internal/tree"
+	"github.com/rolling-robot/sysml-publisher/macros"
 )
 
 func renderSite(t *testing.T, fixture string) *Site {
@@ -21,6 +23,16 @@ func renderSite(t *testing.T, fixture string) *Site {
 }
 
 func renderSiteOptions(t *testing.T, fixture string, o Options) *Site {
+	return renderSiteWith(t, fixture, nil, o)
+}
+
+// renderSiteViews renders a fixture with views, for the pages that show one.
+func renderSiteViews(t *testing.T, fixture string, views macros.Views) *Site {
+	t.Helper()
+	return renderSiteWith(t, fixture, views, Options{})
+}
+
+func renderSiteWith(t *testing.T, fixture string, views macros.Views, o Options) *Site {
 	t.Helper()
 	m, err := model.Folder{Dir: filepath.Join("..", "..", "testdata", fixture), API: servicetest.API(t)}.Load(t.Context())
 	if err != nil {
@@ -31,7 +43,7 @@ func renderSiteOptions(t *testing.T, fixture string, o Options) *Site {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s, err := Render(t.Context(), tr, nil, nil, o)
+	s, err := Render(t.Context(), tr, nil, views, o)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -332,6 +344,29 @@ func TestPageTitles(t *testing.T) {
 	}
 	// The empty package page keeps the element name (PG-6).
 	mustContain(t, s, "T/index.html", "<h1>T</h1>")
+}
+
+// viewRenderers renders the default renderer as a table and each named
+// renderer as its source, for the pages of testdata/views.
+type viewRenderers struct{}
+
+func (viewRenderers) Render(context.Context, string) (*macros.Rendering, error) {
+	return &macros.Rendering{Table: [][]string{{"Element"}, {"x"}}}, nil
+}
+
+func (viewRenderers) RenderWith(_ context.Context, _, renderer string) (*macros.Rendering, error) {
+	return &macros.Rendering{Source: "flowchart LR\n A --> B\n", Renderer: renderer}, nil
+}
+
+// A view the mermaid renderer writes is a pre class mermaid (MC-21), which
+// makes the page load the site's mermaid.js, as a figure's page does (MC-25).
+func TestViewMermaidLoadsMermaid(t *testing.T) {
+	s := renderSiteViews(t, "views", viewRenderers{})
+	mustContain(t, s, "V/rendered/index.html", `<pre class="mermaid">`, "flowchart LR")
+	if _, ok := s.Files["assets/mermaid.min.js"]; !ok {
+		t.Error("the site carries no mermaid.min.js though a page shows a mermaid view")
+	}
+	mustContain(t, s, "V/rendered/index.html", "mermaid.min.js")
 }
 
 // A page whose representation shows a figure (MC-25) loads the site's

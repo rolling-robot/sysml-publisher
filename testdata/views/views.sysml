@@ -47,4 +47,15 @@ package V {
         rep language "asciidoc"
             /* sysml-view::sys[] */
     }
+
+    // Shows the sys view as the renderer's source (MC-21): mermaid in a pre
+    // the site's mermaid.js draws, the others as a listing.
+    part rendered {
+        rep language "asciidoc"
+            /* = Rendered
+
+               sysml-view::V::sys::interfaces[renderer=mermaid]
+
+               sysml-view::V::sys::interfaces[renderer=plantuml] */
+    }
 }

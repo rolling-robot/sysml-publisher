@@ -465,7 +465,7 @@ the element that owns the representation.
 | `sysml-ifaces::[<element>][name=short\|long]` | block | the interfaces and connections the element's ports are on: `i1 -> y`, or `i3 -> y, z` for the other parts |
 | `sysml-metadata-table::<metadata def>[]` | block | a table of that metadata's attributes on the element |
 | `sysml-value-table::[<element>][filter=<expression>]` | block | a table of the element's attributes and their values, its own first then those it inherits (the page's element without a target); `filter` keeps the rows the element-filter expression admits, as `sysml-member-list`'s does |
-| `sysml-view::[<view>][]` | block | the view as OpenSysML renders it: a diagram as an SVG picture, a table view as a table; a diagram needs Graphviz's `dot` |
+| `sysml-view::[<view>][renderer=dot\|mermaid\|plantuml\|d2\|drawio]` | block | the view as OpenSysML renders it, in the renderer named: `dot` (the default) as an SVG picture, laid out by Graphviz's `dot`; `mermaid` in a `pre` the site's mermaid.js draws; `plantuml`, `d2` and `drawio` as a listing of their source. A table view is shown as a table by `dot` only |
 | `sysml-fig::[<element>][]` | block | a Mermaid figure of an interface or a part: an interface's ends' common ancestor as the frame with an edge per pair of ends, or a part with its owned ports and the connections they are on; a part without ports fails with a placeholder |
 
 Inline macros go anywhere in text; block macros go on a line of their own.
@@ -638,7 +638,7 @@ sysml-publish -api ADDR [-config FILE] [-model DIR] [-out DIR] [-v] [-log-format
 | `-out DIR` | `./site` | folder to write the site to; replaced on every run |
 | `-v` | off | also report how long each stage and each page took |
 | `-log-format` | `text` | `text` for people, `json` for one JSON object per line, for CI and log tools |
-| `-dot CMD` | `dot` from `PATH` | Graphviz's `dot` command, which lays out the diagrams `sysml-view` shows; a diagram needs it, a table view needs no program |
+| `-dot CMD` | `dot` from `PATH` | Graphviz's `dot` command, which lays out a `sysml-view` whose renderer is `dot` (the default); the other renderers, and a table view, need no program |
 
 Everything the tool reports goes to stderr as log records (here for the UAV
 model, with the composite warning):
@@ -696,8 +696,10 @@ This is a first version.
 
 - Models are read from files only; reading from a SysML v2 API server is
   planned.
-- Views (`sysml-view`) are rendered by OpenSysML in process; a diagram is
-  laid out by Graphviz, which must be installed where the site is built.
+- Views (`sysml-view`) are rendered by OpenSysML in process in the renderer
+  named; the default `dot` is laid out by Graphviz, which must be installed
+  where the site is built, while `mermaid` is drawn in the browser and
+  `plantuml`, `d2` and `drawio` are shown as their source.
 - A failing macro leaves a placeholder and a warning; the run carries on.
 - The tool reads models through OpenSysML's SysML v2 API queries and element
   reads, which are not in an OpenSysML release yet: it is built against a
