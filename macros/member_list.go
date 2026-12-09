@@ -280,15 +280,13 @@ func (e *env) filterVerdict(id, expr string) (keep, unsure bool, err error) {
 }
 
 // evaluateFilter evaluates the expression with the element as its subject.
-// A true or false answer decides; nothing is not true, so it selects
-// nothing; any other answer, like an expression that does not evaluate, is
-// no verdict: the element is kept, and the reason reported.
+// The subject is the element's id, which the service reads when it is no
+// qualified name (§13, 6) — no name to construct or resolve. A true or
+// false answer decides; nothing is not true, so it selects nothing; any
+// other answer, like an expression that does not evaluate, is no verdict:
+// the element is kept, and the reason reported.
 func (e *env) evaluateFilter(id, expr string) filterVerdict {
-	qn, err := e.names.qualifiedName(id)
-	if err != nil {
-		return filterVerdict{keep: true, unsure: true, err: err}
-	}
-	v, err := e.m.Evaluate(e.ctx, qn, expr)
+	v, err := e.m.Evaluate(e.ctx, id, expr)
 	if err != nil {
 		return filterVerdict{keep: true, unsure: true, err: err}
 	}

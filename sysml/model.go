@@ -65,9 +65,11 @@ type Stats struct {
 // Stats are the reads made so far.
 func (m *Model) Stats() Stats { return m.stats }
 
-// Evaluate evaluates a SysML expression with the element named subject (by
-// qualified name) as its subject, so a feature reads that element's value:
-// its own, a redefinition's, or one inherited from its types.
+// Evaluate evaluates a SysML expression with the element named subject as
+// its subject, so a feature reads that element's value: its own, a
+// redefinition's, or one inherited from its types. The subject is named by
+// qualified name or by element id (the service reads a name first, then an
+// id — §13, 6).
 func (m *Model) Evaluate(ctx context.Context, subject, expression string) (opensysml.Value, error) {
 	if m.client == nil {
 		return nil, errors.New("sysml: the model is closed")
