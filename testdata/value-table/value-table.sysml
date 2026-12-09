@@ -98,9 +98,9 @@ package <VT> VT {
             /* Empty: nothing to show. */
     }
 
-    // An unnamed element with an attribute: the attribute cannot be
-    // evaluated, since an unnamed element is no expression subject
-    // (AGENTS §13, 6); its row shows (no value) and the macro warns.
+    // An unnamed element: its attributes evaluate with the element's id
+    // as the subject, which the service reads when it is no qualified
+    // name (AGENTS §13, 6); the row shows the value.
     part def {
         rep language "asciidoc"
             /* An unnamed part definition. */

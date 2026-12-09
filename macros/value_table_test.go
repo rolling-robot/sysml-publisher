@@ -94,12 +94,10 @@ func TestValueTable(t *testing.T) {
 		{"a base element", "VT/Base", "sysml-value-table::[]", baseRows, ""},
 		// No attributes: the macro line is dropped, as an empty list is.
 		{"no attributes", "VT/Empty", "sysml-value-table::[]", nil, ""},
-		// An unnamed element is no expression subject, so its attribute
-		// cannot be evaluated: the row shows (no value) and the table
-		// reports why (AGENTS §13, 6).
-		{"value not evaluated", "VT/unnamed-1", "sysml-value-table::[]",
-			[]string{"weight = " + noValueHTML},
-			"weight could not be evaluated; shown as (no value)"},
+		// An unnamed element evaluates by its element id, which the service
+		// reads when it is no qualified name (§13, 6): the value shows.
+		{"an unnamed element evaluates by its id", "VT/unnamed-1", "sysml-value-table::[]",
+			[]string{"weight = 3"}, ""},
 		// The filter is the element-filter expression of MC-12, judged per
 		// row as expose judges one.
 		{"filter, named", "VT/Pump", `sysml-value-table::[filter="@VT::graded"]`, []string{"flowRate = 2.5"}, ""},

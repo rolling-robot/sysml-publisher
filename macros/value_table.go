@@ -33,11 +33,7 @@ func registerValueTable(g *asciidoctor.ExtensionGroup, e *env) {
 				if err != nil {
 					return nil, err
 				}
-				qn, err := e.names.qualifiedName(id)
-				if err != nil {
-					return nil, err
-				}
-				n = element{id: id, qualifiedName: qn}
+				n.id = id
 			}
 			attrs, err := e.md.attributes(n.id)
 			if err != nil {
@@ -122,7 +118,9 @@ func (e *env) valueTable(parent asciidoctor.StructuralNode, from string, subject
 		}
 		text, noValue, warning := NoValue, true, ""
 		if name != sysml.UnnamedName {
-			v, verr := e.m.Evaluate(e.ctx, subject.qualifiedName, quoteName(name))
+			// The subject by element id, which the service reads when it is
+			// no qualified name (§13, 6) — no name to construct or resolve.
+			v, verr := e.m.Evaluate(e.ctx, subject.id, quoteName(name))
 			text, noValue, warning = valueCell(name, v, verr)
 		}
 		if warning != "" {
