@@ -18,13 +18,13 @@ COPY . .
 # sysml-publish from this module.
 RUN go build -trimpath -o /out/sysml-publish ./cmd/sysml-publish
 # sysml-grpc from OpenSysML, at the exact version go.mod pins (§10: client and
-# service must be builds of the same tree). go install resolves its own
-# dependencies and verifies against sum.golang.org; OpenSysML is excluded from
-# the sum database there because a regenerated GitHub archive has a different
-# checksum than the one this module's go.sum pins.
-RUN GONOSUMDB=github.com/Open-MBEE/OpenSysML \
-    go install -trimpath -o /out/sysml-grpc \
-    github.com/Open-MBEE/OpenSysML/cmd/sysml-grpc@v0.12.2-0.20261111062923-56febd38bcad
+# service must be builds of the same tree). `go install pkg@version` computes
+# its own requirements, so the module's go.sum needs none of OpenSysML's
+# transitive dependencies (our code does not import its commands); the tag's
+# archive verifies against sum.golang.org, so no sum-database exception is
+# needed here. go install has no -o; GOBIN is where it writes the binary.
+RUN mkdir -p /out && GOBIN=/out go install -trimpath \
+    github.com/Open-MBEE/OpenSysML/cmd/sysml-grpc@v0.13.0
 
 FROM alpine:3.22
 # dot lays sysml-view diagrams out; ca-certificates for a remote -api address

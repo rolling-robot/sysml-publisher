@@ -138,6 +138,13 @@
 - `sysml-iface-ends`' `depth` attribute is the second positional attribute
   (`[adoc, 2]`) since `rep` took the first; the named `depth=` keeps
   working, and the old positional depth (`[2]`) names the language `2`.
+- OpenSysML is pinned to the released `v0.13.0` (was a `develop` commit of
+  2026-11-11): the first tag carrying everything the tool reads through —
+  inline `ParseSources`, the query's representation properties,
+  `ElementProperties`, `RenderView`'s written forms and
+  `evaluate_subject`. Its tag archive verifies against the Go checksum
+  database, so the Docker build no longer needs a sum-database exception
+  for it.
 
 ### Added
 - The `rep` attribute of the list macros (MC-33): `sysml-member-list`,

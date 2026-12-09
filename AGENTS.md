@@ -53,12 +53,11 @@ go vet ./...
   capability the tool needs, is a runtime failure (ER-1), never a usage
   error.
 - **Dependencies are versions anyone can download** in `go.mod`: OpenSysML
-  at a `develop` commit (`v0.12.2-0.20261111062923-56febd38bcad`, for
-  `Client.Dial` to sysml-grpc, `ParseSources` documents as inline content,
-  the query properties `body`, `language` and `textualRepresentation`,
-  `Client.ElementProperties`, and `Client.RenderView`'s written forms
-  (`WithForm`: DOT, CSV, …), which no tag has yet; move to the next tag when
-  it is released) and asciidoctorg
+  `v0.13.0` (the first tag carrying everything the tool needs: `Client.Dial`
+  to sysml-grpc, `ParseSources` documents as inline content, the query
+  properties `body`, `language` and `textualRepresentation`,
+  `Client.ElementProperties`, and `Client.RenderView`'s written forms —
+  `WithForm`: DOT, CSV, …) and asciidoctorg
   `v0.2.2`; `go install …/cmd/sysml-publish@latest` must work, so `go.mod`
   never carries `replace` directives. OpenSysML pseudo-versions work: it
   has no submodules.
@@ -1026,11 +1025,13 @@ Problems met in OpenSysML while working on this tool: one entry each, with
 the version, what was seen, how to reproduce it, and the workaround used
 here. Add an entry whenever a new one is found; mark it **fixed in <version>**
 rather than deleting it, and drop the workaround once `go.mod` has the fix.
-"develop" means the commit `go.mod` pins (`6f9622b8a9`, 2026-11-10). The
-entries were found at `e074d3f40c` (2026-11-09) or earlier and have not been
-re-checked since; the workarounds still pass the tests.
+`go.mod` pins OpenSysML `v0.13.0` (2026-12-09); entries marked "develop" were
+found against the develop tree this tag grew from. Every entry was
+re-checked against `v0.13.0` on 2026-12-09; each says what that re-check
+found, and the workarounds still pass the tests.
 
-1. **Query keeps one value per property** (v0.12.1, develop). The query
+1. **Query keeps one value per property** (v0.12.1, develop; re-checked
+   v0.13.0: unchanged). The query
    evaluator stores only `values[0]` of each selected property
    (`internal/semantic/query/query.go`), and `QueryElement.Properties` is a
    `map[string]string`, so a list cannot be returned at all. Seen:
@@ -1038,54 +1039,75 @@ re-checked since; the workarounds still pass the tests.
    two reps give the first one only. Workaround: query the `Documentation` /
    `TextualRepresentation` elements by `owner`, or read the element with
    `ElementProperties`, whose values are lists.
-2. **Query `general` is typing and `:>` only** (v0.12.1, develop). For a
+2. **Query `general` is typing and `:>` only** (v0.12.1, develop; re-checked
+   v0.13.0: unchanged). For a
    usage it is its typings, for a definition its subclassifications; a
    usage's subsetting and redefinition (`part y :> x`) are absent, so
    "what specializes X" cannot be asked with one query. Workaround: build the
    generals graph from `ElementProperties(id, "ownedSpecialization")` and
    each relationship's `general`.
-3. **No representation properties in Query** (v0.12.1; **fixed in develop**,
-   PR #1926). `body`, `language`, `textualRepresentation` and `locale` were
-   unknown query properties (`unknown query property "language"`).
-4. **Query reports no `type` for a `MetadataUsage`** (v0.12.1; not yet
-   checked on develop): which metadata definition a usage has cannot be
-   queried. Workaround: `ElementProperties(id, "metadataDefinition")`.
-5. **Reflective reads of unnamed elements fail without a cast** (v0.12.1).
-   `(X meta SysML::Element).textualRepresentation` and `.documentation`
+3. **No representation properties in Query** (v0.12.1; **fixed in
+   v0.13.0**, PR #1926). `body`, `language`, `textualRepresentation` and `locale` were
+   unknown query properties (`unknown query property "language"`); v0.13.0
+   accepts them and answers — one value each (§13, 1):
+   `textualRepresentation` gives the first body, `language`/`body` answer
+   for the representation's owner only when it owns exactly one. The tool's
+   reads are unchanged: `ElementProperties` for the element's own lists,
+   the tree's owner query for rep elements.
+4. **Query reports no `type` for a `MetadataUsage`** (v0.12.1; **fixed in
+   v0.13.0**): Query answers `type: <def>` for a metadata usage now.
+   Workaround: `ElementProperties(id, "metadataDefinition")` — still the
+   tool's read, cached with every property read.
+5. **Reflective reads of unnamed elements fail without a cast** (v0.12.1;
+   re-checked v0.13.0: now unreachable through expressions — the
+   positional name fails the expression parse (§13, 6) before any
+   reflective read happens). `(X meta SysML::Element).textualRepresentation` and `.documentation`
    evaluate to `null: unsupported: metaobject of an element with no
    qualified name`; adding `as SysML::TextualRepresentation` (or
    `SysML::Documentation`) and reading `.body` works. Not used here:
    `ElementProperties` replaces it.
-6. **Positional names do not resolve in expressions** (v0.12.1):
-   `Evaluate` of `(M::D::'@0' meta SysML::TextualRepresentation).body` fails
+6. **Positional names do not resolve in expressions** (v0.12.1; re-checked
+   v0.13.0: unchanged in substance). `Evaluate` of `(M::D::'@0' meta SysML::TextualRepresentation).body` fails
    with `unresolved reference: M::D::@0`, although Query and
-   `ElementProperties` accept and return positional ids. An unnamed element
+   `ElementProperties` accept and return positional ids; the unquoted form
+   (`M::D::@0`) now fails earlier, at the expression parse. An unnamed element
    cannot be an expression's subject.
-7. **The cancellation error does not wrap `context.Canceled`** (v0.12.1):
+7. **The cancellation error does not wrap `context.Canceled`** (v0.12.1;
+   re-checked v0.13.0: unchanged — a CANCELLED `StatusError` whose message
+   is "context canceled", `errors.Is(err, context.Canceled)` false):
    detect cancellation with `ctx.Err()` (§5.5).
-8. **The unit `m^3/h` is rejected** with "Must be a valid feature" (v0.12.1;
-   cause not investigated).
-9. **View rendering is not public API** (v0.12.1; **fixed in develop**
-   `56febd38bcad`, 2026-11-11): the DOT and Mermaid writers are in
+8. **The unit `m^3/h` is rejected** (v0.12.1 with "Must be a valid
+   feature"; v0.13.0 with "a multiplicity bound must be a literal or a
+   feature name (KerML.xtext MultiplicityExpressionMember)"; cause not
+   investigated).
+9. **View rendering is not public API** (v0.12.1; **fixed in v0.13.0**,
+   first on develop `56febd38bcad`, 2026-11-11): the DOT and Mermaid writers are in
    `internal/ir/view`; `RenderView` gave only the view's data, and
    `RenderViewRequest` had no form. `WithForm` now writes the view (DOT,
    CSV, Mermaid, …), and `views.InProcess` uses it; there is no SVG form,
-   so Graphviz still lays a diagram out (TBD-9, MC-21).
+   so Graphviz still lays a diagram out (TBD-9, MC-21). Also on v0.13.0: a
+   table view refuses the diagram form (INVALID_ARGUMENT, "a table
+   rendering is not written as dot; ask for text, markdown, csv or tsv");
+   `views.InProcess` already answers that by asking the data form and
+   showing the table.
 10. **Export changes between v0.12.1 and develop** (not bugs, but they
-    changed this tool's output): every usage owns an unnamed `Multiplicity`
+    changed this tool's output; both hold on v0.13.0, pinned by the
+    member-list fixture): every usage owns an unnamed `Multiplicity`
     member, its implicit `[1..1]` included (left out of the members `sysml-member-list` lists); a
     usage's `type` includes the types it gets through subsetting or
     redefinition.
-11. **`develop` needs goldmark v1.8.7** while v0.12.1 used v1.8.6; a module
-    cache filled for v0.12.1 cannot build develop with `GOPROXY=off`.
+11. **v0.13.0 needs goldmark v1.8.7** while v0.12.1 used v1.8.6; a module
+    cache filled for v0.12.1 cannot build v0.13.0 with `GOPROXY=off`.
 12. **`ElementProperties` lists library relationships it cannot read**
-    (develop). `ScalarValues::Real`'s `ownedSpecialization` holds a
-    `Subclassification` whose id (`bead6e69-…`) `ElementProperties` answers
-    with "element not found". Reproduce: a model with `attribute mass :
+    (develop; re-checked v0.13.0: unchanged). `ScalarValues::Real`'s `ownedSpecialization` holds a
+    `Subclassification` whose id (`bead6e69-9665-…`) `ElementProperties` answers
+    with "no such element". Reproduce: a model with `attribute mass :
     Real;`, read `ownedSpecialization` of the type of `mass`, then `general`
     of the relationship. Workaround: `model.Generals` skips relationships it
     cannot read, so specialization chains stop at such library elements.
-13. **Reading a library element is slow** (develop). The first
+13. **Reading a library element is slow** (develop; re-checked v0.13.0:
+    unchanged — the first `ElementProperties` of `ScalarValues::Real` took
+    ~0.9 s). The first
     `ElementProperties` of any standard-library element builds the element
     form of its whole library document (`LibraryElementForm` →
     `modelToRDF`): about 3 s to build the tree of `model/` when the
@@ -1094,7 +1116,8 @@ re-checked since; the workarounds still pass the tests.
     from the all-elements query in `Load`) stops `Generals` at library
     elements without reading them; type names come from the reference's
     qualified name, also without a read.
-14. **No source text for expressions** (develop). `ElementProperties` of an
+14. **No source text for expressions** (develop; re-checked v0.13.0:
+    unchanged). `ElementProperties` of an
     expression gives its parts (`operator`, `argument`, `referent`, a
     literal's `value`) but not the text as written, which the API JSON
     export carried as `sysx:sourceText`. Seen: the metadata default
@@ -1102,7 +1125,8 @@ re-checked since; the workarounds still pass the tests.
     arguments. Workaround: `metadataIndex.valueText` writes literals,
     references and operators back; any other expression shows as its
     metaclass name.
-15. **No source positions for elements** (develop). Neither `Query` nor
+15. **No source positions for elements** (develop; re-checked v0.13.0:
+    unchanged). Neither `Query` nor
     `ElementProperties` gives the file and line an element is declared at;
     only diagnostics carry a `Span`. A comment body is also not its text as
     written: OpenSysML strips the common indentation and the line break
@@ -1113,7 +1137,8 @@ re-checked since; the workarounds still pass the tests.
     files to place macro warnings (MC-19, §5.3).
 16. **`Feature::type` is the derived feature type** (seen on the service at
     `34f6f6ce49`, 2026-11-15; OpenSysML #2198, between the pinned develop
-    and that build). `type` now answers a feature's written typings and the
+    and that build; re-checked v0.13.0: unchanged, the member-list fixture
+    passes). `type` now answers a feature's written typings and the
     types it inherits through subsetting and redefinition, with a written
     type another written one specializes folded away — KerML 1.1
     §8.3.3.3.4 `deriveFeatureType`: `Sport :> Wheel` with
@@ -1123,8 +1148,9 @@ re-checked since; the workarounds still pass the tests.
     `sysx:mappingValues` only, which `GetElementProperties` does not
     expose. Updated the fixture notes, the test and MC-12's example.
 17. **Docs of `assume`/`require` constraint members are not exported**
-    (seen on the current checkout, 2026-12-03; re-checked the same day
-    against `533687675d`). A `doc` written in the body of
+    (seen on the current checkout, 2026-12-03; re-checked against
+    `533687675d` the same day and against v0.13.0 on 2026-12-09: unchanged
+    — `documentation`, `ownedComment` and `ownedMember` still all empty). A `doc` written in the body of
     `assume constraint … { doc /* … */ }` or `require constraint …` is
     nowhere readable: the all-elements `Query` lists no `Documentation`
     element owned by the constraint, `ElementProperties` answers
@@ -1139,7 +1165,8 @@ re-checked since; the workarounds still pass the tests.
     once the export includes them.
 18. **Value expressions are owned members; untyped usages get their base
     type** (seen on the current checkout, 2026-12-03, ~500 commits past the
-    pinned develop). Two export shape changes, both visible through
+    pinned develop; re-checked v0.13.0: unchanged, both shapes as here).
+    Two export shape changes, both visible through
     `ElementProperties`:
     - A feature's `value` property answers nothing; its value expression is
       now the feature's owned member (id suffix `_pvalue`, an element of an
@@ -1157,14 +1184,17 @@ re-checked since; the workarounds still pass the tests.
       answer (DS-4); the member-list fixture notes and tests were
       updated.
 19. **RenderView honors a view's `depth`** (seen on the current checkout,
-    2026-12-03). A view's diagram folds the parts deeper than `depth` under
+    2026-12-03; re-checked v0.13.0: unchanged — the example model's
+    `avionicsInterfaces`, depth=1, still folds the deeper parts under a
+    stub). A view's diagram folds the parts deeper than `depth` under
     a stub ("nested deeper than 1 level; not shown") where the pinned
     develop ignored the attribute and drew the whole exposed tree; its data
     form lists the view's own attributes (an `attribute depth = 1;` in the
     view) among the rows too. The tool renders what the service gives
     (DS-4); no workaround, and `docs/example` shows the folded diagram.
 20. **Implied specializations of semantic metadata export for usages
-    only** (seen on the current checkout, 2026-12-03). The base type of a
+    only** (seen on the current checkout, 2026-12-03; re-checked v0.13.0:
+    unchanged, `TestSemanticMetadataInheritance` passes). The base type of a
     `SemanticMetadata` annotation (`#adoc part p;`, SysML v2 §7.27) makes
     the annotated element specialize it: a usage subsets the plural feature
     the definition binds, a definition subclassifies its type
@@ -1181,7 +1211,9 @@ re-checked since; the workarounds still pass the tests.
     representation and gets no page until the export answers it.
     Reproduce: `testdata/adoc/`, `TestSemanticMetadataInheritance`.
 21. **Evaluate cannot judge an annotation-feature comparison the way a
-    filter condition does** (seen on the current checkout, 2026-12-04). A
+    filter condition does** (seen on the current checkout, 2026-12-04;
+    re-checked v0.13.0: unchanged, the member-list fixture pins the
+    divergence). A
     filter condition's feature read (`FilterFeature`,
     `internal/semantic/semantics/filter.go`) answers the value the
     candidate's annotation of the metadata type binds the feature to, but
