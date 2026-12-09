@@ -348,7 +348,10 @@ site only when a page shows an icon in it, as `mermaid.js` is with a figure
 (MC-25).
 
 - `Site.Write` refuses to replace a non-empty folder without the
-  `.sysml-publish` marker, then `RemoveAll`s and writes (CLI-4). Not atomic:
+  `.sysml-publish` marker, then clears the folder's contents and writes
+  (CLI-4). The folder itself is kept, not removed: a mount point (a site
+  folder bind-mounted into a container) cannot be unlinked, and the
+  operator's permissions on the folder survive a run. Not atomic:
   a crash mid-write leaves a partial site (still marked, so the next run
   replaces it).
 - Macro warnings arrive as `macros.Warning{Page, Macro, Message}` and are
@@ -1070,8 +1073,13 @@ found, and the workarounds still pass the tests.
    v0.13.0: unchanged in substance). `Evaluate` of `(M::D::'@0' meta SysML::TextualRepresentation).body` fails
    with `unresolved reference: M::D::@0`, although Query and
    `ElementProperties` accept and return positional ids; the unquoted form
-   (`M::D::@0`) now fails earlier, at the expression parse. An unnamed element
-   cannot be an expression's subject.
+   (`M::D::@0`) now fails earlier, at the expression parse. The *subject*
+   of `Evaluate` is different: it is read as a qualified name first and,
+   failing that, as the element form's id or a positional name
+   (`SymbolContext.Lookup` in the service), so an element id
+   (`Values__custom__mass`, as `ElementProperties` reports one) or even
+   `Values::Pump::@0` works as the subject; it is references *inside* the
+   expression text that fail.
 7. **The cancellation error does not wrap `context.Canceled`** (v0.12.1;
    re-checked v0.13.0: unchanged — a CANCELLED `StatusError` whose message
    is "context canceled", `errors.Is(err, context.Canceled)` false):

@@ -42,6 +42,11 @@
   context element of a page whose view is not typed by `GridView`.
 
 ### Fixed
+- The site folder itself survives a run: `Site.Write` clears the folder's
+  contents (stale pages included) but no longer removes the folder, which
+  a run into a folder bind-mounted into a container needs — a mount point
+  cannot be unlinked. The marker rule is unchanged, and the operator's
+  permissions on the folder are kept.
 - `sysml-catalog` uses every `expose` statement of its view: the rows are
   the union of all the exposed trees, in statement order, each element
   once. A view with several exposes previously showed only the last one's

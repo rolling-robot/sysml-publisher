@@ -254,6 +254,36 @@ func TestWriteReplacesOnlyItsOwnFolder(t *testing.T) {
 	if _, err := os.Stat(stale); !errors.Is(err, os.ErrNotExist) {
 		t.Error("stale page survived a rerun (CLI-4)")
 	}
+
+	// The folder itself survives a rerun, with the operator's permissions
+	// on it: only its contents are cleared (CLI-4) — a folder mounted into
+	// a container is a mount point and cannot be removed at all.
+	out2 := filepath.Join(root, "mounted")
+	if err := os.MkdirAll(out2, 0o777); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(out2, 0o777); err != nil { // MkdirAll applies the umask
+		t.Fatal(err)
+	}
+	if err := s.Write(out2); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(root, 0o555); err != nil { // the parent, not the folder
+		t.Fatal(err)
+	}
+	if err := s.Write(out2); err != nil {
+		t.Fatalf("Write into a folder whose parent is read-only: %v", err)
+	}
+	if err := os.Chmod(root, 0o700); err != nil { // let TempDir cleanup work
+		t.Fatal(err)
+	}
+	info, err := os.Stat(out2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Mode().Perm() != 0o777 {
+		t.Errorf("the site folder's permissions changed on a rerun: %v", info.Mode().Perm())
+	}
 }
 
 // pd's representation uses sysml-element-name:[], so it renders differently

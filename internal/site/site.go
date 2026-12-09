@@ -336,14 +336,20 @@ func iconStyle(icon *tree.Icon) template.CSS {
 	return template.CSS(strings.Join(decls, "; "))
 }
 
-// Write replaces the site folder dir with s (CLI-4). An existing folder is
-// replaced only when it is empty or carries Marker from a previous run.
+// Write replaces the contents of the site folder dir with s (CLI-4). An
+// existing folder is replaced only when it is empty or carries Marker from
+// a previous run. The folder itself is kept — only its contents are
+// cleared — so a folder mounted in a container (a mount point cannot be
+// unlinked) and the operator's permissions on it survive a run.
 func (s *Site) Write(dir string) error {
-	if err := checkReplaceable(dir); err != nil {
+	entries, err := checkReplaceable(dir)
+	if err != nil {
 		return err
 	}
-	if err := os.RemoveAll(dir); err != nil {
-		return fmt.Errorf("removing the previous site: %w", err)
+	for _, e := range entries {
+		if err := os.RemoveAll(filepath.Join(dir, e.Name())); err != nil {
+			return fmt.Errorf("clearing the previous site: %w", err)
+		}
 	}
 	for name, data := range s.Files {
 		p := filepath.Join(dir, filepath.FromSlash(name))
@@ -361,21 +367,24 @@ func (s *Site) Write(dir string) error {
 // not written by this tool.
 var ErrNotASite = errors.New("refusing to replace a folder this tool did not create")
 
-func checkReplaceable(dir string) error {
+// checkReplaceable answers the entries of a folder dir this tool may
+// replace (CLI-4): one that does not exist, is empty, or carries Marker
+// from a previous run; nil, nil when there is nothing to clear.
+func checkReplaceable(dir string) ([]os.DirEntry, error) {
 	entries, err := os.ReadDir(dir)
 	if errors.Is(err, os.ErrNotExist) {
-		return nil
+		return nil, nil
 	}
 	if err != nil {
-		return fmt.Errorf("reading the site folder: %w", err)
+		return nil, fmt.Errorf("reading the site folder: %w", err)
 	}
 	if len(entries) == 0 {
-		return nil
+		return nil, nil
 	}
 	if _, err := os.Stat(filepath.Join(dir, Marker)); err == nil {
-		return nil
+		return entries, nil
 	}
-	return fmt.Errorf("%w: %s is not empty and has no %s file", ErrNotASite, dir, Marker)
+	return nil, fmt.Errorf("%w: %s is not empty and has no %s file", ErrNotASite, dir, Marker)
 }
 
 // Pages lists the page files of s, sorted; used for reporting.
