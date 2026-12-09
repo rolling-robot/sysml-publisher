@@ -327,28 +327,6 @@ func memberText(parent asciidoctor.Node, page element, m member, e *env, withTyp
 	return passthrough(text), nil
 }
 
-// membersFilter is which members the filter keeps: those typed by,
-// subclassing or subsetting the element it names, or of the element kind
-// it names.
-func membersFilter(filter string, n element, e *env) (func(member) (bool, error), error) {
-	general, err := e.names.resolve(filter, n, nil)
-	if err == nil {
-		return func(m member) (bool, error) { return e.m.Specializes(e.ctx, m.id, general.ID) }, nil
-	}
-	if !errors.Is(err, errNoSuchName) {
-		return nil, err // ambiguous: not read as a kind
-	}
-	kinds, err := e.kinds()
-	if err != nil {
-		return nil, err
-	}
-	kind, ok := kinds.lookup(filter)
-	if !ok {
-		return nil, fmt.Errorf("the model has no element named %q, and it is no element kind (such as partUsage)", filter)
-	}
-	return func(m member) (bool, error) { return m.metaclass == kind, nil }, nil
-}
-
 // membersWritten is the written form of sysml-member-list: the macro as
 // written, the rep attribute named-style like the other macros with more
 // attributes than one, and the filter expression with it.
