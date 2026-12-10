@@ -1,0 +1,39 @@
+# Copyright 2026 Petr Mukhachev
+# SPDX-License-Identifier: MIT
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<%= v[:canonical_link] %><title><%= v[:title_tab] %></title>
+<link rel="stylesheet" href="<%= v[:assets_href] %>asciidoctor.css">
+<link rel="stylesheet" href="<%= v[:assets_href] %>layout.css">
+<script src="<%= v[:assets_href] %>sort.js" defer></script>
+<script src="<%= v[:assets_href] %>sidebar.js" defer></script>
+<%= v[:mermaid_script] %></head>
+<body class="article">
+<div class="layout">
+<aside class="sidebar" aria-label="Page tree">
+<nav>
+<a class="home" href="<%= v[:home_href] %>"<%= v[:current_attr] %>><%= v[:site_title] %></a>
+<%= v[:nav_html] %>
+</nav>
+</aside>
+<main id="content">
+<h1><%= v[:title_html] %></h1>
+<%= v[:qualified_name_p] %>
+<%= v[:empty_p] %>
+<%= v[:landing_p] %>
+<% v[:own_html].each do |b| %><section class="rep">
+<%= b %>
+</section>
+<% end %>
+<% v[:inherited_html].each do |b| %><section class="rep inherited">
+<%= b %>
+</section>
+<% end %>
+</main>
+<div class="sidebar-resize" role="separator" aria-orientation="vertical" aria-label="Resize the sidebar" title="Drag to resize the sidebar; double-click to restore"></div>
+</div>
+</body>
+</html>
