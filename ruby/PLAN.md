@@ -27,6 +27,12 @@ out.
 - **Scope**: core pipeline first, macros staged. This plan covers
   stages 0–5 as the first pass; stages 6–7 are scheduled but not part
   of the first implementation round.
+- **No custom-macros API (was Go MC-20)**: Ruby hosts extend by code —
+  an Asciidoctor extension can call `Registry.register_inline` /
+  `register_block` with the rendering's env directly, or subclass the
+  macro classes — no re-compilation, no wrapper API needed. The Go
+  `Registry.Inline`/`Block`/`Call` surface and `FormatValue` are not
+  ported.
 
 ## Dependencies (Ruby side)
 
@@ -155,8 +161,8 @@ ruby/
 - **Stage 6 — remaining macros** (scheduled, second round):
   `sysml-rep`/`sysml-rep::`, `sysml-derived-from`, `sysml-derives`,
   `sysml-satisfied-by`, `sysml-satisfies`, `sysml-assumptions`,
-  `sysml-iface-ends`, `sysml-ifaces`, `sysml-fig` (Mermaid), custom
-  macros API (`Registry.Inline`/`Block` equivalent).
+  `sysml-iface-ends`, `sysml-ifaces`, `sysml-fig` (Mermaid) — one
+  commit per macro; the custom-macros API is dropped (see Decisions).
 - **Stage 7 — views + parity closeout** (scheduled, second round):
   `views` (RenderView with forms, dot layout via Graphviz),
   `sysml-view`, regenerated `docs/example` for the Ruby site, full
@@ -208,8 +214,21 @@ Rules carried over from the Go suite (§8):
   them (`bundle exec rake test` in ruby/): config and TOML, CLI usage
   errors and precedence, the tree's paths and hrefs, the core macros
   through the real service, and the site's pages and write rule.
-- **Stages 6–7** (rep, requirements, ifaces, fig, view macros; views and
-  the example site) are not started.
+- **Stage 6: implemented and committed, one macro per commit.** The rep
+  macros (`sysml-rep`, `sysml-rep::`), the requirement relationship
+  macros (`sysml-derived-from`, `sysml-derives`, `sysml-satisfied-by`,
+  `sysml-satisfies`, `sysml-assumptions`, over a shared `req_index`),
+  the interconnection macros (`sysml-iface-ends`, `sysml-ifaces`, over
+  `connections.rb` and the connection index), `sysml-fig` (the Mermaid
+  interconnection figure) and `sysml-view` with `Views::InProcess`
+  (RenderView through the Service; dot laid out with Graphviz, a table
+  view as a table, mermaid/plantuml/d2/drawio as source). Each carries
+  its test over the Go suite's fixture (`test/<name>_test.rb`, the
+  views renderer in `views_test.rb`), and the suite is green: 107
+  runs, 667 assertions, 2 skips (service unavailability, naming the
+  reason).
+- **Stage 7** (the example site, docs) is not started. `docs/example`
+  regeneration and the remaining documentation are left.
 - **First-pass acceptance** is met except `docs/example`, which is a
   stage 7 item.
 

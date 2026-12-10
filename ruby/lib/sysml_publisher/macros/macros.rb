@@ -319,30 +319,6 @@ module SysmlPublisher
         self
       end
 
-      # inline adds the caller's own inline macro (MC-20). It goes through
-      # the same path as the built-ins, so failures become placeholders
-      # and warnings. name must be a macro name and not start with
-      # sysml-.
-      def inline(asc_registry, name, regexp: nil, positional: [], written: nil, &body)
-        Registry.check_name(name)
-        Registry.register_inline(asc_registry, @env, name, regexp, positional, written, body)
-      end
-
-      # block adds the caller's own block macro (MC-20).
-      def block(asc_registry, name, positional: [], written: nil, &body)
-        Registry.check_name(name)
-        Registry.register_block(asc_registry, @env, name, positional, written, body)
-      end
-
-      def self.check_name(name)
-        if name.to_s.start_with?("sysml-")
-          raise Error, "a macro name may not start with sysml-: #{name}"
-        end
-        return if name.to_s.match?(/\A[a-z][a-z0-9-]*\z/)
-
-        raise Error, "#{name.inspect} is not a macro name: want lowercase letters, digits and hyphens"
-      end
-
       # register_inline registers one inline macro (the built-ins and the
       # caller's own take the same path, MC-20). rx replaces the default
       # pattern (optional targets, quoted segments); positional names the
