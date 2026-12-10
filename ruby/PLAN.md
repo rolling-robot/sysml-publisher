@@ -202,6 +202,14 @@ Rules carried over from the Go suite (§8):
   `assert_equal` on exact lists, never counts or loose substrings; assert
   exact warning lines; after writing a test for a rule, break the rule once
   and see the test fail.
+## Upstream quirks met in the port (candidates for AGENTS.md §13)
+
+- **A textual representation owned by an unnamed element is not in the
+  `instanceOf(TextualRepresentation)` query** (v0.13.0 service,
+  December 2026). A model with `part { rep language "adoc" /* … */ }`
+  answers the query without that representation; the Go tool shows the
+  same behavior, so both tools give the anonymous part no page. Not yet
+  investigated whether the rep is exported under another shape.
 
 ## Acceptance for the first pass (stages 0–5)
 
