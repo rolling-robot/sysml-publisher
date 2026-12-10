@@ -10,6 +10,14 @@
 module SysmlPublisher
 end
 
+# The generated gRPC stubs require "sysml_pb" by bare name; their folder is
+# on the load path first.
+$LOAD_PATH.unshift(File.expand_path("sysml_publisher/grpc", __dir__))
+require "sysml_publisher/grpc/sysml_services_pb"
+
+require "sysml_publisher/errors"
 require "sysml_publisher/config"
 require "sysml_publisher/log"
+require "sysml_publisher/service"
+require "sysml_publisher/client"
 require "sysml_publisher/cli"
