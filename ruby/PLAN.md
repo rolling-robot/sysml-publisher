@@ -161,8 +161,9 @@ ruby/
 - **Stage 6 — remaining macros** (scheduled, second round):
   `sysml-rep`/`sysml-rep::`, `sysml-derived-from`, `sysml-derives`,
   `sysml-satisfied-by`, `sysml-satisfies`, `sysml-assumptions`,
-  `sysml-iface-ends`, `sysml-ifaces`, `sysml-fig` (Mermaid) — one
-  commit per macro; the custom-macros API is dropped (see Decisions).
+  `sysml-iface-ends`, `sysml-ifaces`, `sysml-fig` (Mermaid),
+  `sysml-catalog` (MC-24) — one commit per macro; the custom-macros
+  API is dropped (see Decisions).
 - **Stage 7 — views + parity closeout** (scheduled, second round):
   `views` (RenderView with forms, dot layout via Graphviz),
   `sysml-view`, regenerated `docs/example` for the Ruby site, full
@@ -220,13 +221,16 @@ Rules carried over from the Go suite (§8):
   `sysml-satisfies`, `sysml-assumptions`, over a shared `req_index`),
   the interconnection macros (`sysml-iface-ends`, `sysml-ifaces`, over
   `connections.rb` and the connection index), `sysml-fig` (the Mermaid
-  interconnection figure) and `sysml-view` with `Views::InProcess`
+  interconnection figure), `sysml-view` with `Views::InProcess`
   (RenderView through the Service; dot laid out with Graphviz, a table
-  view as a table, mermaid/plantuml/d2/drawio as source). Each carries
-  its test over the Go suite's fixture (`test/<name>_test.rb`, the
-  views renderer in `views_test.rb`), and the suite is green: 107
-  runs, 667 assertions, 2 skips (service unavailability, naming the
-  reason).
+  view as a table, mermaid/plantuml/d2/drawio as source) and
+  `sysml-catalog` (a GridView's exposed elements as a filter-metadata
+  table). Each carries its test over the Go suite's fixture
+  (`test/<name>_test.rb`, the views renderer in `views_test.rb`), and
+  the suite is green: 112 runs, 734 assertions, 2 skips (service
+  unavailability, naming the reason). A registration-by-registration
+  audit against `macros/*.go` finds every Go macro ported; the
+  custom-macros API is dropped by decision (see Decisions).
 - **Stage 7** (the example site, docs) is not started. `docs/example`
   regeneration and the remaining documentation are left.
 - **First-pass acceptance** is met except `docs/example`, which is a
