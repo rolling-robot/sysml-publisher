@@ -202,6 +202,17 @@ Rules carried over from the Go suite (§8):
   `assert_equal` on exact lists, never counts or loose substrings; assert
   exact warning lines; after writing a test for a rule, break the rule once
   and see the test fail.
+## Status (December 2026)
+
+- **Stages 0–5: implemented and committed.** The Minitest suite covers
+  them (`bundle exec rake test` in ruby/): config and TOML, CLI usage
+  errors and precedence, the tree's paths and hrefs, the core macros
+  through the real service, and the site's pages and write rule.
+- **Stages 6–7** (rep, requirements, ifaces, fig, view macros; views and
+  the example site) are not started.
+- **First-pass acceptance** is met except `docs/example`, which is a
+  stage 7 item.
+
 ## Upstream quirks met in the port (candidates for AGENTS.md §13)
 
 - **A textual representation owned by an unnamed element is not in the

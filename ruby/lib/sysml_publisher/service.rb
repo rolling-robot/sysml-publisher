@@ -74,8 +74,11 @@ module SysmlPublisher
       d = ENV["OPENSYSML_DIR"]
       return d unless d.nil? || d.empty?
 
-      repo = File.expand_path("../..", __dir__) # ruby/ -> project root
-      File.join(File.dirname(repo), "sysmlv2", "OpenSysML")
+      # This file sits in ruby/lib/sysml_publisher; the project root is
+      # three up, and OpenSysML sits beside it.
+      repo = File.expand_path("../..", __dir__) # ruby/
+      project = File.expand_path("..", repo)    # the project root
+      File.join(File.dirname(project), "sysmlv2", "OpenSysML")
     end
 
     def cache_dir
@@ -84,13 +87,15 @@ module SysmlPublisher
     end
 
     # serve runs bin with a kernel-chosen port and returns the address it
-    # reports on stdout, and how to stop it.
+    # reports on stdout, and how to stop it. The service's log goes to
+    # its own pipe: only the address line is read here.
     def serve(bin)
       r, w = IO.pipe
+      er, ew = IO.pipe
       cmd = [bin, "-port", "0", "-report-address", "-health-port", "0"]
-      err = +"".b
-      pid = Process.spawn(*cmd, out: w, err: [:child, :out])
+      pid = Process.spawn(*cmd, out: w, err: ew)
       w.close
+      ew.close
       address = nil
       begin
         Timeout.timeout(120) do
@@ -99,14 +104,20 @@ module SysmlPublisher
       rescue Timeout::Error
         Process.kill("KILL", pid) rescue nil
         Process.wait(pid) rescue nil
-        raise Error, "#{bin} printed no address within 2m; stderr: #{one_line(err)}"
+        raise Error, "#{bin} printed no address within 2m; stderr: #{one_line(er.read || "")}"
       end
       if address.nil? || address.empty?
-        # Drain stderr a little for the message.
-        err << (r.read(1 << 14) || "")
         Process.wait(pid) rescue nil
         r.close
-        raise Error, "#{bin} printed no address; stderr: #{one_line(err)}"
+        er.close
+        raise Error, "#{bin} printed no address"
+      end
+      # The log is kept reading so the service never blocks writing it;
+      # the stop lambda closes both pipes and waits for the process.
+      log_thread = Thread.new do
+        er.read
+      rescue StandardError
+        nil
       end
       stop = lambda do
         Process.kill("TERM", pid) rescue nil
@@ -117,16 +128,8 @@ module SysmlPublisher
           Process.wait(pid) rescue nil
         end
         r.close unless r.closed?
-      end
-      # A thread keeps the stderr for a later failure message.
-      Thread.new do
-        begin
-          while (chunk = r.readpartial(1 << 14))
-            err << chunk
-          end
-        rescue StandardError
-          nil
-        end
+        er.close unless er.closed?
+        log_thread.join(0.1) rescue nil
       end
       [address, stop]
     end

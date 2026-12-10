@@ -80,6 +80,12 @@ module SysmlPublisher
       def self.segments(dir)
         dir.empty? ? [] : dir.split("/")
       end
+
+      # escape_segment escapes one folder segment for a URL, as the pages'
+      # links escape theirs (PathEscape's safe set, + as %2B).
+      def self.escape_segment(seg)
+        URI::DEFAULT_PARSER.escape(seg, /[^A-Za-z0-9_.~\-]/).gsub("+", "%2B")
+      end
     end
 
     # build computes the page tree of model:

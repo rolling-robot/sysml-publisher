@@ -4,16 +4,19 @@
 module SysmlPublisher
   # Ref identifies an element: one of the model, or a standard-library
   # element the model refers to.
-  Ref = Data.define(:id, :qualified_name, :metaclass) do
+  class Ref < Data.define(:id, :qualified_name, :metaclass)
     NO_REF = new(id: "", qualified_name: "", metaclass: "")
 
     def self.of(ref)
       ref || NO_REF
     end
 
+    # name is the last segment of the qualified name, unquoted: Real for
+    # ScalarValues::Real, top speed for M::'top speed'; "" for an unnamed
+    # element.
     def name
       qn = qualified_name
-      if (i = last_separator(qn)) >= 0
+      if (i = self.class.last_separator(qn)) >= 0
         qn = qn[(i + 2)..]
       end
       if qn.length >= 2 && qn.start_with?("'") && qn.end_with?("'")
@@ -22,11 +25,9 @@ module SysmlPublisher
       qn
     end
 
-    private
-
     # last_separator is the index of the last "::" outside quotes, -1 if
     # none.
-    def last_separator(qn)
+    def self.last_separator(qn)
       last = -1
       quoted = false
       i = 0

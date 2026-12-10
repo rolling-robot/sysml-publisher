@@ -195,7 +195,11 @@ module SysmlPublisher
                 "#{op}#{parts[0]}" # -x
               end
             when 2
-              if top
+              if op == "["
+                # A quantity literal the model wrote with a unit
+                # (12.0 [kg]): magnitude in brackets over the unit's name.
+                "#{parts[0]} [#{parts[1]}]"
+              elsif top
                 "#{parts[0]} #{op} #{parts[1]}"
               else
                 "(#{parts[0]} #{op} #{parts[1]})"

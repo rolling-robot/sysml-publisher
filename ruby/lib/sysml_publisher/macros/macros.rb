@@ -266,17 +266,27 @@ module SysmlPublisher
         @env = env
       end
 
-      # register adds the macros to the Asciidoctor registry.
+      # register adds the macros to the Asciidoctor registry through a
+      # Group: Asciidoctor resets a registry on every document's
+      # activation and re-activates the groups, so macros registered
+      # directly would vanish from the second page on — the Go bridge's
+      # ExtensionGroup, for the same reason (MC-4).
       def register(reg)
         @ad_registry = reg
-        Macros.register_name(self)
-        Macros.register_short_name(self)
-        Macros.register_qualified_name(self)
-        Macros.register_doc(self)
-        Macros.register_member_list(self)
-        Macros.register_metadata_table(self)
-        Macros.register_value_table(self)
-        Macros.register_value(self)
+        owner = self
+        grp = Class.new(Asciidoctor::Extensions::Group) do
+          define_method(:activate) do |registry|
+            Macros.register_name(owner)
+            Macros.register_short_name(owner)
+            Macros.register_qualified_name(owner)
+            Macros.register_doc(owner)
+            Macros.register_member_list(owner)
+            Macros.register_metadata_table(owner)
+            Macros.register_value_table(owner)
+            Macros.register_value(owner)
+          end
+        end
+        reg.groups[:sysml] = grp # MC-4: the macros in one group
         self
       end
 

@@ -1,7 +1,7 @@
 # Copyright 2026 Petr Mukhachev
 # SPDX-License-Identifier: MIT
 
-require "optparse"
+
 require "uri"
 
 module SysmlPublisher
@@ -75,30 +75,68 @@ module SysmlPublisher
 
     private
 
-    # parse reads the flags. Each flag that accepts a value records itself
-    # in given as it parses (OptionParser's designed use), so precedence
-    # never has to infer "was this flag given" from its value.
+    # parse reads the flags, in the Go flag package's shape: single-dash
+    # long names (-api, -model, ...), a value-taking flag takes the next
+    # argument or the text up to the first space in its own (-api=x),
+    # -v is boolean. Each flag that accepts a value records itself in
+    # given as it parses, so precedence never has to infer "was this flag
+    # given" from its value. -h prints the usage and is no error.
     def parse(argv)
       opts = { api: "", model: "./model", out: "./site", config: nil,
                verbose: false, log_format: "text", dot: "dot" }
       given = {}
-      parser = OptionParser.new do |o|
-        o.banner = "Usage: sysml-publish -api ADDR [-config FILE] [-model DIR] [-out DIR] [-v] [-log-format text|json] [-dot CMD]\n\n" \
-                   "Builds a static HTML page tree from the AsciiDoc textual representations of a SysML v2 model, parsed by a sysml-grpc service.\n"
-        o.on("-api ADDR", "address of the SysML v2 service (sysml-grpc) that parses the model and answers the reads (CLI-9); for example localhost:50051, or local to start one for this run and stop it after") { |v| opts[:api] = v; given[:api] = true }
-        o.on("-model DIR", "folder holding the SysML model files (*.sysml, *.kerml), searched recursively") { |v| opts[:model] = v; given[:model] = true }
-        o.on("-out DIR", "folder to write the pages to; replaced on every run") { |v| opts[:out] = v; given[:out] = true }
-        o.on("-config FILE", "configuration file (TOML); #{Config::DefaultConfigFile} in the working directory when unset (CFG-1)") { |v| opts[:config] = v; given[:config] = true }
-        o.on("-v", "also log debug records: the duration of every stage and page") { opts[:verbose] = true; given[:verbose] = true }
-        o.on("-log-format FORMAT", %w[text json], "format of the log on stderr: text or json") { |v| opts[:log_format] = v; given[:log_format] = true }
-        o.on("-dot CMD", "Graphviz's dot command, which lays out a sysml-view whose renderer is dot (the default)") { |v| opts[:dot] = v; given[:dot] = true }
+      value_flags = {
+        api: ->(v) { opts[:api] = v; given[:api] = true },
+        model: ->(v) { opts[:model] = v; given[:model] = true },
+        out: ->(v) { opts[:out] = v; given[:out] = true },
+        config: ->(v) { opts[:config] = v; given[:config] = true },
+        log_format: ->(v) { opts[:log_format] = v; given[:log_format] = true },
+        dot: ->(v) { opts[:dot] = v; given[:dot] = true }
+      }
+      i = 0
+      while i < argv.length
+        arg = argv[i]
+        if arg == "-h" || arg == "-help"
+          @stderr.puts usage
+          exit(ExitOK)
+        elsif arg.start_with?("-") && !arg.start_with?("--") && value_flags.key?(arg.delete_prefix("-").to_sym)
+          name = arg.delete_prefix("-").to_sym
+          if (eq = arg.index("="))
+            value_flags[name].call(arg[(eq + 1)..])
+          elsif i + 1 >= argv.length
+            raise UsageError, "flag #{arg} needs a value"
+          else
+            i += 1
+            value_flags[name].call(argv[i])
+          end
+        elsif arg == "-v"
+          opts[:verbose] = true
+          given[:verbose] = true
+        elsif arg.start_with?("-")
+          raise UsageError, "unknown flag #{arg}"
+        else
+          raise UsageError, "unexpected argument #{arg.inspect}"
+        end
+        i += 1
       end
-      parser.parse!(argv)
-      raise UsageError, "unexpected argument #{argv.last.inspect}" unless argv.empty?
-
       [opts, given]
-    rescue OptionParser::ParseError => e
-      raise UsageError, e.message
+    end
+
+    # usage is the -h text and the flag list.
+    def usage
+      <<~USAGE
+        Usage: sysml-publish -api ADDR [-config FILE] [-model DIR] [-out DIR] [-v] [-log-format text|json] [-dot CMD]
+
+        Builds a static HTML page tree from the AsciiDoc textual representations of a SysML v2 model, parsed by a sysml-grpc service.
+
+          -api ADDR    address of the SysML v2 service (sysml-grpc) that parses the model and answers the reads (CLI-9); for example localhost:50051, or local to start one for this run and stop it after
+          -model DIR   folder holding the SysML model files (*.sysml, *.kerml), searched recursively
+          -out DIR     folder to write the pages to; replaced on every run
+          -config FILE configuration file (TOML); #{Config::DefaultConfigFile} in the working directory when unset (CFG-1)
+          -v           also log debug records: the duration of every stage and page
+          -log-format  format of the log on stderr: text or json
+          -dot CMD     Graphviz's dot command, which lays out a sysml-view whose renderer is dot (the default)
+      USAGE
     end
 
     # config_path is the config file this run reads: the -config path, or
@@ -154,10 +192,14 @@ module SysmlPublisher
     module Formatters
       module_function
 
-      def text(_severity, _time, _progname, msg)
+      def text(severity, _time, _progname, msg)
         message, keywords = unpack(msg)
         line = keywords.map { |k, v| "#{k}=#{value(v)}" }.join(" ")
-        "#{message}" + (line.empty? ? "" : " #{line}") + "\n"
+        %(level=#{severity} msg=#{quote(message)}) + (line.empty? ? "" : " #{line}") + "\n"
+      end
+
+      def quote(s)
+        s.match?(/[\s"=]/) ? s.inspect : s
       end
 
       def json(severity, time, _progname, msg)
@@ -208,7 +250,7 @@ module SysmlPublisher
       end
 
       stage = monotonic
-      s = Site.render(tree: t, logger: @logger, views: Views::InProcess.new(model: m.model, dot: dot_cmd), options: site_opts)
+      s = Site.render(tree: t, logger: @logger, views: Views::InProcess.new(model: m, dot: dot_cmd), options: site_opts)
       @logger.debug("pages rendered", pages: t.pages.length + 1, duration: elapsed(stage))
       s.warnings.each { |w| @logger.warn(w) }
 
