@@ -301,6 +301,7 @@ module SysmlPublisher
             Macros.register_ifaces(owner)
             Macros.register_fig(owner)
             Macros.register_view(owner)
+            Macros.register_catalog(owner)
             Macros.register_metadata_table(owner)
             Macros.register_value_table(owner)
             Macros.register_value(owner)
