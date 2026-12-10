@@ -159,6 +159,9 @@ module SysmlPublisher
     # metadata def read by one macro is not read again by the next.
     class Env
       attr_reader :m, :pages, :names, :md
+      # views is the host's view renderer (Registry#set_views); nil when
+      # the host renders none and sysml-view fails.
+      attr_accessor :views
 
       def initialize(model, pages, warn)
         @m = model
@@ -167,6 +170,13 @@ module SysmlPublisher
         @names = Names::Index.new(model)
         @md = Metadata::Index.new(model, @names)
         @kinds = nil # the kind index, made on first use (kinds)
+        @views = nil
+      end
+
+      # render_view renders the view with the named renderer: the default
+      # through Views, another through RendererViews (MC-21).
+      def render_view(qualified_name, renderer)
+        ViewNode.render_view(self, qualified_name, renderer)
       end
 
       def emit(warning)
@@ -290,12 +300,22 @@ module SysmlPublisher
             Macros.register_iface_ends(owner)
             Macros.register_ifaces(owner)
             Macros.register_fig(owner)
+            Macros.register_view(owner)
             Macros.register_metadata_table(owner)
             Macros.register_value_table(owner)
             Macros.register_value(owner)
           end
         end
         reg.groups[:sysml] = grp # MC-4: the macros in one group
+        self
+      end
+
+      # set_views makes v render the views of sysml-view (MC-21). Without
+      # it, the macro fails (MC-19). A v that answers render_with too
+      # renders the renderer the macro names; another renders the default
+      # renderer only.
+      def set_views(v)
+        @env.views = v
         self
       end
 
