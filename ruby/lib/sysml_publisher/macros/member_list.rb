@@ -305,7 +305,7 @@ module SysmlPublisher
         # element has none: the caller falls back to the item's default
         # text and says so with missed.
         def text(e, id)
-          bodies = element_reps(e.m, id, @language)
+          bodies = Members.element_reps(e.m, id, @language)
           return "" if bodies.empty?
 
           @found += 1
