@@ -287,6 +287,7 @@ module SysmlPublisher
             Macros.register_satisfies(owner)
             Macros.register_assumptions(owner)
             Macros.register_member_list(owner)
+            Macros.register_iface_ends(owner)
             Macros.register_metadata_table(owner)
             Macros.register_value_table(owner)
             Macros.register_value(owner)
