@@ -85,7 +85,9 @@ ruby/
    ElementProperties / Evaluate / RenderView. Only the client moves from
    Go's Connect client to the `grpc` gem with generated stubs
    (`-port 0 -report-address -health-port 0` parsing for `-api local`
-   is ported from `internal/service`).
+   is ported from `internal/service`). One gem quirk goes in the client:
+   the gem reads a numeric `deadline:` as an absolute epoch time, so
+   seconds-from-now are converted to `Time.now + seconds` in one place.
 2. **Macros become native extensions.** The Go bridge's `inline`/`block`
    wrappers, `Passthrough`, node construction and placeholder-on-failure
    logic are reimplemented once against `Asciidoctor::Extensions`
