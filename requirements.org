@@ -52,7 +52,8 @@
 - CLI-5 :: The tool shall report a summary: number of files and elements
   loaded, and each page written with its path.
 - CLI-6 :: Everything the tool reports shall go to stderr as structured log
-  records (Go's log/slog): human-readable text by default, JSON with
+  records (Ruby's logger, the CLI's own text and JSON formats): human-readable
+  text by default, JSON with
   =-log-format json=. =-v= shall add debug records giving the duration of
   each stage (parse, query, page tree, each page, render, write), and the
   page tree record shall count the model's queries, element reads and
@@ -105,7 +106,8 @@
 - PG-2 :: A page shall show its title (PG-8), followed by the body of each
   AsciiDoc representation the element owns, in declaration order, and then
   its inherited representations (PG-7).
-- PG-3 :: Representation bodies shall be converted to HTML with asciidoctorg.
+- PG-3 :: Representation bodies shall be converted to HTML with the Ruby
+  Asciidoctor (the gem, not asciidoctorg).
 - PG-4 :: Representations in other languages shall be ignored with a
   warning naming the element and the language.
 - PG-5 :: An element without a name that has a page shall be named
@@ -255,8 +257,8 @@ Rules every AsciiDoc macro of the tool follows; AM-1 is the first macro.
 - MC-3 :: The same representation may render differently on different pages
   (MC-2), so each page shall render its representations itself rather than
   reuse another page's output.
-- MC-4 :: Macros shall be written in Go and registered on the asciidoctorg
-  instance in one place, the package =macros=, one file per macro
+- MC-4 :: Macros shall be written in Ruby and registered on the Asciidoctor
+  extension registry in one place, the =Macros= module, one file per macro
   with its test beside it.
 - MC-5 :: The page's element shall be passed to macros as document
   attributes set when a representation is converted (e.g. =sysml-element=,
@@ -468,9 +470,10 @@ Rules every AsciiDoc macro of the tool follows; AM-1 is the first macro.
   run shall go on and succeed, so every failing macro on every page is
   reported in one run; the rest of the page is rendered as usual. Only an
   interrupted run (CLI-7) stops rendering.
-- MC-20 :: Other Go programs shall be able to use the macros (package
-  =macros=, without internal packages) and to add AsciiDoc macros of their
-  own that behave like the =sysml-*= ones: they read the same model, name
+- MC-20 :: Other Ruby programs shall be able to use the macros (the
+  =SysmlPublisher::Macros= module, without internal packages) and to add
+  AsciiDoc macros of their own that behave like the =sysml-*= ones: they
+  read the same model, name
   elements as MC-15 says, link to pages as MC-18 does, show values as
   =sysml-value= does (MC-14), and a failing one leaves a placeholder and a
   warning (MC-19). Names starting with =sysml-= stay reserved for this
@@ -720,9 +723,10 @@ Rules every AsciiDoc macro of the tool follows; AM-1 is the first macro.
   and reported in the same warning. A target that names no element, or
   several, or an element kind as target, fails the macro (MC-19).
 * Open questions
-- TBD-9 :: (Decided: 3, behind the interfaces macros.Views and
-  macros.RendererViews, with =dot -Tsvg= for the layout as in 1 and the
-  =renderer= attribute for the other forms; MC-21.)
+- TBD-9 :: (Decided: 3, behind the interface of a view renderer host —
+  =Views= and =RendererViews= in the Ruby implementation — with =dot
+  -Tsvg= for the layout as in 1 and the =renderer= attribute for the other
+  forms; MC-21.)
   For AM-3: how a view becomes a picture. OpenSysML's public Go API
   (=RenderView=) gave only the view's data (nodes, edges, geometry) when
   this was decided; its DOT and Mermaid writers were in an internal package

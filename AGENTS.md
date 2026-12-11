@@ -2,7 +2,8 @@
 
 Guide for anyone (human or agent) changing this code: what the program does,
 how it is built, the rules the code relies on, and an assessment of the
-architecture as of November 2026.
+architecture as of December 2026 (the Ruby implementation; it replaced the
+original Go one the same month).
 
 The requirements live in `requirements.org` (IDs such as PG-7, MC-10, TBD-9
 below refer to it). The user-facing macro reference is `docs/macros.adoc`.
@@ -21,12 +22,12 @@ and does not hold one in memory** (DS-1): it reads the files' text and sends
 it to a **sysml-grpc** service (OpenSysML), which parses the model, holds it,
 and answers the tool's reads over the SysML v2 API surface it serves — Query,
 ElementProperties, Evaluate, RenderView. Representation bodies are
-AsciiDoc, rendered by asciidoctorg, and may use `sysml-*` macros that pull data
-from the model (names, docs, members, metadata tables, evaluated attribute
-values).
+AsciiDoc, rendered by the Ruby Asciidoctor gem, and may use `sysml-*` macros
+that pull data from the model (names, docs, members, metadata tables,
+evaluated attribute values).
 
 ```
-sysml-publish [-api ADDR] [-config FILE] [-model DIR] [-out DIR] [-v] [-log-format text|json] [-dot CMD]
+bin/sysml-publish -api ADDR [-config FILE] [-model DIR] [-out DIR] [-v] [-log-format text|json] [-dot CMD]
 # -api is required: the address of a sysml-grpc service (CLI-9); defaults:
 # ./model, ./site, dot from PATH; config file sysml-publish.toml (CFG-1..CFG-6)
 ```
@@ -34,118 +35,91 @@ sysml-publish [-api ADDR] [-config FILE] [-model DIR] [-out DIR] [-v] [-log-form
 ## 2. Building, running, testing
 
 ```sh
-go build -o bin/sysml-publish ./cmd/sysml-publish
+bundle install              # the gems, into vendor/bundle
 bin/sysml-publish -api localhost:50051   # ./model -> ./site, parsed by the service
 bin/sysml-publish -api local             # or: the tool starts and stops its own
-go test ./...                            # spawns a sysml-grpc, runs the fixtures through it
-go vet ./...
+bundle exec rake test       # spawns a sysml-grpc, runs the fixtures through it
 ```
 
 - **A sysml-grpc service is needed to run and to test.** `-api local`
   starts one of the run's own — from `PATH` or built from the OpenSysML
-  checkout (`../sysmlv2/OpenSysML`) — and stops it after; `internal/service`
-  is that logic, shared with the tests. Or start one yourself
-  (`go run ./cmd/sysml-grpc` serves gRPC, gRPC-Web and Connect on
-  `localhost:50051`, or `sysml-grpc -port 0 -report-address -health-port 0`
-  to let the kernel choose a port and print it) and name it with `-api`.
-  The tests get theirs from `internal/servicetest` and skip when it cannot
-  be obtained (§8). A service that cannot be reached, started, or lacks a
-  capability the tool needs, is a runtime failure (ER-1), never a usage
-  error.
-- **Dependencies are versions anyone can download** in `go.mod`: OpenSysML
-  `v0.13.0` (the first tag carrying everything the tool needs: `Client.Dial`
-  to sysml-grpc, `ParseSources` documents as inline content, the query
-  properties `body`, `language` and `textualRepresentation`,
-  `Client.ElementProperties`, and `Client.RenderView`'s written forms —
-  `WithForm`: DOT, CSV, …) and asciidoctorg
-  `v0.2.2`; `go install …/cmd/sysml-publish@latest` must work, so `go.mod`
-  never carries `replace` directives. OpenSysML pseudo-versions work: it
-  has no submodules.
-- **asciidoctorg is installable only from a release tag.** Its `master` keeps
-  the Asciidoctor and CodeRay Ruby sources as git submodules, which Go module
-  downloads leave out, so `//go:embed` in `rubysrc/rubysrc.go` finds no files
-  and the build fails; its tags (`v0.1.0`, `v0.2.0`, `v0.2.1`) commit the sources as plain
-  folders. Never require an asciidoctorg pseudo-version (`@master`, a commit).
-  A newer asciidoctorg API needs a new asciidoctorg tag first.
-- **Local development against checkouts** uses an untracked `go.work`
-  (ignored by `.gitignore`) with `use .` and two `replace` lines pointing at
-  the checkouts:
-
-  ```
-  go 1.27.2
-
-  use .
-
-  replace github.com/Open-MBEE/OpenSysML => ../sysmlv2/OpenSysML
-  replace github.com/rolling-robot/asciidoctorg => ../asciidoctorg
-  ```
-
-  Use `replace`, not
-  `use`, for them: `use` makes them main modules, which needs every
-  dependency's `go.mod` in the cache, including versions MVS does not pick.
-  Check the published versions with `GOWORK=off go build ./...` before a
-  release.
-- **Offline builds** work once the module cache is filled (`go mod download`
-  with network, once). In a sandbox without DNS, run Go with `GOPROXY=off`;
-  the Go tool resolves names itself, so a sandbox that lets `git` and `curl`
-  through can still block it. Building is offline, but running and testing
-  additionally need a sysml-grpc to dial.
-- **Toolchain**: Go 1.27.2+ (asciidoctorg's minimum).
-- `bin/`, `site/`, the root `sysml-publish` binary, `*.api.json` dumps and
-  `*~` backups are build output or scratch, ignored by `.gitignore`.
+  checkout (`../sysmlv2/OpenSysML`) — and stops it after; `service.rb` is
+  that logic, shared with the tests. Or start one yourself
+  (`go run ./cmd/sysml-grpc` in the OpenSysML checkout serves gRPC,
+  gRPC-Web and Connect on `localhost:50051`, or
+  `sysml-grpc -port 0 -report-address -health-port 0` to let the kernel
+  choose a port and print it) and name it with `-api`. The tests get theirs
+  from `test/servicetest.rb` and skip when it cannot be obtained. A service
+  that cannot be reached, started, or lacks a capability the tool needs, is
+  a runtime failure (ER-1), never a usage error.
+- **`bin/sysml-publish` is the launcher**: it puts `lib/` on Ruby's load
+  path and calls `SysmlPublisher::CLI.run`. There is no build step and no
+  install step; the gems must be installed once with `bundle install`.
+- **Ruby 3.4+.** The gems are pinned in `Gemfile.lock`; `google-protobuf`
+  is pinned exactly (`4.32.1`) — the gRPC runtime and the protobuf runtime
+  must agree, and a newer protobuf has broken grpc before.
+- **Offline**: once `vendor/bundle` is filled, everything but the tests
+  runs offline. The tests additionally need a sysml-grpc to dial.
+- `site/` (the default `-out`), `*.api.json` dumps and `*~` backups are
+  build output or scratch, ignored by `.gitignore`.
 
 ## 3. Layout
 
 ```
-cmd/sysml-publish/main.go   CLI: flags, wiring, messages, exit codes
-cmd/sysml-publish/config.go the config file: TOML, strict keys, flag precedence (CFG-1..CFG-6)
-CHANGELOG.md                changes per release
-internal/model/             reads the files' text, dials the Service, splits diagnostics; embeds *sysml.Model
-internal/service/           starts a local sysml-grpc (the CLI's -api local; the tests via servicetest)
-internal/servicetest/       the tests' address of a SysML service; skips when it cannot get one
-internal/tree/              which elements get pages, inheritance, names, paths,
-                            sidebar icons (SB-7, SB-8) (reads the model, writes nothing)
-internal/render/            convert representations per page (asciidoctorg), titles;
-                            source.go (where a macro is written, for warnings)
-internal/site/              lay a render result out as HTML files (html/template), write
-internal/site/assets/       asciidoctor.css (Asciidoctor default, MIT), layout.css,
+bin/sysml-publish           the launcher (load path + CLI.run)
+lib/sysml_publisher/
+  cli.rb                    CLI: flags, wiring, messages, exit codes
+  config.rb                 the config file: keys, strictness, precedence (CFG-1..CFG-6)
+  toml.rb                   the TOML reader for it (the strict subset the file may use)
+  log.rb                    the structured logger: text and JSON formatters
+  errors.rb                 Error, UsageError, DiagnosticsError
+  model_folder.rb           reads the files' text, dials the Service, splits diagnostics
+  client.rb                 the six RPCs the tool needs, shaped for the read layer
+  grpc/                     the generated protobuf/gRPC stubs (sysml_pb.rb, sysml_services_pb.rb)
+  model.rb                  the read layer over the parsed model (the sysml package's role)
+  tree.rb                   which elements get pages, inheritance, names, paths (PG-*, PT-*)
+  icon.rb                   sidebar icons from @Publisher metadata (SB-7, SB-8)
+  render.rb                 convert representations per page with Asciidoctor, titles,
+                            Asciidoctor's messages as log records, warning locations
+  site.rb                   lay a render result out as HTML files (page.html.erb), write
+  views.rb                  render views for sysml-view through the Service
+  service.rb                starts a local sysml-grpc (the CLI's -api local; the tests)
+  macros.rb                 requires every macro; the sysml-* macro names as constants
+  macros/                   one file per macro; names.rb (element lookup), kinds.rb,
+                            metadata.rb (metadata index), req_index.rb (requirement
+                            satisfies and derivations, MC-28..MC-32)
+  templates/page.html.erb   the page template (ERB)
+  assets/                   asciidoctor.css (Asciidoctor default, MIT), layout.css,
                             sort.js (table sorting in the browser, SB-4),
                             sidebar.js (sidebar resizing, SB-5; collapsible
                             branches remembered, SB-6),
-                            mermaid.min.js (Mermaid 12, MIT; MC-25; written with the site only when a
-                            page shows a figure),
-                            material-icons.woff2 (Material Icons, Apache License
-                            2.0, material-icons.LICENSE; SB-7; written with the
-                            site only when a page shows an icon),
-                            material-symbols.woff2 (Material Symbols Outlined,
-                            the variable font, Apache License 2.0,
-                            material-symbols.LICENSE; SB-8; written only when a
-                            page shows one of its icons)
-internal/site/page.html.tmpl
-sysml/                      public: reads the model the Service parsed (Query, Props, element facts,
-                            metadata bindings, Evaluate, RenderView)
-macros/                     public: the sysml-* AsciiDoc macros, one file per macro;
-                            names.go (element lookup), kinds.go (metaclass names),
-                            req_index.go (requirement satisfies and
-                            derivations, MC-28..MC-32);
-                            example_test.go (use from another module)
-views/                      public: renders views for sysml-view through the Service, in
-                            the renderer named (dot laid out with Graphviz, mermaid and
-                            the others as source)
+                            mermaid.min.js (Mermaid 12, MIT; MC-25; written with the site
+                            only when a page shows a figure),
+                            material-icons.woff2 + .LICENSE (Material Icons, Apache 2.0;
+                            SB-7; written only when a page shows an icon in it),
+                            material-symbols.woff2 + .LICENSE (Material Symbols Outlined,
+                            Apache 2.0; SB-8; written only when a page shows one of its
+                            icons),
+  material-icons.txt        Material Icons' ligature names (checked, SB-7)
+  material-symbols.txt      Material Symbols' own ligature table (checked, SB-8)
+test/                       Minitest, one file per module, real stack (§8)
+lib/sysml_publisher/*.rb    one file per module, its test beside it in test/
 model/                      the user's model (default input);
                             libraries/Adoc.sysml the #adoc documentation
                             library (PG-7, §13 20)
-testdata/<case>/            fixture models, one folder per test case
+testdata/<case>/            fixture models, one folder per test case, shared with the
+                            old Go suite
 docs/macros.adoc            user reference for the macros
 docs/example/               generated site of the multi-file UAV model in model/, linked from README.md
 requirements.org            requirements, decisions, open questions
+PLAN.md                     the port plan (Go -> Ruby), decisions and status
 ```
 
 ## 4. Pipeline
 
 ```
- model/*.sysml, *.kerml ── read as text ──▶ sysml-grpc  (the Service, DS-1)
-        │  model.Folder.Load: Dial + ParseSources (documents named by path;
+ model/*.sysml, *.kerml ── read as text ──▶ sysml-grpc  (DS-1)
+        │  ModelFolder#load: dial + ParseSources (documents named by path;
         │                                     .kerml documents carry LanguageKerML)
         ▼                            the model is parsed and held by the service
         │  capabilities checked once: parse_sources, query, element_properties,
@@ -153,96 +127,91 @@ requirements.org            requirements, decisions, open questions
         │  diagnostics: errors stop the run (ER-2); Query(all elements)
         │  -> ElementCount, Tops, own ids              (the client kept open)
         ▼
- model.Model { Files, Warnings, Tops; Query, Props, Evaluate }      (DS-4)
-        │  tree.Build(ctx, m)
+ Model { files, warnings, tops; query, props, evaluate }             (DS-4)
+        │  Tree.build(model:)
         │    Query TextualRepresentation -> AsciiDoc ones, their owners documented
         │    Query Usage/Definition -> generals walk -> inherited representations
         │    owner chains up to the tops -> ancestors; ownedMember order
         ▼
- tree.Tree { Root, Pages (pre-order), ByID, Model, Warnings }
-        │  render.Tree(ctx, t, Options{Logger, Pages, Views})
+ Tree::Tree { root, pages (pre-order), by_id, model, warnings }
+        │  Render.tree(t, options{logger:, pages:, views:})
         ▼
- asciidoctorg instance + macros.Register(ad, model, Pages (default: the tree), warn)
+ one Asciidoctor conversion per page's representation + macros.register(adreg, model:, pages:, warn)
    pass 1: convert every page's representations (per page — MC-3)
    pass 2: assign page titles per sibling group (PG-8, PG-9)
         ▼
- render.Result { Tree, Pages map[node]*Page{Title, Own, Inherited}, Warnings }
-        │  site.New              (site.Render = render.Tree + site.New)
+ Render::Result { tree, pages map[node] -> Page{title, own, inherited}, warnings }
+        │  Site.render(tree:, logger:, views:, options:)   = Render.tree + Site.new
         ▼
-   execute page.html.tmpl for every page + landing page, add assets + marker
+   execute page.html.erb for every page + landing page, add assets + marker
         ▼
- site.Site { Files map[path][]byte, Warnings }
-        │  Site.Write            replaces the out folder only if it carries .sysml-publish
+ Site::S { files map[path] -> bytes, warnings }
+        │  Site::S#write            replaces the out folder only if it carries .sysml-publish
         ▼
  site/…/index.html, site/assets/*.css, site/.sysml-publish
 ```
 
-Everything is in memory until `Site.Write`; a failing run writes nothing.
+Everything is in memory until `S#write`; a failing run writes nothing.
 
-## 5. Packages
+## 5. Modules
 
-### 5.1 `internal/model` and `sysml`
+### 5.1 `model_folder`, `client`, `model`
 
-`internal/model` reads the files' text, hands the model to the Service, and
-splits the diagnostics; the public package `sysml` reads the parsed model
-(`sysml.Open(ctx, client, parsed)`), for this tool and for other modules.
-`model.Model` embeds `*sysml.Model`, so its read methods are the model's.
+`model_folder.rb` reads the files' text, hands the model to the Service, and
+splits the diagnostics; `model.rb` reads the parsed model. `ModelFolder`'s
+load method walks the folder for `*.sysml`/`*.kerml` (sorted, so runs are
+deterministic; hidden files and folders skipped, DS-2), reads them, and
+sends them to the service at `api:` as the documents of one `ParseSources`,
+each named by its path (`.kerml` documents carry `LanguageKerML`), so
+cross-file references resolve (DS-2). It checks the service's capabilities
+once before parsing (`parse_sources`, `query`, `element_properties`,
+`render_view`, `render_view_form`, `evaluate_subject` — a service without
+the last two would silently change `sysml-value`'s and `sysml-view`'s
+answers), fails ER-1 with the address when it cannot reach the service or a
+capability is missing, splits diagnostics into errors (raised as
+`DiagnosticsError`) and warnings, and queries every element once
+(`read_index`): the element count, `tops` (top-level elements, file order)
+and the model's own ids (`contains?`). The tool holds no parsed model: the
+service does (DS-1); what the tool keeps is the hash, the diagnostics, and,
+later, each rendering's working set (representations, read properties, the
+macros' indexes).
 
-- `Folder{Dir, API}.Load` walks the folder for `*.sysml`/`*.kerml` (sorted, so
-  runs are deterministic; hidden files and folders skipped, DS-2), reads
-  them, and sends them to the service at `API` as the documents of one
-  `ParseSources`, each named by its path (`.kerml` documents carry
-  `LanguageKerML`), so cross-file references resolve (DS-2). It checks the
-  service's capabilities once before parsing (`parse_sources`, `query`,
-  `element_properties`, `render_view`, `render_view_form`,
-  `evaluate_subject` — a service without the last two would silently change
-  `sysml-value`'s and `sysml-view`'s answers), fails ER-1 with the address
-  when it cannot reach the service or a capability is missing, splits
-  diagnostics into errors (returned as `*DiagnosticsError`) and warnings,
-  and queries every element once (`readIndex`): `ElementCount`, `Tops`
-  (top-level elements, file order) and the model's own ids (`Contains`).
-  The tool holds no parsed model: the service does (DS-1); what the tool
-  keeps is the hash, the diagnostics, and, later, each rendering's working
-  set (representations, read properties, the macros' indexes).
-- **Reading (DS-4)**: no whole-model export. `Query` selects elements
+- **Reading (DS-4)**: no whole-model export. `query` selects elements
   (OpenSysML's SysML v2 API query; one value per property, so never read a
-  multi-valued property through it — §13). `Props(ctx, id, names...)` reads
-  one element's metamodel properties through `ElementProperties` (the API's
+  multi-valued property through it — §13). `props(id, *names)` reads one
+  element's metamodel properties through `ElementProperties` (the API's
   get-element), by form id (`M__pd`), qualified name or positional id
   (`M::@2`); values are cached per element and property, the entry shared
-  by every name it was asked by. `Ref{ID, QualifiedName, Metaclass}` is an
-  element reference; `Ref.Name()` is the unquoted last segment.
-- **Element facts** (`facts.go`), for any element, page or not: `Name`
-  (derived: redefinitions borrow names), `ShortName`, `QualifiedName`
+  by every name it was asked by. `Ref` (a `Data` object: `id`,
+  `qualified_name`, `metaclass`) is an element reference; `Ref#name` is the
+  unquoted last segment.
+- **client.rb** is the tool's client of the service: the six RPCs the tool
+  needs (dial, capabilities, ParseSources, Query, ElementProperties,
+  Evaluate, RenderView), shaped for the read layer, each with a deadline.
+  The generated stubs (`grpc/`) stay generic; OpenSysML's wire quirks are
+  handled here (§13). Not safe for concurrent use (the property cache).
+- **Element facts** (`model.rb`), for any element, page or not: `name`
+  (derived: redefinitions borrow names), `short_name`, `qualified_name`
   (positional name `M::@2` for an unnamed element, counted in the owner's
-  `ownedMember`), `Owner`, `Members`, `Types`, `Docs`,
-  `Representation(s)`, `Generals` (all owned specializations),
-  `Specializes` (transitive typing, subclassification or subsetting over
-  `Generals`; `sysml-member-list`), `Redefined`. `Generals` of a library element are none and unread (§13,
+  `ownedMember`), `owner`, `members`, `types`, `docs`, `representations`,
+  `generals` (all owned specializations), `specializes` (transitive typing,
+  subclassification or subsetting over `generals`; `sysml-member-list`),
+  `redefined`. `generals` of a library element are none and unread (§13,
   13).
-- **Metadata** (`metadata.go`): `Metadata(ctx, id, defName)` answers what the
-  element's own usage of the metadata def named `defName` binds, by
-  attribute name: a `Binding` holds the value's text and whether it is a
-  string literal; `ok` is false when the element carries no such usage.
-  Inherited annotations are not included: OpenSysML's `inheritedFeature`
-  leaves metadata usages out (owned through an `OwningMembership`) and
-  `inheritedMembership` has no nearest-first order, so the tree resolves
-  them over `Generals` (SB-7, §13).
-- `Stats()` counts queries, element reads and cache hits; the CLI logs them
+- **Metadata** (`metadata` on the model, and the macros' own `Metadata`
+  index): what the element's own usage of a metadata def binds, by
+  attribute name — value text and whether it is a string literal. Inherited
+  annotations are not included by the service (§13, 20), so the tree
+  resolves them over `generals`.
+- `stats` counts queries, element reads and cache hits; the CLI logs them
   with the page tree record.
-- The SysML client stays open after a successful load for `Props`,
-  `Query`, `Model.Evaluate(ctx, subjectQualifiedName, expression)` and
-  `Model.RenderView`; the caller must `Close()` it (a dialed service keeps
-  running: it was not the client's to stop). Not safe for concurrent use
-  (the cache).
-- `Source` is the seam between the tool and a service kind (DS-3): `Folder`
-  speaks sysml-grpc through `opensysml.Dial` today; a Flexo/REST Source is
-  to be added later without touching the rest of the tool. `Evaluate` is
-  not part of the interface.
+- The model (and its client) stays open after a successful load for
+  `props`, `query`, `evaluate(subject, expression)` and `render_view`; the
+  caller must `close` it. Test helper convention: `t.cleanup { model.close }`.
 
-### 5.2 `internal/tree`
+### 5.2 `tree` and `icon`
 
-`Build(ctx, m)` reads the model and writes nothing; this is where the
+`Tree.build(model:)` reads the model and writes nothing; this is where the
 requirements about *which* pages exist live. It starts from a query (DS-4)
 and reads only the elements that get pages and their surroundings.
 
@@ -250,7 +219,7 @@ and reads only the elements that get pages and their surroundings.
   `language` is `adoc`/`asciidoc` (case-insensitive) are grouped by owner,
   and their owners are documented. Others → warning (PG-4).
 - **Inheritance** (PG-7): one Query for `Usage`/`Definition`; for each, a
-  BFS over `Model.Generals` (every owned specialization: typing,
+  BFS over `Model#generals` (every owned specialization: typing,
   subclassification, subsetting, redefinition, reference subsetting, plus
   the derived `type` answer, which carries the specializations semantic
   metadata implies — `#adoc`'s base, SysML v2 §7.27 — since the implied
@@ -260,119 +229,119 @@ and reads only the elements that get pages and their surroundings.
   query asks "what specializes X" across subsetting (§13, 2), hence the
   walk.
 - **Pages**: documented elements and their owners up to the tops are kept
-  (PG-1, PG-6); the tree is laid out from `Model.Tops` over `ownedMember`,
+  (PG-1, PG-6); the tree is laid out from `model.tops` over `ownedMember`,
   in declaration order; anything not kept is pruned (PT-4).
-- **Names**: `Model.Name` (derived `name`: redefinitions borrow names),
-  else `Unnamed` with the `Unnamed` flag set.
-- **Paths**: `Dir` is the slash path of folder segments (PT-1). Segments are
-  made filesystem-safe; unnamed siblings become `unnamed-N` (PT-6); clashes
-  (case-insensitive) get `-2`, `-3`.
-- Nodes carry what pages need (name, qualified name, folder,
-  representations), nothing for macros: macros read the model themselves.
-- **Icons** (`icon.go`, SB-7, SB-8): each page's `Icon` is the one its
-  nearest `@Publisher` annotation asks for — its own, else the nearest over
-  `Generals`, breadth first (PG-7's walk) — read with `Model.Metadata`, once
-  per element. `icon` is checked against the ligature names of the font
-  `iconFontFamily` names when the site ships that font (`material-icons.txt`
-  for Material Icons, the default; `material-symbols.txt`, the font's own
-  ligature table, for Material Symbols Outlined); a family the site does not
-  ship is the model's own and its names are unchecked. `iconColor` and the
-  family must match the grammar the site writes into a style attribute
-  (`cssColor`, `cssFontFamily`), so model text cannot leave the declaration.
-  An unusable value warns once per annotated element, naming it
-  (`FallbackIcon` for an icon, the sidebar's colour, `MaterialIconsFont`),
+- **Names**: `Model#name` (derived `name`: redefinitions borrow names),
+  else `Unnamed` (`UnnamedName`, with the unnamed flag set).
+- **Paths**: `dir` is the slash path of folder segments (PT-1). Segments
+  are made filesystem-safe (`Tree.escape_segment`); unnamed siblings
+  become `unnamed-N` (PT-6); clashes (case-insensitive) get `-2`, `-3`.
+- **Icons** (`icon.rb`, SB-7, SB-8): each page's `icon` is the one its
+  nearest `@Publisher` annotation asks for — its own, else the nearest
+  over `generals`, breadth first (PG-7's walk) — read with the model's
+  metadata read, once per element. `icon` is checked against the ligature
+  names of the font `icon_font_family` names when the site ships that font
+  (`material-icons.txt` for Material Icons, the default;
+  `material-symbols.txt`, the font's own ligature table, for Material
+  Symbols Outlined); a family the site does not ship is the model's own
+  and its names are unchecked. `icon_color` and the family must match the
+  grammar the site writes into a style attribute (`css_color`,
+  `css_font_family`), so model text cannot leave the declaration. An
+  unusable value warns once per annotated element, naming it
+  (`FALLBACK_ICON` for an icon, the sidebar's colour, the default font),
   never failing the build (MC-19).
-- `Href(from, to)` is the one relative-link function (shortest path,
-  segments URL-escaped, `+` as `%2B`). `Tree.Href(fromID, toID)` is the
-  same by element id, `ok` false when either has no page: it makes the tree
-  the macros' `macros.Pages`.
+- `Tree.href(from, to)` is the one relative-link function (shortest path,
+  segments URL-escaped, `+` as `%2B`). `Tree#href(from_id, to_id)` is the
+  same by element id, `ok` false when either has no page: it makes the
+  tree the macros' `pages`.
 
-Three names, kept apart: `Node.Name` is the element's **name** (`Unnamed`,
-the constant `UnnamedName`, when it has none); `Node.QualifiedName` is the
-**qualified name**, or the positional name `M::@2` for an unnamed element, and
-is what messages and `Evaluate` use; the **page title** is decided later in
-`site` (PG-8) and is not stored on the node.
+Three names, kept apart: `Node#name` is the element's **name** (`Unnamed`
+when it has none); `Node#qualified_name` is the **qualified name**, or the
+positional name `M::@2` for an unnamed element, and is what messages and
+`evaluate` use; the **page title** is decided later in `render`/`site`
+(PG-8) and is not stored on the node.
 
-### 5.3 `internal/render` and `internal/site`
+### 5.3 `render` and `site`
 
 Rendering is split from output so another output (Confluence, say) can
-take the same converted pages: `internal/render` converts and titles,
-`internal/site` writes HTML files.
+take the same converted pages: `render.rb` converts and titles,
+`site.rb` writes HTML files.
 
-`render.Tree(ctx, t, Options{Logger, Pages, Views})`:
+`Render.tree(t, options{logger:, pages:, views:})`:
 
-- creates **one** asciidoctorg instance per call and registers the
-  macros on it, with `Options.Pages` deciding their links between pages
-  (MC-18; nil: the tree's relative links, `tree.Tree.Href`). An output
-  whose pages are not the site's folders passes its own. `Options.Views`
-  renders `sysml-view`'s views (`Registry.SetViews`; nil: every
-  `sysml-view` fails). A `Views` that is also a `macro.RendererViews`
-  renders the renderer the macro names (`dot`, `mermaid`, `plantuml`, `d2`,
-  `drawio`); another host renders the default `dot` only, and a named
-  renderer fails rather than quietly writing `dot` (MC-21).
-- **Pass 1** (`renderer.body`): each page converts each of its
-  representations with `ConvertDocumentContext`, passing the page's element id as
-  the document attribute `sysml-element` (`macros.Attributes`). The first
-  representation (page order: own, then inherited) with an AsciiDoc header
-  (`= Title`) supplies the page title; later ones are converted with
-  `showtitle` so their titles stay visible (PG-10). Only a header title
-  counts — Asciidoctor's `Doctitle` would fall back to the first section.
-- **Pass 2** (`assignTitles`): per sibling group — document title, else
+- creates the Asciidoctor extension registry for the run and registers
+  the macros on it (`Macros.register(adreg, model:, pages:, warn:)`), with
+  `options.pages` deciding their links between pages (MC-18; nil: the
+  tree's relative links, `Tree#href`). An output whose pages are not the
+  site's folders passes its own. `options.views` sets the view renderer
+  (`registry.set_views`; nil: every `sysml-view` fails). A `views` that
+  also answers `render_with` renders the renderer the macro names (`dot`,
+  `mermaid`, `plantuml`, `d2`, `drawio`); another host renders the default
+  `dot` only, and a named renderer fails rather than quietly writing
+  `dot` (MC-21).
+- **Pass 1**: each page converts each of its representations with the
+  document attribute `sysml-element` set to the page's element id
+  (`Macros::AttrElement`; MC-5). The first representation (page order:
+  own, then inherited) with an AsciiDoc header (`= Title`) supplies the
+  page title; later ones are converted with `showtitle` so their titles
+  stay visible (PG-10). Only a header title counts — Asciidoctor's
+  doctitle would fall back to the first section.
+- **Pass 2** (`assign_titles`): per sibling group — document title, else
   `untitled-N`; empty ancestor pages use the element name; duplicates get
-  `-N` (PG-8, PG-9). A `Title` has an HTML form (heading, keeps inline
+  `-N` (PG-8, PG-9). A title has an HTML form (heading, keeps inline
   markup) and a text form (tab and sidebar).
-- returns `Result{Tree, Pages, Warnings}`: a `Page{Title, Own,
-  Inherited}` (HTML fragments) for every page of `Tree.Pages`, none for
-  the root; `Warnings` as `macros.Warning`s, location filled.
+- returns `Result{tree, pages, warnings}`: a `Page{title, own,
+  inherited}` (HTML fragments) for every page of `tree.pages`, none for
+  the root; `warnings` as `Macros::Warning`s, location filled.
 
-`site.New(result, Options{Title, BaseURL})` lays the result out: `page.html.tmpl`
-for every page and the landing page, with the sidebar built from the tree, the
-stylesheets and the marker. `Options.Title` is the site's title (CFG-4;
-default `LandingTitle`), `Options.BaseURL` gives every page a canonical link
-(CFG-5; the pages' links stay relative). Asciidoctor output is trusted as
-`template.HTML` (secure safe mode); everything else is escaped by
-`html/template`. Its links are the tree's, so the result must be rendered
-with `Pages` nil. `site.Render(ctx, t, logger, views, o)` is `render.Tree`
-then `New`, and is what the CLI calls.
+`Site.render(tree:, logger:, views:, options:)` is `Render.tree` then
+`Site.new`; it is what the CLI calls. `Site.new(result, options{title:,
+base_url:})` lays the result out: `page.html.erb` for every page and the
+landing page, with the sidebar built from the tree, the stylesheets and
+the marker. `options.title` is the site's title (CFG-4; default
+`LandingTitle`), `options.base_url` gives every page a canonical link
+(CFG-5; the pages' links stay relative). Asciidoctor output is trusted
+HTML; every other field the template receives arrives HTML-escaped from
+the layout, and the ERB escapes again — no model text reaches the page
+unescaped.
 
-A sidebar item shows its page's icon before the title (SB-7, SB-8): the
-tree's `Icon` as a span of class `icon icon-font` for Material Icons or
-another font the model named, `icon icon-symbols` for Material Symbols, or
-`icon icon-fallback` for the fallback glyph in the platform's emoji stack,
-`aria-hidden` because the title follows. The font family and colour the
-model named go in a `style` attribute built by `iconStyle` from the tree's
-checked values, written as `template.CSS`; a family the site ships is left
-to the stylesheet's class. Each icon font (`assets/material-icons.woff2`,
-`assets/material-symbols.woff2`) with its licence text is written with the
-site only when a page shows an icon in it, as `mermaid.js` is with a figure
-(MC-25).
-
-- `Site.Write` refuses to replace a non-empty folder without the
-  `.sysml-publish` marker, then clears the folder's contents and writes
-  (CLI-4). The folder itself is kept, not removed: a mount point (a site
-  folder bind-mounted into a container) cannot be unlinked, and the
-  operator's permissions on the folder survive a run. Not atomic:
-  a crash mid-write leaves a partial site (still marked, so the next run
-  replaces it).
-- Macro warnings arrive as `macros.Warning{Page, Macro, Message}` and are
-  kept once per (page, macro) in `Result.Warnings` (MC-7); `Site.Warnings`
-  are their lines, `<file>:<line>: <page>: <macro>: <message>`. Deduplication is by those
+- A sidebar item shows its page's icon before the title (SB-7, SB-8): a
+  span of class `icon icon-font` for Material Icons or another font the
+  model named, `icon icon-symbols` for Material Symbols, or
+  `icon icon-fallback` for the fallback glyph, `aria-hidden` because the
+  title follows. The font family and colour the model named go in a
+  `style` attribute built from the tree's checked values; a family the
+  site ships is left to the stylesheet's class. Each icon font with its
+  licence text is written with the site only when a page shows an icon in
+  it, as `mermaid.min.js` is with a figure (MC-25).
+- `S#write` refuses to replace a non-empty folder without the
+  `.sysml-publish` marker (`check_replaceable`), then clears the folder's
+  contents and writes (CLI-4). The folder itself is kept, not removed: a
+  mount point (a site folder bind-mounted into a container) cannot be
+  unlinked, and the operator's permissions on the folder survive a run.
+  Not atomic: a crash mid-write leaves a partial site (still marked, so
+  the next run replaces it).
+- Macro warnings arrive as `Macros::Warning{page, macro, message,
+  location}` and are kept once per (page, macro) in `Result#warnings`
+  (MC-7); `S#warnings` are their lines,
+  `<file>:<line>: <page>: <macro>: <message>`. Deduplication is by those
   fields, never by the text, so rewording a message cannot change it
-  (`TestWarningsOncePerPageAndMacro`).
-- **Asciidoctor's messages** (`asciidoclog.go`, CLI-6): without a log
-  handler, Asciidoctor writes raw lines to stderr (`asciidoctor: WARNING:
-  <stdin>: line 3: ...`), outside slog and the JSON format. `render.Tree`
-  registers `asciidocLog`, asciidoctorg's `SlogHandler` adapted: the record
-  goes to `Options.Logger` at the message's severity, as
+  (`TestWarningsOncePerPageAndMacro` in the old Go suite; the Ruby suite
+  pins the same rule).
+- **Asciidoctor's messages** (CLI-6): without a handler, Asciidoctor logs
+  through its own logger. `Render.tree` installs `AsciidocLog` — a
+  `Logger` subclass routing in `#add` (Ruby 3.4's `Logger.new(IO::NULL)`
+  leaves `@logdev` nil, so a device-level trick drops every record): the
+  record goes to `options.logger` at the message's severity, as
   `msg="asciidoc: <message>"` with `element` (the page's element) and
-  `location` (`sources.lineOf`: the body line Asciidoctor reports, turned
+  `location` (`Sources#line_of`: the body line Asciidoctor reports, turned
   into the model's file:line; Asciidoctor counts the body's leading blank
   lines, which OpenSysML keeps). An inherited representation's message is
-  logged on each page that shows it. They are not `Result.Warnings`.
-- **Source locations** (`source.go`, MC-19): the model gives no source
-  positions (§13, 15), so `render.Tree` fills `Warning.Location` itself. Macros
-  warn while a representation is converted (`renderer.current`); `sources`
-  finds that representation's body in the model files by its text (lines
+  logged on each page that shows it. They are not `Result#warnings`.
+- **Source locations** (`Sources` in `render.rb`, MC-19): the model gives
+  no source positions (§13, 15), so the renderer fills `Warning#location`
+  itself. Macros warn while a representation is converted; `Sources` finds
+  that representation's body in the model files by its text (lines
   compared without surrounding whitespace, since OpenSysML strips the
   indentation, and only between `/*` and `*/`, so a `//` note quoting a
   macro is not taken for it), then the first body line holding the macro's
@@ -380,636 +349,520 @@ site only when a page shows an icon in it, as `mermaid.js` is with a figure
   inserted) gets the body's first line; a body not found, no location.
   Identical bodies in two places are located at the first.
 
-### 5.4 `macros`
+### 5.4 `Macros` (`macros.rb`, `macros/`)
 
-**Usable from other modules.** The package imports no `internal/`
-package (`TestNoInternalImports` keeps it so) and its API names no
-internal type:
+**Usable from other Ruby programs.** The module requires nothing of this
+tool's modules beyond the read layer, and its API names no internal class:
 
-- `Register(ctx, ad, m *sysml.Model, pages Pages, warn Warn)
-  (*Registry, error)` adds every macro in one `ExtensionGroup` named
-  `sysml` (MC-4).
-- **Custom macros (MC-20, `custom.go`)**: `Registry.Inline(name, fn,
-  positional...)` and `Registry.Block(...)` add the caller's own macros,
-  each in its own group (asciidoctorg replaces a group registered again),
-  through the same `inline`/`block` path as the built-ins, so failures
-  become placeholders and warnings. `fn` gets a `*Call`: `Page` (the
-  page's element, the link origin and the warnings' page), `Scope` (the
-  element whose context the macro runs in, the no-target default and the
-  base of relative names), `Target`,
-  `Macro`, `Attr`, `Element()` (`nameTarget`), `Resolve` (`nameIndex`),
-  `Name`, `Evaluate`, `Link`, `Warn`, `Model`, `Context`, `Parent`;
-  `FormatValue` and `Passthrough` are the built-ins' formatting. Names must
-  be macro names and not start with `sysml-` (`checkName`). This is public
-  API: changing `Call` or these functions breaks other modules' macros.
-- `Views` is the host's say on views (MC-21): `Render(ctx, qualifiedName)
-  (*Rendering, error)`, a `Rendering` being an SVG, a table's rows, or a
-  renderer's source; a host that implements `RendererViews` too renders the
-  `renderer` the macro names (`dot`, `mermaid`, `plantuml`, `d2`,
-  `drawio`). `Registry.SetViews` sets it after `Register`, so `Register`'s
-  signature did not change. `views.InProcess` (package `views`) is this
-  tool's: the model's `RenderView` gives a `dot` diagram, laid out by
-  Graphviz's `dot`, a table as its rows, or a `mermaid`, `plantuml`, `d2`
-  or `drawio` rendering as its source; only `dot` needs a program. A view's
-  rendering does not depend on the page, so caching it per view and renderer
-  does not break MC-3.
-- `Pages` is the host's say on links: `Href(fromID, toID) (href, ok)`.
-  `*tree.Tree` implements it for this tool; nil links nothing.
-- `Attributes(elementID)` are the document attributes to convert a
-  representation with for an element.
-- `Warning{Page, Macro, Message, Location}`: `Page` is the page element's
-  qualified (or positional) name.
+- `Macros.register(ad_registry, model:, pages:, warn:)` adds every macro
+  in one Asciidoctor group named `:sysml` (MC-4) — the group is what
+  survives Asciidoctor's per-document registry reset; a macro registered
+  directly on the registry vanishes from the second document on.
+- `Macros::Registry#inline(name, ...) { |call| ... }` and
+  `Registry#block(...)` add a macro of the caller's own (MC-20), each in
+  its own group, through the same path as the built-ins, so failures
+  become placeholders and warnings. The block gets a `Call` (below);
+  `Values.format_value` is the built-ins' value formatting.
+- `Registry#set_views(v)` sets the view renderer (MC-21); `v` answers
+  `render(qualified_name)` and optionally `render_with(renderer)`.
+- `Pages` is the host's say on links: `href(from_id, to_id) -> [href, ok]`.
+  `Tree::Tree` implements it for this tool; nil links nothing.
+- `Macros::AttrElement` (`sysml-element`) is the document attribute a host
+  sets when converting for an element; `Macros::AttrLink` (`sysml-link`)
+  marks every page link for the output's converter.
+- `Warning{page, macro, message, location}`: `page` is the page element's
+  qualified (or positional) name. `Warning#to_s` builds the reported line,
+  and the renderer deduplicates on (page, macro) (MC-7).
 
-`Example` and `ExampleRegistry_Inline` (`example_test.go`) and
-`custom_test.go`, all in package `macros_test`, are the outside caller's
-view: it parses a model, `sysml.Open`s it, registers with a map as
-`Pages` and converts, importing only public packages. Shared pieces in
-`macros.go`:
+`test/example_test.rb` is the outside caller's view: it loads a fixture
+model through `ModelFolder`, registers with a map as `Pages` and converts,
+importing only public names. Shared machinery in `macros/macros.rb`:
 
-- `pageElement(parent, e)`: the element whose context a macro runs in
-  (MC-2, MC-5) — the nearest `sysml-element` attribute up the parent chain
-  (a rep item's, a `sysml-doc`'s or a `sysml-rep`'s node, MC-10, MC-16,
-  MC-27, MC-33), else the document attribute — and the element's qualified
-  name from the model, as an `element{id, qualifiedName}`. A macro's
-  no-target default and relative names are read from it; it need not have
-  a page. A missing attribute or an id the model lacks is a renderer bug
-  and returns an error.
-- `pageOf(parent, e)`: the page's element, the document's `sysml-element`
-  only. A macro's links lead from it (MC-18) and its warnings name it
-  (MC-7, MC-19), wherever in model text the macro runs.
-- `env` (`macros.go`): what the macros of one rendering share — the
-  rendering's context, the model, the host's `Pages`, `nameIndex`,
-  `metadataIndex` and the lazily built `kindIndex` and `connIndex` (the
+- `Call`: `page` (the page's element, the link origin and the warnings'
+  page), `element` (the element whose context the macro runs in, the
+  no-target default and the base of relative names), `target` (unescaped),
+  `attrs`, `macro` (as written, for warnings), and the helpers
+  `model`, `warn`, `resolve` (`Names::Index`), `name_target`, `evaluate`,
+  `link_to`. This is public API: changing `Call` or these methods breaks
+  other programs' macros.
+- `page_element(parent, e)`: the element whose context a macro runs in
+  (MC-2, MC-5) — the nearest `sysml-element` attribute up the parent
+  chain (a rep item's, a `sysml-doc`'s or a `sysml-rep`'s node, MC-10,
+  MC-16, MC-27, MC-33), else the document attribute. A macro's no-target
+  default and relative names are read from it; it need not have a page.
+  A missing attribute or an id the model lacks is a renderer bug and
+  raises.
+- `page_of(parent, e)`: the page's element, the document's
+  `sysml-element` only. A macro's links lead from it (MC-18) and its
+  warnings name it (MC-7, MC-19), wherever in model text the macro runs.
+- **Env** is what the macros of one rendering share — the rendering's
+  context, the model, the host's `pages`, the name index, the metadata
+  index and the lazily built kind index and connection index (the
   whole-model reverse index of ports to connections, `sysml-ifaces`,
-  MC-23). `Register` makes one
-  and passes it to every `register<Name>(g, e)`. Macros read the model only
-  through `sysml.Model` (`Props`, `Query`, the element facts, `Specializes`,
-  `Evaluate`), never a raw element map, and never through the page tree.
-- **Links (MC-18)**: `e.href(from, to)` asks `Pages`; `e.linkTo(parent,
-  from, to, text)` links text unless the element has no page, is the page
-  itself, or the text is empty. Every link goes through `link(parent, to,
-  href, text)`: an anchor node of type `link` (`CreateAnchor`) carrying
-  `AttrLink` (`sysml-link`, the target element's id), converted at once
-  by the document's converter (`PhraseNode.Convert`). html5 writes it as
-  `<a href>`, exactly as before; a converter for another output
-  recognises `AttrLink` on `inline_anchor` and writes its own link
-  (Confluence's `<ac:link>`). Converting at once, rather than returning the
-  node, lets the same path serve list items and table cells, whose text is
-  AsciiDoc embedding finished markup (`passthrough`). `sysml-name` & co.,
-  `sysml-member-list` and `Call.Link` use `linkTo`; `sysml-iface-ends` and
-  `sysml-ifaces`
-  call `e.href` and `link` themselves, so they also link a segment (or the
-  connection and partner parts) that is the
-  page's own element. Never write `<a href>` in a macro's converted output
-  (`TestLinksAreWrittenByTheConverter`, `TestIfaceEndsLinks`); the exception
-  is a figure's Mermaid source, whose labels carry the link to the element's
-  page as `<a href>` for mermaid's browser rendering to make clickable
-  (`mermaidLabel`; mermaid takes no click on a subgraph, and the figure's
-  frontmatter states `securityLevel: loose` so mermaid keeps the label's
-  HTML).
-  `sysml-view` follows the same rule for pictures (MC-21): an image block
-  carrying `AttrView`, never SVG or `<img>` markup in a pass block
-  (`TestViewsAreWrittenByTheConverter`). A view a renderer writes as source
-  is an open block holding a `<pre class="mermaid">` pass for mermaid (a
-  pass block would show no title), or a source listing for plantuml, d2 and
-  drawio, carrying `AttrViewRenderer` and `AttrViewSource` (`ViewSource`).
-- **Failing macros (MC-19)**: every macro is registered through
-  `inline(g, e, name, opts, written, body)` or `block(...)`. They read the
-  page's element, unescape inline targets, write the macro as it appears in
-  warnings (`written`; default `name:target[]` / `name::target[]`), and
-  call `body(call)`. An error from the body is the macro failing: `e.fail`
-  reports `Warning{Page, Macro, Message: err.Error()}` and a placeholder
-  takes the macro's place (`<span class="sysml-failed">` inline, a pass
-  block `<div class="sysml-failed">` for a block macro), showing the macro
-  and the message, escaped. So a body returns plain errors that say what is
-  wrong, never `"<macro> on the page of …"`. Only a cancelled context (and
-  `pageElement`'s renderer bugs) still return an error from the processor,
-  which stops the conversion. Block macros run while Asciidoctor parses,
-  inline ones afterwards, so on one page block warnings come first.
-- `registerText(g, e, name, ofPage, ofElement)`: an inline macro
-  `name:[<element>]` returning escaped text: `ofPage(node)` without a
-  target, `ofElement(id)` for the element `nameTarget` resolves.
-  `sysml-name`, `sysml-qualified-name` and `sysml-short-name` are a line
-  each on top of it; the element facts of `model.Model` answer for
-  any element, page or not. The text links to the element's page when it
-  has one and is not the page itself (`linkTo`, MC-18).
-- **Inline targets** (`macros.go`, `value.go`): Asciidoctor's inline forms
-  take a target always (long) or never (short), and the target stops at a
-  space. `optionalTargetRx(name)` (used by `registerText` and `sysml-rep`)
-  and `valueMacroRx` set `MacroOptions.Regexp`: an optional or required
-  target that may contain quoted segments with spaces. Targets arrive
-  HTML-escaped (`<` as `&lt;`), so they are `html.UnescapeString`ed first.
-  Block macro targets (`sysml-doc`) arrive as written.
-- `nameIndex.resolve(name, page, accept)` (`names.go`): the one element
-  lookup (MC-15), used by `sysml-member-list`, `sysml-value-table` and
-  `sysml-metadata-table`.
-  It walks names segment by segment over `ownedMember` (`Props`), so every
-  segment may be a name or a short name: from the top-level elements, then
-  from the page's element and each owner outward, then library qualified
-  names (`Props` by qualified name), then a plain name or short name only
-  one model element has (`Query`, cached per name). `accept` narrows the candidates (metadata defs
-  only); an unknown name wraps `errNoSuchName`, so a caller can try another
-  reading (an element kind). Relative lookup sees owned members only, not
-  inherited or imported ones.
-- `kindIndex` (`kinds.go`): metaclass names copied from OpenSysML's
-  internal export tables, plus every `@type` a query over the whole model
-  returns; built on first use.
-- `metadataIndex` (`metadata_table.go`): metadata defs (by `nameIndex`),
-  an element's usages of one (`metadataDefinition`), an element's
-  attributes (`attributes`: own, then those over `Generals` nearest first;
-  a redefinition folded transitively, so a `:>>` chain leaves one row;
-  the walk stops at standard-library elements, §13, 13) and an attribute's
-  value expression (bound, else the def's, following redefinitions).
-  `valueText` writes an expression back from its parts (literals,
-  enumeration literals as `Level::low`, operators, parenthesised inside),
-  since the model gives no source text (§13); anything else shows as its
-  metaclass.
+  MC-23). Macros read the model only through `Model` (`props`, `query`,
+  the element facts, `evaluate`), never a raw element map, and never
+  through the page tree.
+- **Links (MC-18)**: `Env#link_to(parent, from, to, text)` builds an
+  Asciidoctor anchor node carrying `AttrLink` (`sysml-link`, the target
+  element's id), converted at once by the document's converter: html5
+  writes it as `<a href>`, and a converter for another output recognises
+  `AttrLink` on `inline_anchor` and writes its own link (a wiki's
+  `<page-link>`, Confluence's `<ac:link>`). Never write `<a href>` in a
+  macro's converted output; the exception is a figure's Mermaid source,
+  whose labels carry the link as HTML for mermaid's browser rendering to
+  make clickable (`securityLevel: loose` in the figure's frontmatter;
+  mermaid takes no click on a subgraph). `sysml-view` follows the same
+  rule for pictures (MC-21): an image block carrying `AttrView`, never
+  SVG or `<img>` markup in a pass block.
+- **Failing macros (MC-19)**: an error raised from a macro body is the
+  macro failing: it is reported as `Warning{page, macro, message}` and a
+  placeholder takes the macro's place (`<span class="sysml-failed">`
+  inline, `<div class="sysml-failed">` for a block macro), showing the
+  macro and the message, escaped. So a body raises errors that say what
+  is wrong, never `"<macro> on the page of …"`. Only a cancelled
+  conversion re-raises.
+- **Inline targets**: Asciidoctor's inline forms take a target always
+  (long) or never (short); the target stops at a space.
+  `optional_target_rx(name)` and `value_macro_rx` set the macro's
+  `regexp` option: an optional or required target that may contain quoted
+  segments with spaces. Targets arrive HTML-escaped (`<` as `&lt;`), so
+  they are `CGI.unescapeHTML`ed first.
+- `Names::Index#resolve(name, element, accept)` (`macros/names.rb`): the
+  one element lookup (MC-15), used by `sysml-member-list`,
+  `sysml-value-table` and the metadata tables. It walks names segment by
+  segment over `ownedMember` (`props`), so every segment may be a name or
+  a short name: from the top-level elements, then from the macro's
+  context element and each owner outward, then library qualified names,
+  then a plain name or short name only one model element has (`query`,
+  cached per name). `accept` narrows the candidates (metadata defs
+  only); an unknown name raises `Names::UnknownNameError`, which a macro
+  catches to fail (MC-19) or to try another reading.
+- `Metadata::Index` (`macros/metadata.rb`): metadata defs (by
+  `Names::Index`), an element's usages of one, an element's attributes
+  (own, then those over `generals` nearest first; a redefinition folded
+  transitively, so a `:>>` chain leaves one row; the walk stops at
+  standard-library elements, §13, 13) and an attribute's value
+  expression (bound, else the def's, following redefinitions).
+  `value_text` writes an expression back from its parts (literals,
+  enumeration literals as `Level::low`, operators), since the model gives
+  no source text (§13); anything else shows as its metaclass.
 - `passthrough(html)`: wraps finished HTML in `+++…+++` for places where
   AsciiDoc substitutions would otherwise run over model text (list items,
-  table cells). A list item's text is substituted with the normal
-  substitutions (`specialcharacters, quotes, attributes, replacements,
-  macros, post_replacements`, the list item's own `NORMAL_SUBS`): raw
-  model text in it is escaped and its markup processed — which is how the
-  list macros' `rep` attribute (MC-33) interprets a representation body —
-  while converted HTML needs `passthrough` and escaped text.
-- `call` (`macros.go`) carries the two elements a macro reads (MC-2):
-  `page` is the page's element, from `pageOf` — the link origin and the
-  warnings' page; `element` is the context element, from `pageElement` —
-  the no-target default and the base of relative names. `pageElement`
-  takes the **nearest** `sysml-element` attribute up the parent chain —
-  a rep item's, a `sysml-doc`'s or a `sysml-rep`'s node, when the macro
-  runs in model text (MC-10, MC-16, MC-27, MC-33) — else the document
-  attribute. (Ruby's `attr` fallback jumps self →
-  document, so the walk is done in Go.) Element context still flows only
-  through attributes (MC-5).
-- `addItem` (`rep.go`) creates a list macro's item; when the text came
-  from the element's representation (MC-33), it carries the element's id
-  as the `sysml-element` attribute, so the macros in the body describe the
-  element the item is of — the usage, when the representation is
-  inherited — not the page's. A body whose first non-blank line is an
-  AsciiDoc header (`= T`, Asciidoctor's level-0 atx title, the line
-  PG-10 reads for the page title) is split there (`repHeader`): the
-  header's title is the item's text and the content after it is parsed
-  (`ParseContent`) into the item as its attached blocks; a body without a
-  header gives the item the `{empty}` text and parses the whole body into
-  it as its attached blocks.
-- `repItems` (`rep.go`) is the list macros' `rep` attribute (MC-33): the
-  language whose representation each item is built from. `repOf(attrs)`
-  reads the attribute, `text(e, id)` answers the element's bodies joined,
-  raw, for `addItem` to split and parse — own representations first, else
-  the nearest inherited over `Generals` breadth first (`ownReps`, PG-7's
-  walk) — "" when the element has none, when the caller falls back to the
-  default item text and says so with `missed`; `warning()` is the macro's
-  one warning, and `repWritten` echoes a single-attribute macro's `rep`.
-- `filterJudge` (`member_list.go`) is the `filter` attribute of
+  table cells). `Macros.escape` is `CGI.escapeHTML`.
+- `filter_judge` (`macros/member_list.rb`) is the `filter` attribute of
   `sysml-member-list` (MC-12) and `sysml-value-table` (MC-34): a SysML v2
   element-filter expression judged per element as `expose` judges one —
-  `e.m.Evaluate` with the element as the subject, the service running the
-  same code a filter condition runs, so `@T` is answered by conformance.
-  An element the expression rejects is dropped; one it cannot judge, or
-  that answers something else than a boolean (`filterNothing`: nothing is
-  not true), is kept and the macro warns once (`warning()`, nil-safe for a
-  macro without a filter); the warning's noun is the caller's (`one`,
-  `many`: "list item", "table row"). The verdicts are memoized on the
-  `env` per (element, expression) (`filterVerdict`), page-independent like
-  a view's rendering (MC-3).
-- `targetElement` (`member_list.go`) resolves a block macro's target
-  (MC-15) through `nameIndex`, turning a kind name into the hint its
-  caller passes (`membersElement`, `valueTableElement`).
-- `Warning{Page, Macro, Message, Location}` and `Warn`: how a macro reports
-  a problem while still producing output, a failure included. The macro
-  fills the first three and never formats the page or macro into
-  `Message`; `Location` is left to the renderer (§5.3). `Warning.String()`
-  builds the reported line, and `render.Tree` deduplicates on (page, macro)
-  (MC-7).
+  `Model#evaluate` with the element as the subject, the service running
+  the same code a filter condition runs, so `@T` is answered by
+  conformance. An element the expression rejects is dropped; one it
+  cannot judge, or that answers something else than a boolean, is kept
+  and the macro warns once; the warning's noun is the caller's ("list
+  item", "table row"). The verdicts are memoized per (element,
+  expression), page-independent like a view's rendering (MC-3).
+- `rep_items` (`macros/rep.rb`) is the list macros' `rep` attribute
+  (MC-33): the language whose representation each item is built from,
+  own representations first, else the nearest inherited over `generals`
+  breadth first (PG-7's walk). When the text came from the element's
+  representation, the item's node carries the element's id as
+  `sysml-element`, so the macros in the body describe the element the
+  item is of — the usage, when the representation is inherited (MC-16).
+  A body whose first non-blank line is an AsciiDoc header (`= T`) is
+  split there: the header's title is the item's text and the content
+  after it is parsed into the item as its attached blocks; a body without
+  a header gives the item the `{empty}` text and the whole body.
 
-| Macro | Form | Reads | Notes |
-|---|---|---|---|
-| `sysml-name:[<element>]` | inline | `nameIndex`, `metadataIndex` | escaped text, linked to the element's page if it has one and it is not this page (MC-18); no target: the context element (call's element, MC-2); target resolved by MC-15; `[<element>::]@<metadata>[::<attribute>]` gives the metadata def's or attribute's name (`nameTarget`) |
-| `sysml-rep:[<element>][<language>]` | inline | `Model.Representations`, `Model.Generals`, `nameTarget` | body of the element's representation in that language (case-insensitive, several joined): its own, or, when it owns none in it, the nearest inherited — `elementReps`, PG-7's walk, as the list macros' `rep` attribute reads them (MC-33); read as inline AsciiDoc (`subs=normal`: its markup processed, its literal text escaped, `sysml-*` inline macros in it run); the phrase node carries the element's id as `sysml-element`, so macros in the body describe the element the body is shown for (MC-16); target as `sysml-name` |
-| `sysml-rep::[<element>][<language>]` | block | `Model.Representations`, `Model.Generals`, `nameTarget` | the same representations (MC-16's read, own or nearest inherited), each body parsed as AsciiDoc (`ParseContent`) into one open block of role `sysml-rep`, in declaration order; the open block carries the element's id as `sysml-element`, so macros in the bodies describe the element the bodies are shown for (MC-27); the second reading of model text as AsciiDoc, with `sysml-doc` (MC-10); headings do not parse (no section context); target as `sysml-name`, language first positional |
-| `sysml-short-name:[<element>]` | inline | `Model.ShortName` | empty when none; linked as `sysml-name`; target as `sysml-name` |
-| `sysml-qualified-name:[<element>]` | inline | `Model.QualifiedName` | positional name for unnamed; linked as `sysml-name`; target as `sysml-name` |
-| `sysml-doc::[<element>][]` | block | `Model.Docs` | each doc parsed as AsciiDoc (`ParseContent`) into an open block; target as `sysml-name`; the block carries the element's id as `sysml-element`, so macros in the docs describe the element the docs belong to (MC-10) |
-| `sysml-member-list::[<element>][]` | block | `members` (`Model.Members`, `Model.Types`), `Model.Evaluate` | ulist of the element the target names' owned members (the context element without one) minus annotations and multiplicities (`notMembers`); links to members that have pages; no `filter`: all members with `(types)`; `filter=<expression>` (also the second positional, after `rep`): a SysML v2 element-filter expression judged per member as `expose` judges one — the service evaluates it with the member as the classified element, `@T` answered by conformance (an `InterfaceUsage` conforms to `PartUsage`); admitted members listed without types; a member the expression cannot judge is kept and the macro warns once; a kind name is no target (fails, says to write `filter="@SysML::<kind>"`); the verdicts memoized per (element, expression) on the `env`; a feature comparison reads the def's default, not the annotation binding (§13, 21); `rep` (first positional, MC-33): item from the member's representation in that language, own first else nearest inherited — a header's title the item's text, else the `{empty}` line and the body's blocks (`addItem`); a member without one falls back to the default text and the macro warns once |
-| `sysml-iface-ends::[<element>][]` | block | `Props` (`connectorEnds`: `ownedFeature`, `isEnd`, `ownedReferenceSubsetting`, `chainingFeature`), `nameTarget` | ulist of owned ends (`isEnd`): the connected feature from its `ReferenceSubsetting` (a `chainingFeature` path), segments linked; the end named `source` first; no ends → failure; `depth` (named or positional): last n segments of owners(chain[0]) + chain, ` :: `-joined, single quotes stripped, `all` the whole path; none: chain as written with `.`; `name` (default `short`): each segment by short name when it has one, else by name; `long` always by name; an end that connects nothing shows its name; `depth` is the second positional attribute since `rep` took the first; `rep` (first positional, MC-33): item from the connected feature's (the end path's leaf) representation in that language (`addItem`'s header rule), same fallback and warning |
-| `sysml-ifaces::[<element>][]` | block | `connIndex` (query `ConnectionUsage`/`InterfaceUsage`, then `connectorEnds`), `nameTarget`, `Model.Members` | ulist of the connections the target's owned `PortUsage` members are on: one item per connection, its name linked, ` -> `, then the distinct other ends' parts (owners of the leaf feature), linked, joined `, `; self-loop: connection alone (`i -> `); no ports or none referenced: line dropped; a target that is not a part (`PartUsage`/`PartDefinition`) fails; `name` (default `short`): each by short name when it has one, else by name; `long` always by name; `rep` (first positional, MC-33): item from the connection's representation in that language (`addItem`'s header rule), same fallback and warning |
-| `sysml-fig::[<element>][]` | block | `connIndex` (`connectorEnds`), `owners`, `nameTarget`, `Model.Name`, `Pages` (`Href`) | a figure of the target as Mermaid (MC-25), drawn in the browser by the site's mermaid.js (12, ELK layout) in OpenSysML's Mermaid interconnection style. An `InterfaceUsage`: the ends' deepest common ancestor as the figure's frame, drawn whatever it is (a package included; packages further down a chain not drawn, what they own hoisted), the end parts and the parts between nested as the model nests them, each box's title the keyword line above the name with the contents drawn below all the title's lines (ELK reserves the space; the Pilot colors pinned by classDefs), a stadium node per end feature, the edges one per pair of ends for a two-ended interface, one per end into the interface's own node (labelled `«interface»` and its name, drawn where the model owns it: inside its nearest drawn box ancestor, the frame included, else at the top of the figure) for one with more. A part (`PartUsage`/`PartDefinition`): the part's box with its owned ports as stadium nodes, and, per connection its ports are on, each end — an end on one of the part's ports anchored at the port's node, another end's leaf feature inside a box for its immediate owner, the owner beside the part's box or inside it when the model owns it there — the edges one per pair of the connection's ends for a two-ended connection, one per end into the connection's own node (labelled by its metaclass, `«interface»` or `«connection»`, and its name, drawn where the model owns it: inside its nearest drawn box ancestor, the part's box included, else at the top of the figure) for one with more; ports with no connections: ports and no edges. A drawn element with a page, not the page the figure is on, links to it in its label's HTML, styled as a link (mermaid takes no click on a subgraph; the frontmatter states `securityLevel: loose`). The source is written by the macro (`AttrFig`, `AttrMermaid`, `MermaidText`), no view and no Graphviz; no target: the context element; a resolvable target that is neither interface nor part echoes the macro text, no warning; no element, an interface with fewer than two ends / an end that connects nothing / no common ancestor, a part with no ports: failure |
-| `sysml-metadata-table::<def>[]` | block | `metadataIndex` (`Props`) | table per MetadataUsage; bound value, else def value, else "(no value)"; supertypes' attributes after own |
-| `sysml-value-table::[<element>][filter=<expression>]` | block | `metadataIndex.attributes`, `Model.Evaluate`, `nameIndex`, `Pages` | table of the element's attributes, own first then inherited over `Generals` nearest-first (library elements never read, redefinitions folded transitively); each value evaluated with the element as subject and shown as `sysml-value` shows one (`formatValue`), `(no value)` when absent or not evaluable, `[composite]` for one; the macro's reasons and the filter's are one warning (MC-7, MC-34); a name links to its page from the table's page; no rows → line dropped; role `sysml-value-table` |
-| `sysml-view::[<view>][renderer=<renderer>]` | block | `nameIndex` (`ViewUsage`), `Views`/`RendererViews` | the host renders the view by qualified name (`Registry.SetViews`; a named renderer through `RendererViews`; none: failure); `renderer` (`dot` default, `mermaid`, `plantuml`, `d2`, `drawio`, MC-21): `dot` → image block (`CreateImageBlock`), target the SVG as a `data:image/svg+xml;base64,` URI, alt the view's name; `mermaid` → open block holding a `<pre class="mermaid">` pass, drawn by the site's mermaid.js; `plantuml`/`d2`/`drawio` → source listing (language the renderer's name); a table view → table, header row first, `dot` only; all with role and `AttrView` (the qualified name), a source rendering also `AttrViewRenderer`/`AttrViewSource`, written by the output's converter as links are (MC-18; `ViewSVG`/`ViewSource` give another converter the SVG or source) and the `.Title` written above set on the block itself, since the parser drops a block macro's attributes; no target: the context element, must be a view; a name that is no view → "X is a PartUsage, not a view"; an unknown renderer, or a host that names no renderers, fails |
-| `sysml-value:<feature>[]` | inline | `Model.Evaluate` | target must be a feature reference (`featureRefRx`: names, `::`, `.`), not an expression, or `[<element>::]@<metadata>::<attribute>` (`parseMetadataRef`, value read as `sysml-metadata-table` does, not evaluated); OpenSysML evaluates it with the context element as subject; units formatted; composite → `[composite]` + warning |
-| `sysml-derived-from::[<element>][]` | block | `reqIndex` (Query `SatisfyRequirementUsage` + `ConnectionUsage` typed `DerivationConnections::Derivation`, `connectorEnds`), `nameTarget` | ulist of the requirements the target derives from (derivation connections' source ends), linked; empty → line dropped (MC-12); no target: the context element (MC-15); a non-requirement target fails (MC-28); `rep` (first positional, MC-33): item from the listed requirement's representation in that language (`addItem`'s header rule), same fallback and warning |
-| `sysml-derives::[<element>][]` | block | `reqIndex`, `nameTarget` | ulist of the requirements derived from the target (derivation connections' target ends), linked; empty → line dropped; no target: the context element; a non-requirement target fails (MC-29); `rep` (first positional, MC-33): item from the listed requirement's representation in that language (`addItem`'s header rule), same fallback and warning |
-| `sysml-satisfied-by::[<element>][]` | block | `reqIndex`, `nameTarget` | ulist of each satisfy's `satisfyingFeature`, else its owner, deduped, linked; empty → line dropped; no target: the context element; a non-requirement target fails (MC-30); `rep` (first positional, MC-33): item from the satisfier's representation in that language (`addItem`'s header rule), same fallback and warning |
-| `sysml-satisfies::[<element>][]` | block | `reqIndex`, `nameTarget`, `Model.Docs` | ulist of the requirements whose satisfy's satisfier-or-owner is the target (MC-30's reverse), linked, each followed by the requirement's doc (`doc=false` or the second positional `false` leaves it off, another `doc` value fails; `doc` is the second positional attribute since `rep` took the first), escaped text; empty → line dropped; no target: the context element; the target need not be a requirement (MC-32); `rep` (first positional, MC-33): item from the requirement's representation in that language (`addItem`'s header rule), same fallback and warning, overriding `doc` — an overridden `doc` value is ignored, not validated, and a fallback item shows the doc as without it |
-| `sysml-assumptions::[<element>][]` | block | `Props` (`assumedConstraint`), `Model.Name`, `Model.Docs`, `nameTarget` | ulist of the target's `assume constraint` members, each `name: doc`, escaped text, the name alone while OpenSysML exports no assumption docs, §13 17; no items → line dropped; no target: the context element; a non-requirement target fails (MC-31); `rep` (first positional, MC-33): item from the assumption's representation in that language (`addItem`'s header rule), same fallback and warning, an assumption with neither representation nor name giving no item |
+The macros, one file each in `macros/`:
+
+| Macro | Form | Notes |
+|---|---|---|
+| `sysml-name:[<element>]` | inline | escaped text, linked to the element's page if it has one and it is not this page (MC-18); no target: the context element (MC-2); target resolved by MC-15; `[<element>::]@<metadata>[::<attribute>]` gives the metadata def's or attribute's name |
+| `sysml-rep:[<element>][<language>]` | inline | body of the element's representation in that language (case-insensitive, several joined): its own, or, when it owns none in it, the nearest inherited; read as inline AsciiDoc (`subs=normal`); the node carries the element's id as `sysml-element` (MC-16) |
+| `sysml-rep::[<element>][<language>]` | block | the same representations, each body parsed as AsciiDoc (`ParseContent`) into one open block; the block carries the element's id (MC-27) |
+| `sysml-short-name:[<element>]` | inline | empty when none; linked as `sysml-name` |
+| `sysml-qualified-name:[<element>]` | inline | positional name for unnamed; linked as `sysml-name` |
+| `sysml-doc::[<element>][]` | block | each `doc` parsed as AsciiDoc into an open block; the block carries the element's id (MC-10) |
+| `sysml-member-list::[<element>][]` | block | ulist of the element's owned members minus annotations and multiplicities; links to members that have pages; `filter=<expression>` (also the second positional, after `rep`) judged per member as `expose` judges one; a kind name is no target (fails, says to write `filter="@SysML::<kind>"`); `rep` (first positional, MC-33) |
+| `sysml-iface-ends::[<element>][]` | block | ulist of owned ends (`isEnd`): the connected feature from its reference subsetting (a chaining path), segments linked; the end named `source` first; `depth` (second positional): last n segments of the path, `all` the whole path; `name` (default `short`) |
+| `sysml-ifaces::[<element>][]` | block | ulist of the connections the target's owned `PortUsage` members are on: one item per connection, its name linked, ` -> `, then the distinct other ends' parts, linked; no ports or none referenced: line dropped; a target that is not a part fails |
+| `sysml-fig::[<element>][]` | block | a figure of the target as Mermaid (MC-25), drawn in the browser by the site's mermaid.js; an interface's ends' common ancestor as the frame, or a part with its owned ports and the connections they are on; links in labels' HTML; no target: the context element |
+| `sysml-metadata-table::<def>[]` | block | table per MetadataUsage; bound value, else def value, else "(no value)" |
+| `sysml-value-table::[<element>][filter=<expression>]` | block | table of the element's attributes, own first then inherited nearest-first; values evaluated with the element as subject, shown as `sysml-value` shows one; names link to their pages; no rows → line dropped |
+| `sysml-view::[<view>][renderer=<renderer>]` | block | the host renders the view by qualified name; `renderer` (`dot` default, `mermaid`, `plantuml`, `d2`, `drawio`, MC-21): `dot` → image block, `mermaid` → a `<pre class="mermaid">` pass, the others → source listing; a table view → table, `dot` only; no target: the context element, must be a view |
+| `sysml-value:<feature>[]` | inline | target must be a feature reference, not an expression, or a metadata attribute reference; evaluated with the context element as subject; units formatted; composite → `[composite]` + warning |
+| `sysml-derived-from::[<element>][]` | block | ulist of the requirements the target derives from (derivation connections' source ends), linked; empty → line dropped; a non-requirement target fails (MC-28); `rep` (first positional, MC-33) |
+| `sysml-derives::[<element>][]` | block | ulist of the requirements derived from the target; empty → line dropped; a non-requirement target fails (MC-29); `rep` |
+| `sysml-satisfied-by::[<element>][]` | block | ulist of each satisfy's `satisfyingFeature`, else its owner, deduped, linked; empty → line dropped; a non-requirement target fails (MC-30); `rep` |
+| `sysml-satisfies::[<element>][]` | block | ulist of the requirements whose satisfy's satisfier-or-owner is the target (MC-30's reverse), linked, each followed by the requirement's doc (`doc=false` or the second positional `false` leaves it off); empty → line dropped; `rep` overrides `doc` |
+| `sysml-assumptions::[<element>][]` | block | ulist of the target's `assume constraint` members, each `name: doc`; no items → line dropped; a non-requirement target fails (MC-31); `rep` |
+| `sysml-catalog::[]` | block | on a view's page, a table of the elements the view exposes that carry the view's filter metadata: a Name column and one per metadata attribute |
 
 Failure policy (MC-19): a macro that cannot do what the user wrote leaves
-a placeholder and a warning, and the run succeeds; there is no flag to turn
-warnings into a failing exit code. `TestMacroFailureLeavesPlaceholder`
-(site), `TestMacroFailuresAreWarnings` (CLI) and `TestFailurePlaceholder`,
-`TestEveryFailureReported`, `TestCancelledIsNoFailure` (macros) pin it.
-Errors that still stop the run (cancellation) keep their Go chain through
-asciidoctorg's Ruby: `render`'s `convert` wraps an `*asciidoctor.Error` whose
-`Cause` is the macro's error; identify them by type or `ctx.Err()`, not by
-message.
+a placeholder and a warning, and the run succeeds; there is no flag to
+turn warnings into a failing exit code. Only a cancelled conversion
+re-raises.
 
-### 5.5 `cmd/sysml-publish`
+### 5.5 `cli.rb`
 
-`run(ctx, args, stderr) int`, tested in `main_test.go` against fixtures into
-`t.TempDir()`.
+`CLI.run(argv:, stderr:, stdout:)` answers the exit code, tested against
+fixtures into temp folders.
 
-- **Config file (CFG-1..CFG-6, `config.go`)**: an optional TOML file,
-  `sysml-publish.toml` in the working directory or the `-config` path (which
-  must exist). Keys are strict: `[source] dir` (the model folder, CLI-2) and
-  `[source] api` (the Service's address, CLI-9), and `[site] dir` (the site
-  folder, CLI-3), `title` (CFG-4) and `baseURL`
-  (CFG-5); anything else is a usage error naming the key, so the decoder
-  runs twice — into a map for the exact key check (the decoder also matches
-  keys ignoring case) and into the struct for the values. `baseURL` must be
-  absolute; set to `""` it is still set, and still an error. A flag the user
-  gave (`fs.Visit`) wins over the file, the file over the flag defaults.
-  A config problem is a usage error (exit 2), logged once, before anything
-  loads.
-
-- **Service address (CLI-9)**: `-api ADDR`, config `[source] api`; the flag
-  wins over the file (CFG-3). Neither given → usage error (exit 2) that
-  says to start a `sysml-grpc` and name it. The address `local` names no
-  service: the run starts one of its own (`internal/service.Start`, from
-  `PATH` or built from the checkout), uses it and stops it after; starting
-  one that cannot be started is a failure (ER-1) saying why.
-  `publish` passes the address to
-  `model.Folder.API`. A service that cannot be reached, that answers
-  nothing, or that lacks a needed capability fails the run (ER-1) like any
-  error, logged once in `run`; nothing is written.
-
-- **Logging (CLI-6)**: every message is a `log/slog` record on stderr: text
-  without timestamps by default, JSON with `-log-format json`; `-v` enables
-  Debug records with a `duration` for each stage and each page. Model
-  errors are logged one record each (`msg="model error" diagnostic=...`).
-  Every error is logged exactly once, in `run`; the packages return errors
-  and never log them. The exception is what is not an error:
-  Asciidoctor's own messages go to the rendering's logger as they happen
-  (`asciidocLog`, §5.3).
-- **Loggers are passed explicitly** (`model.Folder.Logger`, `site.Render`'s
-  `logger`), not taken from `slog.Default`; see the asciidoctorg quirk in §9.
-- **Views (MC-21, CLI-8)**: `publish` gives `site.Render` a `views.InProcess`
-  with the loaded model and the `-dot` command. A view is rendered in
-  process in the renderer named; a missing program is no usage error, and
-  only a `dot` view's `sysml-view` macro fails without `dot` (a table and
-  the other renderers need no program).
-- **Cancellation (CLI-7)**: `main` uses `signal.NotifyContext`; the context
-  flows into `Load`, `Render` (checked between pages, and passed to
-  `ConvertDocumentContext`, which stops a conversion at asciidoctorg's next
-  checkpoint: before each block is parsed or converted, and at each macro),
-  every model read and `sysml-value`'s evaluations. An interrupted run writes nothing and exits 130. Detect it
-  with `ctx.Err()`: OpenSysML's cancellation error does not wrap
-  `context.Canceled`.
+- **Config file (CFG-1..CFG-6, `config.rb`)**: an optional TOML file,
+  `sysml-publish.toml` in the working directory or the `-config` path
+  (which must exist). Keys are strict: `[source] dir` (the model folder,
+  CLI-2) and `[source] api` (the Service's address, CLI-9), and
+  `[site] dir` (the site folder, CLI-3), `title` (CFG-4) and `baseURL`
+  (CFG-5); anything else is a usage error naming the key (`toml.rb`
+  parses, `config.rb` checks). `baseURL` must be absolute; set to `""` it
+  is still set, and still an error. A flag the user gave wins over the
+  file, the file over the flag defaults. A config problem is a usage
+  error (exit 2), logged once, before anything loads.
+- **Service address (CLI-9)**: `-api ADDR`, config `[source] api`; the
+  flag wins over the file (CFG-3). Neither given → usage error (exit 2)
+  that says to start a `sysml-grpc` and name it. The address `local`
+  names no service: the run starts one of its own (`Service.start`, from
+  `PATH` or built from the checkout), uses it and stops it after;
+  starting one that cannot be started is a failure (ER-1) saying why.
+- **Logging (CLI-6)**: every message is a structured record on stderr
+  (`log.rb`): text without timestamps by default, JSON with
+  `-log-format json`; `-v` enables debug records with a `duration` for
+  each stage and each page. Model errors are logged one record each
+  (`msg="model error" diagnostic=...`). Every error is logged exactly
+  once, in `run`; the packages raise, never log.
+- **Views (MC-21, CLI-8)**: `publish` gives `Site.render` a
+  `Views::InProcess` with the loaded model and the `-dot` command. A view
+  is rendered in process in the renderer named; a missing program is no
+  usage error, and only a `dot` view's `sysml-view` macro fails without
+  `dot` (a table and the other renderers need no program).
+- **Cancellation (CLI-7)**: the CLI traps `INT` and `TERM` (restoring the
+  default in an `ensure`), raising out of the run; an interrupted run
+  writes nothing and exits 130.
 - Exit codes: 0 ok, 1 failure, 2 usage error, 130 interrupted.
 
 ## 6. Invariants — do not break these
 
-1. **Per-page rendering (MC-3).** A representation is converted separately on
-   every page that shows it; never cache converted HTML across pages unless
-   the cache key includes the page.
+1. **Per-page rendering (MC-3).** A representation is converted separately
+   on every page that shows it; never cache converted HTML across pages
+   unless the cache key includes the page.
 2. **Element context only through attributes (MC-5).** Macros must not
-   hold "current page" state; read `sysml-element` via `pageElement`,
+   hold "current page" state; read `sysml-element` via `page_element`,
    which takes the nearest attribute up the parent chain (a rep item's or
    a rep/doc body's node) and falls back to the document's. Links (MC-18)
-   and warnings (MC-19) read the document's only, via `pageOf`, so a
+   and warnings (MC-19) read the document's only, via `page_of`, so a
    macro inside model text links and warns on the page it is shown on.
-3. **Escape everything that comes from the model.** Inline macros return text
-   that Asciidoctor writes verbatim (macros run after the special-characters
-   substitution): use `html.EscapeString`. List/table text is substituted:
-   use `passthrough(html.EscapeString(...))`.
+3. **Escape everything that comes from the model.** Inline macros return
+   text that Asciidoctor writes verbatim (macros run after the
+   special-characters substitution): use `Macros.escape` (which is
+   `CGI.escapeHTML`). List/table text is substituted: use
+   `passthrough`.
 4. **Model text is never read as AsciiDoc markup, except `doc` bodies**,
    which `sysml-doc` deliberately parses (MC-10), the representation
    bodies `sysml-rep::` deliberately parses (MC-27), and the
    representation bodies `sysml-rep:` deliberately reads as inline
    AsciiDoc (MC-16).
-5. **Folders follow element names, titles do not** (PT-1, PG-8). Changing a
-   representation's title must never move a page.
-6. **Nothing is written on failure**, and only a marked folder is replaced.
-7. **A failing macro never stops the run** (MC-19): it leaves a placeholder
-   and a warning. Only cancellation and renderer bugs return errors from a
-   macro processor.
+5. **Folders follow element names, titles do not** (PT-1, PG-8). Changing
+   a representation's title must never move a page.
+6. **Nothing is written on failure**, and only a marked folder is
+   replaced.
+7. **A failing macro never stops the run** (MC-19): it leaves a
+   placeholder and a warning. Only a cancelled conversion re-raises.
 8. **Every macro name starts with `sysml-`** (MC-1) and is documented in
    `docs/macros.adoc` (MC-6) and in `requirements.org`.
+9. **Custom macros live in groups** (MC-4, the Asciidoctor registry
+   reset): a macro registered directly on the Asciidoctor registry —
+   built-in or the host's — vanishes from the second document on. Every
+   registration goes through a group (`:sysml` for the built-ins, one
+   named after the macro for the host's).
 
 ## 7. Adding a macro
 
 1. Add a requirement (`MC-n`) to `requirements.org`.
 2. Add a fixture model in `testdata/<case>/` whose `//` notes state the
-   expected output (see `testdata/metadata/` and `testdata/values/`). Check it
-   parses: `bin/sysml-publish -model testdata/<case> -out bin/x`.
-3. Create `macros/<name>.go` with a `const` for the name and a
-   `register<Name>(g, e)` taking the shared `env`; call it from `Register`.
-   - Register through `inline` or `block` (§5.4), never `g.InlineMacro` /
-     `g.BlockMacro` directly: they give the context element, the unescaped
-     target and the macro as written, and turn the body's errors into a
-     placeholder and a warning (MC-19). Return an error saying only what is
-     wrong; never add the macro or the page to it.
-   - Warn without failing with
-     `e.warn(Warning{Page: c.page, Macro: c.macro, Message: ...})`;
-     `Message` must not repeat the page or the macro.
-   - Inline text from a node field: use `registerText`.
-   - Block content: return a block (`CreateOpenBlock` + `ParseContent`,
-     `CreateList`, `CreateTable`), or `nil` to drop the macro line.
-   - Needs elements without pages: use the element facts or `e.m.Props`
-     with the properties you need (cached); a whole-model `e.m.Query` only
-     when nothing else answers (DS-4). Needs evaluation: use
-     `e.m.Evaluate(e.ctx, n.QualifiedName, ...)`.
+   expected output (see `testdata/metadata/` and `testdata/values/`).
+   Check it parses: `bin/sysml-publish -model testdata/<case> -out /tmp/x`.
+3. Create `macros/<name>.rb` with a constant for the name (e.g.
+   `Value = "sysml-value"`) and `Macros.register_<name>(reg)` taking the
+   shared `Registry`; call it from `Registry#register`'s group activate.
+   - Register through `Registry.register_inline`/`register_block` (the
+     class methods, with `reg.ad_registry` and `reg.env`), never
+     `reg.inline_macro` directly: the class methods give the context
+     element, the unescaped target and the macro as written, and turn the
+     body's errors into a placeholder and a warning (MC-19). Raise
+     errors that say only what is wrong; never add the macro or the page
+     to the message.
+   - Warn without failing with `call.warn("message")`; the message must
+     not repeat the page or the macro.
+   - Inline text: return an escaped String (or a node).
+   - Block content: return a block (`Asciidoctor::Block.new` with
+     `:pass`/`content_model: :raw`, a list, a table), or `nil` to drop
+     the macro line.
+   - Needs elements without pages: use the element facts or `model.props`
+     with the properties you need (cached); a whole-model `model.query`
+     only when nothing else answers (DS-4). Needs evaluation: use
+     `model.evaluate(qualified_name, ...)`.
    - Never read a standard-library element you only need the name of: its
      `Ref` carries the qualified name, and a read is slow (§13, 13).
-4. Test in `macros/<name>_test.go`: convert a snippet with
-   `ad.Convert(src, &asciidoctor.Options{Attributes: Attributes(node.ID)})`.
-   Cover: the page's own element, an inherited representation (the usage's
-   page, not the owner's), an unnamed element, the "nothing to show" case,
-   escaping, and failures: `mustFail(t, ad, src, attrs, "<page>: <macro>:
-   <message>")` checks the exact warning and the placeholder (`setup` and
-   `setupFixture` record warnings).
-5. Document it in `docs/macros.adoc` with an example, and verify the example
-   end to end with the CLI.
+4. Test in `test/<name>_test.rb`: convert a snippet with
+   `Asciidoctor.convert(src, attributes: { Macros::AttrElement => node_id },
+   extension_registry: registry)`. Cover: the page's own element, an
+   inherited representation (the usage's page, not the owner's), an
+   unnamed element, the "nothing to show" case, escaping, and failures:
+   the exact warning and the placeholder (the test helpers record
+   warnings). Name the requirement the test pins in a comment.
+5. Document it in `docs/macros.adoc` with an example, and verify the
+   example end to end with the CLI.
 
 ## 8. Testing conventions
 
 What the suite is:
 
-- Tests go through the real stack: fixtures are parsed by a real
-  sysml-grpc, rendered by asciidoctorg. No mocks, no build tags. The model
-  leaves the test process — to the Service (DS-1) — and `dot` still runs as
-  a program: the `views` tests run `dot` and skip when it is not on `PATH`,
-  and the `sysml-view` tests in `macros` render with a map (`fakeViews`), as
-  the `Pages` of the examples is one.
-- **`internal/servicetest.API(t)` gives a test the address of a SysML
-  service**: `$SYSML_PUBLISH_TEST_API` when set (a service someone else
-  started), else `internal/service.Start` — a `sysml-grpc` found on `PATH`,
-  or one built from the OpenSysML checkout (`$OPENSYSML_DIR`, default
-  `../sysmlv2/OpenSysML` relative to this module) and run with `-port 0
-  -report-address -health-port 0` — the logic the CLI's `-api local`
-  runs. One service per test process, shared by its tests; every
-  load and every `run(...)` takes its
-  `-api` from it. Nothing to obtain → the test **skips**, and the skip
-  names the reason, so a CI run without a service is visible, not silent.
-  The service lives until the test process does (Linux kills it with the
-  process); a runnable Example, which cannot skip, calls `Service()`
-  instead and fails when nothing can be obtained.
-- The suite is slower over the wire: each test package starts its own
-  service (a cache-hot spawn is well under a second), every model read is a
-  round trip, and each package process builds the service once. `go test
-  ./...` is on the order of a minute, `-race` a few; keep an eye on it
-  rather than assuming the old seconds.
-- One folder per fixture under `testdata/`; expected results live as `//`
-  notes in the fixture or as tables in the test. Fixtures must be committed
-  with the tests that use them.
+- Minitest, one file per module under `test/`, sharing the fixture models
+  in `testdata/` with the old Go suite. Tests go through the real stack:
+  fixtures are parsed by a real sysml-grpc, rendered by the Ruby
+  Asciidoctor. No mocks, no build tags.
+- **`Servicetest.api` gives a test the address of a SysML service**:
+  `$SYSML_PUBLISH_TEST_API` when set (a service someone else started),
+  else `Service.start` — a `sysml-grpc` found on `PATH`, or one built
+  from the OpenSysML checkout (`$OPENSYSML_DIR`, default
+  `../sysmlv2/OpenSysML` beside this repo) and run with
+  `-port 0 -report-address -health-port 0` — the logic the CLI's
+  `-api local` runs. One service per test process, shared by its tests;
+  every load and every run takes its `-api` from it. Nothing to obtain →
+  the test **skips**, and the skip names the reason, so a CI run without
+  a service is visible, not silent.
+- The suite is slower over the wire: each test process builds the service
+  once, every model read is a round trip. `bundle exec rake test` is on
+  the order of a minute; keep an eye on it rather than assuming old
+  seconds.
+- One folder per fixture under `testdata/`; expected results live as
+  `//` notes in the fixture or as tables in the test. Fixtures must be
+  committed with the tests that use them.
 - `tree` tests assert page paths and representation lists; `site` tests
-  assert HTML fragments (`mustContain`) or exact `Site.Warnings`; `macros`
-  tests parse rendered HTML with small regexps; `cmd/sysml-publish` tests run
-  `run(...)` and assert log records, exit codes and files written.
+  assert HTML fragments or exact `warnings`; `macros` tests parse
+  rendered HTML; `cli_test` runs `CLI.run` and asserts exit codes, log
+  records and files written.
 - `docs/example/` is generated output, committed for the README. After a
   change that alters rendered pages (templates, CSS, macros, the model),
   regenerate it: `bin/sysml-publish -api local -model model -out docs/example`.
-- `testdata/smoke` is a frozen copy of an older version of the user's model
-  (then `model/smoke.sysml`, now the multi-file UAV model in `model/`); "smoke"
-  names the smoke tests that use it. The user's `model/` is not a test input
-  and has since diverged.
-- `go test -race -shuffle=on ./...` passes; keep it that way.
+- The user's `model/` is not a test input by itself, but `tree_test`'s
+  `load_uav` loads it (the fixture it replaced, `testdata/uav`, never
+  existed) — so a broken `model/` shows up in the tree tests.
 
 Rules for new tests:
 
-- Use `t.Context()`, not `context.Background()`, and close what you open
-  (`t.Cleanup(func() { m.Close() })` for a loaded model).
-- Every load takes its service from `servicetest.API(t)` (a fixture load or
-  a `run(...)` `-api`); never hard-code an address.
-- Table-driven tests use a slice of named cases and `t.Run(name, ...)`, never
-  a map (random order) or a bare loop (the first `Fatal` hides the rest).
-- Assert exact values where they are known (`reflect.DeepEqual` /
-  `slices.Equal` on lists, full warning lines), not counts or substrings that
-  also match something else. Negative checks must be able to fail: never
-  depend on Asciidoctor's whitespace.
-- Do not pin the wording of OpenSysML or asciidoctorg messages; pin ours and
-  check theirs by type (`errors.As`).
-- After writing a test for a rule, break the rule once in the code (drop the
-  `%w`, remove the dedup) and see the test fail.
-- `TestTreeKeepsTheDefaultLogger` (render) changes the global logger: it must not
-  run in parallel with anything. Do not add `t.Parallel()` until separate
-  asciidoctorg instances are known to be safe to use concurrently.
+- Use the real service (`Servicetest.api`); never hard-code an address.
+- **Every test carries a comment naming the requirement it pins** (the
+  December 2026 coverage audit's convention).
+- Close what you open: `t.cleanup { model.close }` for a loaded model.
+- Table-driven tests use a slice of named cases and `assert_<x>` per
+  case, not a hash (random order).
+- Assert exact values where they are known (whole lists, full warning
+  lines), not counts or substrings that also match something else.
+  Negative checks must be able to fail: never depend on Asciidoctor's
+  whitespace.
+- Do not pin the wording of OpenSysML's messages; pin ours and check
+  theirs by class (`DiagnosticsError`).
+- The suite's own richer wording for a warning (a filter's reason, a kind
+  hint, "did you mean …?") is pinned as Ruby's, not as OpenSysML's.
+- After writing a test for a rule, break the rule once in the code (drop
+  the dedup, change the message) and see the test fail.
 
-Known gaps (from the test review, November 2026):
+Known gaps (carried from the Go suite's review, November 2026, unless
+since closed):
 
-1. **Untested behaviour**: the between-pages check in `Render` and the
-   check before `Write` in `publish` (the CLI test cancels before parsing;
-   `TestConversionStopsWhenCancelled` covers a cancelled conversion); `Site.Write` into an existing empty folder or onto
-   a file; the refused replacement at CLI level; cycle safety of inheritance;
+1. **Untested behaviour**: the between-pages cancellation check in
+   `Render.tree`; `S#write` into an existing empty folder or onto a file;
+   the refused replacement at CLI level; cycle safety of inheritance;
    `-h` and the usage-error text; the examples in `docs/macros.adoc`.
-2. **Weak assertions**: the whitespace-dependent `"<h1>Second</h1>\n<div"`
-   check in `TestPageTitles`; `Contains(out, "tag")` in `TestMembers`;
-   count-only checks in `TestUnnamedElements` and
-   `TestMetadataByQualifiedName`; `de.Errors[0]` (panics if empty) in
-   `TestLoadReportsErrorsWithLocation`; the `""` sentinel in
-   `TestValueErrors`.
-3. **No subtests**: about ten table tests loop without `t.Run`
-   (`TestInheritance`, `TestName`, `TestQualifiedName`, `TestShortName`,
-   `TestPageTitles`, `TestMetadata`, `TestSegment`, `TestUsageErrors`, ...).
-4. **`tree` is pure but tested only through the parser.** Hand-built
-   models (a fake behind `Props`/`Query`) would cover missing owners and
-   single- vs multi-valued `Refs` in microseconds. `TestHrefEscapesSegments`
-   lives in `site_test.go`, so `tree.Href` shows 0% coverage in `tree`, and
-   its shortest-path cases are only checked through sidebar HTML.
-5. **Duplicated setup**: fixture loading is written about seven times
-   (`build`, `load`, `render`, `setup`, `setupFixture`, inline in
-   `TestMembers`/`TestValue`/`TestValueErrors`; `page` and `pageAt` are the
-   same function), and most loads never close the client. A shared helper
-   package (`internal/testfixture`: `Load(t, name)` with cleanup) fixes both.
-6. **Not yet written**: a golden-file test of the rendered smoke site
-   (`-update` flag), fuzz targets for `segment`/`unique`, `formatUnit`,
-   `Href`.
+2. **`tree` is pure but tested mostly through the service.** Hand-built
+   models (a fake behind `props`/`query`) would cover missing owners and
+   single- vs multi-valued refs in microseconds.
+3. **Duplicated setup** is smaller than the Go suite's but present:
+   fixture loading is written in several test files.
+4. **Not yet written**: a golden-file test of the rendered smoke site,
+   fuzzing of `escape_segment`/`href`/`format_value`.
 
 ## 9. Dependencies and their quirks
 
-**OpenSysML** (`client/opensysml`, dialing sysml-grpc over Connect):
-- Pin the OpenSysML version: `Dial`, `ParseSources` with inline documents,
-  `Query` and `ElementProperties` are on
-  `develop`, not in a tag yet.
-- **`Dial` connects lazily.** An unreachable service shows on the first
-  call as a `CodeUnavailable` `*StatusError`, not at dial time; ER-1's
-  message names the address around it. The capability preflight in
-  `Folder.Load` makes that first call, so a dead service fails the run
-  before any model is sent.
-- **`ParseSources` reads `file_path` documents itself**, so a remote tool
-  sends every document as inline `content`, named by its path, `.kerml`
-  with `Language: LanguageKerML` (inline content has no extension to infer
-  from). Diagnostics then name documents by those paths, which keeps
-  `file:line:col` diagnostics and the macro-warning locations working
-  unchanged.
+**OpenSysML** (`client.rb` over the generated `grpc/` stubs, dialing
+sysml-grpc):
+
+- The tool pins OpenSysML `v0.13.0` behaviour (the first tagged release
+  carrying everything the tool needs) but has no library dependency on
+  it: the *service* is OpenSysML, and a user may run one built from any
+  tree. The capability preflight (`model_folder`) catches a service
+  missing what the client assumes; wire semantics beyond that
+  (diagnostic naming, positional names, implicit members) are observed,
+  not specified — §13 lists them one by one.
+- **`Client#dial` connects lazily.** An unreachable service shows on the
+  first call; the capability preflight makes that first call, so a dead
+  service fails the run before any model is sent (ER-1's message names
+  the address).
+- **`ParseSources` carries every document inline**, named by its path,
+  `.kerml` with `LanguageKerML`. Diagnostics then name documents by those
+  paths, which keeps `file:line:col` diagnostics and the macro-warning
+  locations working unchanged.
 - **A service that lacks `evaluate_subject` drops `WithSubject` silently**
-  (the client does not gate it), and one without `render_view_form` drops
-  `WithForm` (it refuses that call) — either quietly changes what
-  `sysml-value` or `sysml-view` show. The preflight requires both, with
-  `parse_sources`, `query`, `element_properties` and `render_view`.
-- Comment bodies keep a trailing space before `*/` (trimmed for docs, not for
-  representations — harmless for AsciiDoc).
-- **Ids**: `ElementProperties` returns the element form's ids (`M__pd`,
-  `U___401`); `Query` names elements by qualified or positional name
-  (`U::@1`); `Props` accepts all three. Library elements have uuid ids and
-  carry their library qualified name in the reference.
-- **Query** returns only the model's own elements, not relationships or
-  implicit multiplicities, in declaration order; a top-level element has no
-  `owner` in it (root namespaces are not returned).
-- A usage's `type` includes the types it gets through subsetting or
-  redefinition (`part front :> wheels;` gives `Wheel`; v0.12.1 left them
-  out).
-- Every usage owns a `Multiplicity` member, its implicit `[1..1]` included
-  (unnamed, through an `OwningMembership`); `tree` leaves multiplicities out
-  of the members `sysml-member-list` lists.
-- Derived properties are answered by `ElementProperties` (`name`, `type`,
-  `documentation`, `textualRepresentation`, `owner`, `ownedMember`, ...);
-  one the metaclass does not declare reads as empty (`Unsupported`).
-- `Evaluate` returns typed values; derived units come back qualified and
-  quoted (`SI::'m³⋅s⁻¹'`), arithmetic is done in SI base units
-  (`10 [km/h] * 2` → `50/9 m/s`), composite attribute values come back as
-  `InstanceID`.
-- `RenderView` writes a view on the service with `WithForm` (TBD-9, §13 9):
-  `dot` for a diagram, `csv` or `text` for a table. `views.InProcess` asks
+  (the client does not gate it), and one without `render_view_form`
+  refuses the `WithForm` call — either quietly changes what `sysml-value`
+  or `sysml-view` show. The preflight requires both.
+- **The gRPC deadline**: the gem's `deadline:` takes an absolute epoch
+  time; `Client` converts a seconds value.
+- **Cancellation**: OpenSysML's cancellation error does not wrap
+  `Interrupt`/`StandardError` cleanly (§13, 7); detect cancellation with
+  the trap-raised state, not by matching a message.
+- **Evaluate** returns typed values; derived units come back qualified
+  and quoted (`SI::'m³⋅s⁻¹'`), arithmetic is done in SI base units
+  (`10 [km/h] * 2` → `50/9 m/s`), composite attribute values come back
+  as `InstanceID`.
+- **RenderView** writes a view on the service with `WithForm` (TBD-9):
+  `dot` for a diagram, `csv`/`text` for a table. `Views::InProcess` asks
   for DOT, lays it out with `dot -Tsvg`, and asks for the data when the
-  view has no diagram form — a table's `Columns` and `Rows`. There is no
-  SVG form, so Graphviz stays. A view needs `private import Views::*` and
+  view has no diagram form — a table's columns and rows. There is no SVG
+  form, so Graphviz stays. A view needs `private import Views::*` and
   `StandardViewDefinitions::*` in the model for `render as…`.
-- `Query` supports a closed set of properties (on develop: `body`,
-  `language`, `textualRepresentation` added) and one value each (§13, 1).
+- **Query** returns only the model's own elements, not relationships or
+  implicit multiplicities, in declaration order, with one value per
+  property (§13, 1); the query properties `body`, `language`,
+  `textualRepresentation` exist since v0.13.0 (§13, 3).
 
-**asciidoctorg** (Asciidoctor in an embedded Ruby, no cgo):
-- Extensions are registered per instance; there is one instance per run.
-- **The subs of an inline node a macro processor returns run in the
-  node's own context** (fixed in asciidoctorg v0.2.2): the glue applies
-  them with the node as the receiver, so an inline macro in the text sees
-  the node as its parent — how `sysml-rep`'s body macros get the body's
-  element (MC-16). Upstream v0.2.1 applied them with the enclosing node
-  as the receiver. The block and list-item contexts do not depend on
-  this (their nodes are in the parent chain regardless).
-- Inline macros run after special-character and quote substitutions; their
-  output is not escaped.
-- A line of the form `[...]` on its own is a block attribute line, not text
-  (easy to trip over in tests).
-- An inline macro in long form needs a target: `sysml-value:[]` is left as
-  plain text, not an error. `MacroOptions.Regexp` replaces the pattern (first
-  group: target, second: attributes) for optional targets or targets with
-  spaces.
-- **Inline macros run after the special-characters substitution**, so their
-  target arrives HTML-escaped: `'a<b'` as `'a&lt;b'`. Unescape it.
-- An error returned by an extension comes back as `*asciidoctor.Error`:
-  message `asciidoctor: <Go error text> (RuntimeError)`, with the Go error in
-  `Cause` (reachable with `errors.Is`/`As`).
-- **Custom output formats**: `RegisterConverter` adds a Go converter for a
-  backend name; it can hand the nodes it does not handle to
-  `BuiltinConverter("xhtml5")` (since `v0.2.1`; `"html5"` leaves void
-  elements unclosed, which XML formats such as Confluence's reject).
-- **`asciidoctor.New()` replaces the process-wide default slog logger**
-  (still in `v0.2.1`) with
-  a `*log.ConfdHandler` from its `confd` dependency, which drops Debug
-  records. `render.newAsciidoctor` restores the previous default
-  (`TestTreeKeepsTheDefaultLogger` guards it); never rely on
-  `slog.Default()` inside rendering code.
+**Ruby Asciidoctor** (the gem; replaces the Go's asciidoctorg):
 
-**SysML gotchas met so far**: `derived`, `standard`, `flow` are keywords (quote
-them as names); `import` needs `public`/`private`; a `=` value is fixed and
-cannot be redefined (use `default`); degrees Celsius is a scale, not a unit.
+- **The registry is reset per document**: Asciidoctor re-activates only
+  the groups of an extension registry when a second document converts.
+  A macro registered directly on the registry — including one of the
+  host's own — vanishes from the second document on. The built-ins live
+  in the `:sysml` group (`reg.groups[:sysml] = grp`), the host's own in
+  one named after the macro (`Registry#inline`/`block`); never
+  `reg.inline_macro` outside a group's activate.
+- **A `Regexp` has no `#scan`**; use `string.scan(RX)`.
+- **Verbatim output**: `Asciidoctor::Block.new(parent, :pass,
+  content_model: :raw, source: html)`; table construction is manual
+  (`Asciidoctor::Table::Column.new(tbl, i, {})`, `tbl.rows.body << cells`,
+  `has_header_option = true`, `partition_header_footer`).
+- **Escaping differs from the Go's asciidoctorg**: placeholders and
+  model text render `&quot;`, not `&#34;` (`CGI.escapeHTML`). Tests
+  pin Ruby's form.
+- **Inline macros run after the special-characters substitution**, so
+  their target arrives HTML-escaped: `'a<b'` as `'a&lt;b'`. Unescape it.
+- **A line of the form `[...]` on its own is a block attribute line**,
+  not text (easy to trip over in tests).
+- **An inline macro in long form needs a target**: `sysml-value:[]` is
+  left as plain text, not an error. The macros set `MacroOptions.regexp`
+  (`optional_target_rx`, `value_macro_rx`) where the target is optional
+  or may hold quoted spaces.
+- **`Asciidoctor::LoggerManager.logger = ...`** replaces Asciidoctor's
+  logger per conversion; `AsciidocLog` is that handler, routing in `#add`
+  because Ruby 3.4's `Logger.new(IO::NULL)` leaves `@logdev` nil — a
+  device-level formatter trick drops every record.
+- An error raised by an extension propagates out of `Asciidoctor.convert`
+  with its message; identify ours by class (`Macros::Error`,
+  `Names::UnknownNameError`), not by text.
+- **The converter for another backend** resolves through
+  `Asciidoctor::Converter.for("html5")` (the constant is not autoloaded);
+  a delegating converter must pass `transform || node.node_name` — the
+  default `transform` is nil and `Base#convert` dispatches on it.
+
+**Ruby quirks met in this code**:
+
+- **`Logger.new(IO::NULL)` leaves `@logdev` nil on Ruby 3.4** (initialize
+  skips the LogDevice when the device is `File::NULL`): any Logger
+  subclass that relies on the device silently drops records. Route in
+  `#add` (that is `AsciidocLog`).
+- **A `Data.define` constant and a module of the same name clash**
+  (`TypeError`): the macro-name constants (`Rep`, `Fig`, `View`, ...) and
+  the helper modules cannot share a name — the helpers are named
+  distinctly (`Members`, `Ends`, `Ports`, `Figures`, `Mermaid`,
+  `ViewNode`, `Values`).
+- **Rescuing a constant that is not loaded yet** resolves the wrong thing
+  (the `NameError` was ours three times); the macro error classes are
+  all required by `macros.rb` up front.
+
+**SysML gotchas met so far**: `derived`, `standard`, `flow` are keywords
+(quote them as names); `import` needs `public`/`private`; a `=` value is
+fixed and cannot be redefined (use `default`); degrees Celsius is a scale,
+not a unit.
 
 ## 10. Architecture review
 
 ### Strengths
 
-- **Clear, one-directional pipeline** with pure core logic: `tree` has no
-  I/O and decides every page, path and inheritance question, which made the
-  requirements testable one by one.
+- **Clear, one-directional pipeline** with pure core logic: `tree` does no
+  I/O beyond the model reads and decides every page, path and inheritance
+  question, which made the requirements testable one by one.
 - **One way to read the model** (DS-4): tree and macros read it through
-  SysML v2 API operations — Query, element reads, evaluation — and the tool
-  now delegates those operations to the Service (DS-1): the model is parsed
-  and held there, and these reads are its API. Nothing above the read
-  layer changed for the transport swap.
-- **The macro mechanism is small and uniform**: page context via a document
-  attribute, one registration point, shared helpers for text, links and
-  passthrough. Adding the seven macros needed no change to the renderer
-  beyond the attribute and the warnings channel.
+  SysML v2 API operations — Query, element reads, evaluation — and the
+  tool delegates those operations to the Service (DS-1): the model is
+  parsed and held there, and these reads are its API. Nothing above the
+  read layer changed when the transport was moved to gRPC.
+- **The macro mechanism is small and uniform**: page context via a
+  document attribute, one group, shared helpers for text, links and
+  passthrough. Adding a macro changes nothing above the macros module.
 - **Safety by default**: nothing written on failure, marked-folder rule,
-  HTML escaping at every model→HTML boundary, Asciidoctor in secure mode.
-- **Tests run the real stack** on small fixture models that document their
-  own expected output.
+  HTML escaping at every model→HTML boundary, Asciidoctor in secure
+  safe mode.
+- **Tests run the real stack** on small fixture models that document
+  their own expected output, and every requirement has a test (December
+  2026 audit).
 - **Requirements traceability**: code comments cite requirement IDs; the
   requirements file records decisions and open questions.
 
 ### Weaknesses and risks
 
-1. **Reliance on an untagged OpenSysML API, now on both ends.**
-   `ElementProperties` and the query properties used are on `develop` only;
-   element ids are OpenSysML's element-form ids, and several behaviours
+1. **Reliance on an only-recently-tagged OpenSysML API on both ends.**
+   Element ids are OpenSysML's element-form ids, and several behaviours
    (trailing spaces, unit spellings, derived `type`, implicit
-   multiplicities) are observed, not specified. The client and the service
-   it dials are two builds of that develop tree that must agree; the
-   capability preflight catches a service missing what the client assumes,
-   but wire semantics (diagnostic naming, capability gating inside the
-   client) are observed, not specified. An OpenSysML upgrade can change
-   pages silently (§13 lists what has already).
+   multiplicities) are observed, not specified. The client and the
+   service it dials must agree on wire semantics the preflight cannot
+   check; an OpenSysML upgrade can change pages silently (§13 lists what
+   has already).
 2. **Rendering cost scales with pages × inherited representations ×
    macros.** Every page re-converts every representation it shows (MC-3),
-   and `sysml-value` calls the evaluator per macro per page. Model reads are
-   cached, so repeated lookups are cheap; the inheritance walk reads every
-   usage's and definition's specializations once (`-v` logs the counts).
-   Fine for small models; a definition shared by hundreds of usages
-   multiplies the conversions.
+   and `sysml-value` calls the evaluator per macro per page. Model reads
+   are cached, so repeated lookups are cheap; the inheritance walk reads
+   every usage's and definition's specializations once (`-v` logs the
+   counts). Fine for small models; a definition shared by hundreds of
+   usages multiplies the conversions.
 3. **Rendering needs the live service.** Macros read the model through
-   `sysml.Model`; reads, evaluation and view rendering are RPCs to
-   sysml-grpc now, and every uncached read is a round trip. The caches
-   (the per-element property cache, the name, metadata, kind and
-   connection indexes) carry the repeats, and a slow service slows
-   rendering proportionally. Rendering stays tied to the client's
-   lifetime, for this tool and for any module using the macros.
+   `Model`; reads, evaluation and view rendering are RPCs to sysml-grpc,
+   and every uncached read is a round trip. The caches (the per-element
+   property cache, the name, metadata, kind and connection indexes) carry
+   the repeats, and a slow service slows rendering proportionally.
+   Rendering stays tied to the model's lifetime, for this tool and for
+   any program using the macros.
 4. **Source locations are found by text.** The model gives no source
    positions (§13, 15), so a failing macro's file and line come from
-   matching the representation's body against the model files (§5.3): two
+   matching the representation's body against the model files: two
    identical bodies are both located at the first, and a body OpenSysML
    changes beyond its indentation is not found (the warning then has no
    location). Failures pass silently in CI: the run succeeds, by decision
    (MC-19).
-5. **Test gaps** (§8): the main paths are covered (normal run, JSON +
-   timings, model errors, ER-4, macro failures, warnings, usage,
-   interruption), but several stated rules are not (cancellation during
-   rendering, `Write` edge cases, inheritance cycles), table tests have no
-   subtests, some assertions cannot fail, and the docs' macro examples are
-   checked by hand.
-6. **Value formatting heuristics** (`formatUnit` strips package prefixes and
-   quotes; rationals become floats) are reasonable but unspecified for units
-   with spaces or for values beyond float precision.
-7. **`Site.Write` is not atomic** (remove, then write).
-8. **Pinned to an untagged OpenSysML**: `go.mod` uses an OpenSysML
-   `develop` commit, whose behaviour can still change before it is tagged,
-   and the sysml-grpc a user runs is a build of that tree of their own; the
-   preflight catches only capability gaps the client knows about, not
-   behavioural drift. asciidoctorg is at its latest tag, `v0.2.2`; later
-   fixes on its `master` reach users only with a new asciidoctorg tag.
-9. **Repository hygiene**: commits have missed files (a commit referenced
-   `registerMetadata` without `metadata.go`; tests were committed for a
-   while before their `testdata/` fixtures). Before committing, check
-   `git status` for untracked files the change needs, and run
-   `go build ./... && go test ./...` on the staged tree.
+5. **Test gaps** (§8): the main paths are covered, but several stated
+   rules are not (cancellation during rendering, `write` edge cases,
+   inheritance cycles), and the docs' macro examples are checked by
+   hand.
+6. **Value formatting heuristics** (`format_unit` strips package prefixes
+   and quotes; rationals become floats) are reasonable but unspecified
+   for units with spaces or for values beyond float precision.
+7. **`S#write` is not atomic** (clear, then write).
+8. **The gems are pinned to a Ruby 3.4 world**; a Ruby upgrade or a new
+   Asciidoctor can change escaping or extension behaviour the tests pin
+   (the `&quot;` form, the registry reset, the Logger quirk). Keep the
+   pins in `Gemfile.lock` honest: bump deliberately, run the suite.
 
 ### Recommendations (in priority order)
 
-1. **Close the test gaps of §8**, cheapest first: subtests and weak
-   assertions, then a shared fixture helper, then the untested rules.
+1. **Close the test gaps of §8**, cheapest first: the cancellation and
+   `write` edges, then a shared fixture helper, then the untested rules.
 2. **Move model reading behind the tree**: precompute what macros need
-   (metadata defs by name, metadata usages per element) in `tree.Build` or a
-   small index built once, so macros never scan the model. Over the network
-   this matters more: a cached read saves a round trip, so the fewer reads
-   the tree leaves to per-macro per-page scanning, the better the wire
-   behaves.
-3. **Cache by (page, representation) only where it matters**, or skip
-   per-page conversion for representations that contain no `sysml-` macro
-   (a cheap substring check), which restores sharing for the common case.
-4. **Make `Write` atomic**: render into a sibling temp folder, then swap.
-5. **Tag asciidoctorg releases** whenever this project needs its newer code
-   (and push its local commits), then bump `go.mod`.
+   (metadata defs by name, metadata usages per element) in `Tree.build`
+   or a small index built once, so macros never scan the model. Over the
+   network this matters: a cached read saves a round trip.
+3. **Skip per-page conversion for representations that contain no
+   `sysml-` macro** (a cheap substring check), which restores sharing for
+   the common case.
+4. **Make `write` atomic**: render into a sibling temp folder, then swap.
+5. **Tag the OpenSysML assumptions**: keep §13 updated; report new
+   upstream issues there as they are met.
 
 ## 11. Open decisions
 
@@ -1017,21 +870,24 @@ cannot be redefined (use `default`); degrees Celsius is a scale, not a unit.
 
 ## 12. Upstream issues (to report or fix in the dependencies)
 
-- **asciidoctorg**: `asciidoctor.New()` replaces the process-wide default
-  slog logger (via `confd`). Worked around in `render.newAsciidoctor`; a
-  library should not change a program's global logger.
+- **Asciidoctor (gem)**: the per-document registry reset re-activates
+  only groups; a directly registered extension is dropped silently.
+  Worked around with the group pattern (§9, §6.9); a library shouldn't
+  need that knowledge to keep an extension.
 - **OpenSysML**: see §13.
-
 ## 13. OpenSysML issues
 
 Problems met in OpenSysML while working on this tool: one entry each, with
 the version, what was seen, how to reproduce it, and the workaround used
 here. Add an entry whenever a new one is found; mark it **fixed in <version>**
-rather than deleting it, and drop the workaround once `go.mod` has the fix.
-`go.mod` pins OpenSysML `v0.13.0` (2026-12-09); entries marked "develop" were
-found against the develop tree this tag grew from. Every entry was
-re-checked against `v0.13.0` on 2026-12-09; each says what that re-check
-found, and the workarounds still pass the tests.
+rather than deleting it, and drop the workaround once a newer OpenSysML tag
+carries the fix and the tool requires it. The tool pins OpenSysML `v0.13.0`
+(2026-12-09) behaviour — there is no library dependency on it: the *service*
+is OpenSysML, and the tool's reads were verified against a service built
+from that tag. Entries marked "develop" were found against the develop tree
+the tag grew from. Every entry was re-checked against `v0.13.0` on
+2026-12-09; each says what that re-check found, and the workarounds still
+pass the tests.
 
 1. **Query keeps one value per property** (v0.12.1, develop; re-checked
    v0.13.0: unchanged). The query

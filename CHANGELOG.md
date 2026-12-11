@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+### Changed
+- The implementation is Ruby, at the repository root (was Go, in `cmd/`,
+  `internal/`, `sysml/`, `macros/` and `views/`, with the rendering in
+  asciidoctorg). The behaviour and the CLI are unchanged; the AsciiDoc is
+  now rendered by the Ruby Asciidoctor gem, so running the tool needs a
+  Ruby 3.4 installation and `bundle install` (`bin/sysml-publish`, no
+  build step). A host program uses the macros by requiring
+  `sysml_publisher` and registering them on an Asciidoctor extension
+  registry (`Macros.register`), adding macros of its own with
+  `Registry#inline`/`Registry#block`. The tests are Minitest
+  (`bundle exec rake test`), over the same fixtures, the real service and
+  the real Asciidoctor.
+
 ### Added
 - A `renderer` attribute on `sysml-view` (MC-21) selects how a view is
   written: `dot` (the default) as an SVG picture laid out by Graphviz,

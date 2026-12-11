@@ -11,17 +11,19 @@ attribute values with their units, and the relationships of a requirement.
 The tool does not parse the model itself and does not hold one in memory: it
 sends the files' text to a [sysml-grpc](https://github.com/Open-MBEE/OpenSysML)
 service, which parses the model, holds it, and answers the tool's reads over
-the SysML v2 API surface it serves. The AsciiDoc is rendered by
-[asciidoctorg](https://github.com/rolling-robot/asciidoctorg). No Ruby
-installation is needed; the output is plain HTML and CSS that opens straight
-from disk.
+the SysML v2 API surface it serves. The AsciiDoc is rendered by the original
+[Ruby Asciidoctor](https://asciidoctor.org), which the tool embeds as a gem:
+you need a Ruby installation to run it (see
+[Requirements and building](#requirements-and-building)). The output is plain
+HTML and CSS that opens straight from disk.
 
 ## Quick start
 
 Install the tool (see [Requirements and building](#requirements-and-building)):
 
 ```sh
-go install github.com/rolling-robot/sysml-publisher/cmd/sysml-publish@latest
+git clone https://github.com/rolling-robot/sysml-publisher.git
+cd sysml-publisher && bundle install
 ```
 
 Run it with `-api local` and the tool brings up its own sysml-grpc for the
@@ -29,7 +31,7 @@ run — found on your `PATH`, or built from the OpenSysML repository — and
 stops it after:
 
 ```sh
-sysml-publish -api local
+bin/sysml-publish -api local
 ```
 
 Or start a service yourself, from the OpenSysML repository, and name it:
@@ -184,11 +186,11 @@ their own on top.
 Run it and open the result:
 
 ```sh
-sysml-publish -api localhost:50051    # reads ./model, writes ./site
+bin/sysml-publish -api localhost:50051    # reads ./model, writes ./site
 xdg-open site/index.html              # or open it in any browser
 ```
 
-(Or run `sysml-publish -api local` and skip starting the service yourself:
+(Or run `bin/sysml-publish -api local` and skip starting the service yourself:
 the tool starts one for the run and stops it after.)
 
 You get 75 pages, one per documented element plus the empty package ancestors,
@@ -267,36 +269,28 @@ repository browser such as GitHub shows HTML files as source, not as pages.
 After changing the model or the tool, regenerate them with:
 
 ```sh
-go run ./cmd/sysml-publish -api local -model model -out docs/example   # in a clone
+bin/sysml-publish -api local -model model -out docs/example   # in a clone
 ```
 
 ## Requirements and building
 
-You need Go 1.27.2 or newer and a running sysml-grpc service (see
-[Quick start](#quick-start)). Everything else, including the OpenSysML client
-and asciidoctorg, is fetched by Go.
+You need Ruby 3.4 or newer, [Bundler](https://bundler.io) and a running
+sysml-grpc service (see [Quick start](#quick-start)). The gems — Asciidoctor,
+the gRPC client — are installed by `bundle install`; the sysml-grpc service
+itself is a Go program from the OpenSysML repository.
 
-Install the command:
-
-```sh
-go install github.com/rolling-robot/sysml-publisher/cmd/sysml-publish@latest
-```
-
-This puts `sysml-publish` in `$(go env GOPATH)/bin`; make sure that folder is
-on your `PATH`.
-
-Or build it from a clone:
+Run the tool from a clone:
 
 ```sh
 git clone https://github.com/rolling-robot/sysml-publisher.git
 cd sysml-publisher
-go build -o bin/sysml-publish ./cmd/sysml-publish
-go test ./...        # optional: starts a sysml-grpc and runs the fixtures through it
+bundle install            # the gems, into vendor/bundle
+bin/sysml-publish -api localhost:50051
+bundle exec rake test     # optional: starts a sysml-grpc and runs the fixtures through it
 ```
 
-The binary is large (about 250 MB): it embeds a Ruby interpreter with
-Asciidoctor, so rendering needs nothing else at run time; the model is the
-service's to parse and hold.
+`bin/sysml-publish` is a launcher that puts `lib/` on Ruby's load path;
+it needs no installation step.
 
 ## Documenting the model
 
@@ -547,51 +541,52 @@ prose.
 The full reference, with every option, rule and example, is
 [docs/macros.adoc](docs/macros.adoc).
 
-### Using the macros in another Go program
+### Using the macros in another Ruby program
 
-The macros are a public package, `github.com/rolling-robot/sysml-publisher/macros`,
-so another tool can put model data into its own AsciiDoc. It reads the model
-through the public package `github.com/rolling-robot/sysml-publisher/sysml`,
-and tells the macros where its pages are, for links:
+The macros are plain Ruby (`lib/sysml_publisher/macros.rb`, no internal
+dependencies), so another Ruby tool can put model data into its own
+AsciiDoc. It loads the model through the same packages the CLI uses, and
+tells the macros where its pages are, for links:
 
-```go
-client, _ := opensysml.New()                       // OpenSysML, in-process
-parsed, _ := client.ParseFiles(ctx, files)
-m, _ := sysml.Open(ctx, client, parsed)            // keep open while converting
-defer m.Close()
+```ruby
+require "sysml_publisher"
 
-ad, _ := asciidoctor.New()                         // github.com/rolling-robot/asciidoctorg
-err := macros.Register(ctx, ad, m, pages, warn)    // pages: Href(fromID, toID) (string, bool)
-out, err := ad.Convert(body, &asciidoctor.Options{Attributes: macros.Attributes(elementID)})
+# the model: a folder sent to a sysml-grpc service, parsed and held there
+model = SysmlPublisher::ModelFolder.new(dir: "model", api: "localhost:50051").load
+begin
+  # an Asciidoctor extension registry, the macros on it; pages answers
+  # href(from_id, to_id) -> [href, ok], or pass pages: nil to link nothing
+  registry = Asciidoctor::Extensions.create
+  macros = SysmlPublisher::Macros.register(registry, model: model,
+                                           pages: pages, warn: method(:puts))
+  html = Asciidoctor.convert(body, safe: :secure,
+                             attributes: { SysmlPublisher::Macros::AttrElement => element_id },
+                             extension_registry: registry)
+ensure
+  model.close
+end
 ```
 
-`pages` may be nil (no links); `warn` receives each failing macro. A
-complete, runnable version is `Example` in
-[macros/example_test.go](macros/example_test.go).
+A complete, runnable version is
+[test/example_test.rb](test/example_test.rb), written as another program
+would write it.
 
-`Register` returns a `*macros.Registry`, which adds macros of your own
-(`Inline`, `Block`). They behave like the `sysml-*` ones: a `Call` gives the
-page's element, the target read as `sysml-name` reads it, links to your
-pages, evaluation and warnings, and an error leaves a placeholder and a
-warning instead of stopping the conversion:
+`register` returns the macros' `Registry`, which also registers macros of
+your own (`Registry#inline`, `Registry#block`). They behave like the
+`sysml-*` ones: the body gets a `Call` with the page's element, the target
+read as `sysml-name` reads it, links to your pages, evaluation and
+warnings, and a raised error leaves a placeholder and a warning instead of
+stopping the conversion:
 
-```go
-r, _ := macros.Register(ctx, ad, m, pages, warn)
-r.Inline("my-mass", func(c *macros.Call) (string, error) {
-	el, err := c.Element()             // the page's element, or the one the target names
-	if err != nil {
-		return "", err                 // placeholder + warning
-	}
-	v, err := c.Evaluate(el, "mass")
-	if err != nil {
-		return "", err
-	}
-	return c.Link(el.ID, html.EscapeString(macros.FormatValue(v))), nil
-})
+```ruby
+macros.inline("my-mass") { |c|
+  id = c.target.empty? ? c.element.id : c.name_target
+  v = c.evaluate("mass")                        # evaluated with it as the subject
+  c.link_to(id, CGI.escapeHTML(SysmlPublisher::Macros::Values.format_value(v).first))
+}
 ```
 
-Names starting with `sysml-` are reserved for this tool's macros. See
-`ExampleRegistry_Inline` in the same file.
+Names starting with `sysml-` are reserved for this tool's macros.
 
 ## Configuration file
 
@@ -718,7 +713,7 @@ The site carries these files unmodified; each keeps its own licence.
   and their names are shown at <https://fonts.google.com/icons> (font
   family: Material Icons); the upstream sources are Google's
   [material-design-icons](https://github.com/google/material-design-icons).
-  Names are checked against `internal/tree/material-icons.txt`.
+  Names are checked against `lib/sysml_publisher/material-icons.txt`.
 - `assets/material-symbols.woff2` — **Material Symbols Outlined**, the
   variable font (axes `FILL`, `GRAD`, `opsz`, `wght`), font version 2.987
   (`Copyright 2026 Google LLC`), Apache License 2.0, its text shipped as
@@ -727,7 +722,7 @@ The site carries these files unmodified; each keeps its own licence.
   which serves
   `https://fonts.gstatic.com/s/materialsymbolsoutlined/v389/kJEhBvYX7BgnkSrUwT8OhrdQw4oELdPIeeII9v6oFsI.woff2`
   (md5 `c5cd6c3dff88fa5f9cd0fa1c5691f3c2`, fetched 2026-12-05). Names are
-  checked against `internal/tree/material-symbols.txt`, the font's own
+  checked against `lib/sysml_publisher/material-symbols.txt`, the font's own
   ligature table.
 - `assets/mermaid.min.js` — [Mermaid](https://mermaid.js.org) 12.3.0, MIT.
 - `assets/asciidoctor.css` — the Asciidoctor default stylesheet, MIT.

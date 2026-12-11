@@ -320,6 +320,41 @@ module SysmlPublisher
         self
       end
 
+      # inline registers one macro of the caller's own (MC-20): the macro
+      # `name:[<target>][attrs]`, its body the block, given a Call. It
+      # goes into a group of its own, named after the macro: Asciidoctor
+      # resets its registry per document and re-activates the groups with
+      # it, so a macro registered directly on the registry would vanish
+      # from the second document on (MC-4). rx replaces the default
+      # target pattern (optional targets, quoted segments), positional
+      # names the positional attributes, written is the macro as written
+      # in warnings and placeholders (the default, name:target[],
+      # otherwise). The body's error leaves a placeholder and a warning,
+      # as a built-in's does (MC-19).
+      def inline(name, rx = nil, positional: [], written: nil, &body)
+        owner = self
+        rx ||= Macros.optional_target_rx(name) # Asciidoctor's own forms take a target always or never
+        grp = Class.new(Asciidoctor::Extensions::Group) do
+          define_method(:activate) do |reg|
+            Registry.register_inline(reg, owner.env, name, rx, positional, written, body)
+          end
+        end
+        @ad_registry.groups[name.to_sym] = grp
+        self
+      end
+
+      # block is inline's block-macro form: `name::[<target>][attrs]`.
+      def block(name, positional: [], written: nil, &body)
+        owner = self
+        grp = Class.new(Asciidoctor::Extensions::Group) do
+          define_method(:activate) do |reg|
+            Registry.register_block(reg, owner.env, name, positional, written, body)
+          end
+        end
+        @ad_registry.groups[name.to_sym] = grp
+        self
+      end
+
       # register_inline registers one inline macro (the built-ins and the
       # caller's own take the same path, MC-20). rx replaces the default
       # pattern (optional targets, quoted segments); positional names the
