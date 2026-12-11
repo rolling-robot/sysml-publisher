@@ -34,23 +34,23 @@ module SysmlPublisher
       unless File.file?(path)
         return new unless must_exist
 
-        raise Error, "reading the config file: no such file #{path}"
+        raise UsageError, "reading the config file: no such file #{path}"
       end
       data = File.read(path)
       raw = Toml.read(data)
     rescue Toml::Error => e
-      raise Error, "#{path}: #{e.message}"
+      raise UsageError, "#{path}: #{e.message}"
     else
       c = new
       raw.keys.sort.each do |top|
         want = AllowedKeys[top]
         unless want
-          raise Error, "#{path}: unknown key #{top.inspect}: want a [source] or [site] section"
+          raise UsageError, "#{path}: unknown key #{top.inspect}: want a [source] or [site] section"
         end
         section = raw[top]
         section.keys.sort.each do |key|
           unless want.include?(key)
-            raise Error, "#{path}: unknown key #{(top + "." + key).inspect}: want one of #{want.join(", ")}"
+            raise UsageError, "#{path}: unknown key #{(top + "." + key).inspect}: want one of #{want.join(", ")}"
           end
         end
       end
@@ -62,7 +62,7 @@ module SysmlPublisher
       c.site_base_url = raw.dig("site", "baseURL") || ""
       # baseURL that is set must be absolute (CFG-5); set to "", it is not.
       if base_url_set && !absolute_url?(c.site_base_url)
-        raise Error, "#{path}: site.baseURL #{c.site_base_url.inspect} is not an absolute URL"
+        raise UsageError, "#{path}: site.baseURL #{c.site_base_url.inspect} is not an absolute URL"
       end
       c
     end

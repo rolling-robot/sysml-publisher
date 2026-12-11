@@ -84,7 +84,10 @@ module SysmlPublisher
       end
 
       reg = Asciidoctor::Extensions.create
-      Macros.register(reg, model: t.model, pages:, warn:)
+      registry = Macros.register(reg, model: t.model, pages:, warn:)
+      # The host's view renderer renders the views sysml-view shows
+      # (MC-21); nil leaves every sysml-view a failure.
+      registry.set_views(options.views) if options.views
       r.registry = reg
       # Asciidoctor's own messages go to the rendering's logger as they
       # happen (CLI-6); the gem keeps one global logger behind
@@ -224,25 +227,34 @@ module SysmlPublisher
     # counts the body's lines, which OpenSysML keeps, so the line maps
     # through Sources#line_of. An inherited representation's message is
     # logged on each page that shows it. They are not Result#warnings.
+    #
+    # Asciidoctor logs through Ruby's Logger shape — a message hash as the
+    # progname argument, the location inside the hash — so this logger has
+    # no log device and routes each record in add itself. (A device is no
+    # good here anyway: Ruby 3.4's Logger gives @logdev nil for IO::NULL,
+    # which drops every message.)
     class AsciidocLog < Logger
       def initialize(renderer, run_logger)
         @renderer = renderer
         @run_logger = run_logger
-        # The base Logger's output is unused; the formatter writes to the
-        # run's logger.
-        super(IO::NULL)
-        self.formatter = proc do |severity, _time, _progname, msg|
-          message = msg.is_a?(Hash) ? (msg[:message_text] || msg["message_text"] || msg[:text] || "") : msg.to_s
-          location = ""
-          if msg.is_a?(Hash) && (sl = (msg[:source_location] || msg["source_location"])) && sl.is_a?(Hash)
-            location = renderer_line(sl["line"] || sl[:line])
-          end
-          kw = {}
-          kw[:element] = @renderer.current_page.qualified_name if @renderer.current_page
+        super(nil)
+      end
+
+      def add(severity, message = nil, progname = nil)
+        return true if severity < level
+
+        hash = message || progname
+        text = hash.is_a?(Hash) ? (hash[:text] || hash["text"] || "").to_s : hash.to_s
+        kw = {}
+        kw[:element] = @renderer.current_page.qualified_name if @renderer.current_page
+        if hash.is_a?(Hash) && (sl = (hash[:source_location] || hash["source_location"]))
+          line = sl.respond_to?(:lineno) ? sl.lineno : (sl[:line] || sl["line"])
+          location = renderer_line(line)
           kw[:location] = location unless location.empty?
-          @run_logger.public_send(severity.downcase, "asciidoc: #{message}", **kw)
-          ""
         end
+        @run_logger.public_send((Logger::SEV_LABEL[severity] || "ANY").downcase,
+                                "asciidoc: #{text}", **kw)
+        true
       end
 
       private

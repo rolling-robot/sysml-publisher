@@ -35,6 +35,11 @@ module SysmlPublisher
     def run(argv)
       opts, given = parse(argv)
       @logger = make_logger(opts[:log_format], opts[:verbose])
+      # SIGTERM cancels the run like Ctrl-C does (CLI-7): the trap raises
+      # Interrupt at the next Ruby checkpoint, which the rescue below
+      # turns into exit 130 with nothing written. SIGINT already raises
+      # Interrupt of its own accord.
+      trap("TERM") { raise Interrupt }
       settings = precedence(opts, given, Config.load(config_path(opts), must_exist: given[:config]))
       if settings[:api].empty?
         raise UsageError, "no SysML service address (CLI-9): start a sysml-grpc service and name it with -api ADDR, or [source] api in #{Config::DefaultConfigFile}"
@@ -69,8 +74,11 @@ module SysmlPublisher
       ExitFailure
     ensure
       # The run's own service is stopped whether publishing succeeded or
-      # failed, and whether the run was interrupted or not.
+      # failed, and whether the run was interrupted or not; the SIGTERM
+      # trap is restored, so the signal kills a process that is not
+      # inside run.
       @service_stop&.call
+      trap("TERM", "DEFAULT") if @logger
     end
 
     private

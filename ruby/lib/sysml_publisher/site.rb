@@ -214,7 +214,8 @@ module SysmlPublisher
       def mermaid_script(n)
         if mermaid_page?(n)
           @mermaid = true
-          "<script src=\"#{v[:assets_href]}mermaid.min.js\" defer></script>\n"
+          href = Tree::Tree.href(n, @t.root).sub(/index\.html\z/, "")
+          "<script src=\"#{href}assets/mermaid.min.js\" defer></script>\n"
         else
           ""
         end

@@ -82,5 +82,175 @@ module SysmlPublisher
       assert_equal 2, e.errors.length
       assert_match(/model has 2 error/, e.message)
     end
+
+    # CFG-2, CFG-5: a config-file problem is a usage error (exit 2),
+    # naming the offending key or value.
+    def test_config_file_errors_are_usage_errors
+      Dir.mktmpdir do |dir|
+        cfg = File.join(dir, "sysml-publish.toml")
+        File.write(cfg, "[source]\napi = \"a\"\n[site]\nunknown = \"x\"\n")
+        code, log = cli_log(["-api", "x", "-config", cfg])
+        assert_equal CLI::ExitUsage, code
+        assert_match(/unknown key "site\.unknown"/, log)
+
+        File.write(cfg, "[source]\napi = \"a\"\n[site]\nbaseURL = \"/not/absolute\"\n")
+        code, log = cli_log(["-config", cfg])
+        assert_equal CLI::ExitUsage, code
+        assert_match(/site\.baseURL .* is not an absolute URL/, log)
+
+        code, log = cli_log(["-config", File.join(dir, "missing.toml")])
+        assert_equal CLI::ExitUsage, code
+        assert_match(/no such file/, log)
+      end
+    end
+
+    # The tests' load stub: ModelFolder#load is intercepted per test by
+    # $cli_load_mode — :raise simulates a Ctrl-C mid-load (the run's own
+    # wiring otherwise), :hang sleeps long enough for a signal to arrive
+    # mid-run. nil (every other test) calls the real load.
+    $cli_load_mode = nil
+    LOAD_STUB = Module.new do
+      def load
+        case $cli_load_mode
+        when :raise then raise Interrupt, "simulated Ctrl-C"
+        when :hang then sleep 2
+        end
+        super
+      end
+    end
+    ModelFolder.prepend(LOAD_STUB)
+
+    # CLI-7: interrupting the run stops it, writes nothing, and exits 130.
+    def test_interrupted_run_writes_nothing
+      Dir.mktmpdir do |dir|
+        out = File.join(dir, "site")
+        $cli_load_mode = :raise
+        code, log = cli_log(["-api", "localhost:1", "-model", "whatever", "-out", out])
+        assert_equal CLI::ExitInterrupted, code
+        assert_match(/interrupted; nothing written/, log)
+        refute File.exist?(out), "the site folder was created after an interrupted run"
+      ensure
+        $cli_load_mode = nil
+      end
+    end
+
+    # CLI-7: SIGTERM cancels the run like Ctrl-C does: exit 130, nothing
+    # written. The signal is delivered to this process from a thread while
+    # the run is mid-load; the trap CLI.run installs raises Interrupt at
+    # the next Ruby checkpoint, the sleep's.
+    def test_sigterm_exits_130_and_writes_nothing
+      Dir.mktmpdir do |dir|
+        out = File.join(dir, "site")
+        $cli_load_mode = :hang
+        thread = Thread.new do
+          sleep 0.2
+          Process.kill("TERM", Process.pid)
+        end
+        code, log = cli_log(["-api", "localhost:1", "-model", "whatever", "-out", out])
+        thread.join
+        assert_equal CLI::ExitInterrupted, code
+        assert_match(/interrupted; nothing written/, log)
+        refute File.exist?(out), "the site folder was created after an interrupted run"
+      ensure
+        $cli_load_mode = nil
+      end
+    end
+
+    # ER-3: a model folder with no model files is a nonzero exit; nothing
+    # is written.
+    def test_no_model_files_is_a_failure
+      Dir.mktmpdir do |dir|
+        out = File.join(dir, "site")
+        code, log = cli_log(["-api", "localhost:1", "-model", dir, "-out", out])
+        assert_equal CLI::ExitFailure, code
+        assert_match(/no model files/, log)
+        refute File.exist?(out)
+      end
+    end
+
+    # ER-1: a service that cannot be reached is a failure naming the
+    # address; nothing is written.
+    def test_unreachable_service_fails_with_its_address
+      Dir.mktmpdir do |dir|
+        File.write(File.join(dir, "m.sysml"), "package P {\n}\n")
+        out = File.join(dir, "site")
+        code, log = cli_log(["-api", "localhost:1", "-model", dir, "-out", out])
+        assert_equal CLI::ExitFailure, code
+        assert_match(/localhost:1/, log)
+        refute File.exist?(out)
+      end
+    end
+
+    # ER-4: a model with no documented elements warns, exits 0, and writes
+    # only the landing page and its assets; the summary reports zero pages
+    # and no page is reported written (CLI-5).
+    def test_model_without_representations_writes_landing_page_only
+      dir = File.join(FIXTURES, "undocumented")
+      skip("the fixture undocumented is not there") unless Dir.exist?(dir)
+      Dir.mktmpdir do |tmp|
+        out = File.join(tmp, "site")
+        code, log = cli_log(["-api", Servicetest.api, "-model", dir, "-out", out])
+        assert_equal CLI::ExitOK, code
+        assert_match(/no element has an AsciiDoc representation; writing the landing page only/, log)
+        refute_match(/msg="page written"/, log)
+        assert_match(/msg="site published" pages=0/, log)
+        files = Dir.glob(File.join(out, "**", "*"), File::FNM_DOTMATCH)
+                   .select { |p| File.file?(p) }.map { |p| p.delete_prefix("#{out}/") }.sort
+        assert_equal [".sysml-publish", "assets/asciidoctor.css", "assets/layout.css",
+                      "assets/sidebar.js", "assets/sort.js", "index.html"], files
+      end
+    end
+
+    # CLI-6: -v adds debug records, each stage's with its duration;
+    # without -v there are none.
+    def test_v_logs_debug_stage_records
+      dir = File.join(FIXTURES, "undocumented")
+      skip("the fixture undocumented is not there") unless Dir.exist?(dir)
+      Dir.mktmpdir do |tmp|
+        out = File.join(tmp, "site")
+        code, log = cli_log(["-api", Servicetest.api, "-model", dir, "-out", out, "-v"])
+        assert_equal CLI::ExitOK, code
+        assert_match(/level=DEBUG msg="model loaded".*duration=/, log)
+        assert_match(/level=DEBUG msg="pages rendered"/, log)
+
+        code, log = cli_log(["-api", Servicetest.api, "-model", dir, "-out", out])
+        assert_equal CLI::ExitOK, code
+        refute_match(/level=DEBUG/, log)
+      end
+    end
+
+    # CLI-6: Asciidoctor's own messages about a representation are log
+    # records at their severity, naming the page's element and the model
+    # file and line they are about (the fixture's // notes give the two
+    # expected records, on the pages of pd and of u : pd).
+    def test_asciidoc_messages_are_log_records
+      dir = File.join(FIXTURES, "asciidoc-messages")
+      skip("the fixture asciidoc-messages is not there") unless Dir.exist?(dir)
+      Dir.mktmpdir do |tmp|
+        out = File.join(tmp, "site")
+        code, log = cli_log(["-api", Servicetest.api, "-model", dir, "-out", out])
+        assert_equal CLI::ExitOK, code
+        file = File.join(dir, "messages.sysml")
+        assert_match(
+          %r{level=WARN msg="asciidoc: section title out of sequence.*" element="M::pd" location="#{Regexp.escape(file)}:18"},
+          log)
+        assert_match(/element="M::u" location=/, log)
+      end
+    end
+
+    # CLI-8: -dot names the program that lays a dot view out; a program
+    # that cannot be run fails the macro, not the run (MC-21, MC-19), and
+    # the site is still written.
+    def test_dot_flag_wires_the_view_renderer
+      dir = File.join(FIXTURES, "views")
+      skip("the fixture views is not there") unless Dir.exist?(dir)
+      Dir.mktmpdir do |tmp|
+        out = File.join(tmp, "site")
+        code, log = cli_log(["-api", Servicetest.api, "-model", dir, "-out", out, "-dot", "/nonexistent/dot"])
+        assert_equal CLI::ExitOK, code
+        assert_match(/cannot run dot/, log)
+        assert File.file?(File.join(out, "index.html"))
+      end
+    end
   end
 end
