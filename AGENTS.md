@@ -145,7 +145,7 @@ PLAN.md                     the port plan (Go -> Ruby), decisions and status
         ▼
    execute page.html.erb for every page + landing page, add assets + marker
         ▼
- Site::S { files map[path] -> bytes, warnings }
+ Site::S { files map[path] -> bytes, warnings, macro_warnings }
         │  Site::S#write            replaces the out folder only if it carries .sysml-publish
         ▼
  site/…/index.html, site/assets/*.css, site/.sysml-publish
@@ -204,7 +204,12 @@ macros' indexes).
   annotations are not included by the service (§13, 20), so the tree
   resolves them over `generals`.
 - `stats` counts queries, element reads and cache hits; the CLI logs them
-  with the page tree record.
+  with the page tree record and, as the run's totals, on the final `site
+  published` record. The model carries the run's logger when it was
+  given one, and logs any read, evaluation or query that took 100 ms or
+  longer as a DEBUG record (`slow read`, `slow evaluate`, `slow query`),
+  with the element, the properties or the expression, and the duration
+  (CLI-6); without a logger it is silent.
 - The model (and its client) stays open after a successful load for
   `props`, `query`, `evaluate(subject, expression)` and `render_view`; the
   caller must `close` it. Test helper convention: `t.cleanup { model.close }`.
@@ -324,7 +329,10 @@ unescaped.
 - Macro warnings arrive as `Macros::Warning{page, macro, message,
   location}` and are kept once per (page, macro) in `Result#warnings`
   (MC-7); `S#warnings` are their lines,
-  `<file>:<line>: <page>: <macro>: <message>`. Deduplication is by those
+  `<file>:<line>: <page>: <macro>: <message>`, and `S#macro_warnings`
+  are the same warnings with their fields kept apart. The CLI logs them
+  as structured records (CLI-6): `msg` the message, with `page`, `macro`
+  and `location` when known. Deduplication is by those
   fields, never by the text, so rewording a message cannot change it
   (`TestWarningsOncePerPageAndMacro` in the old Go suite; the Ruby suite
   pins the same rule).
@@ -882,56 +890,70 @@ set; new records join it, never fork it:
 
 | field | meaning |
 |---|---|
-| `element` | the page's qualified (or positional) name |
+| `element` | a page's or element's qualified (or positional) name |
 | `address` | the SysML service's address |
-| `duration` | a stage's or page's wall time, as `"123.45ms"` |
+| `duration` | a stage's, page's or call's wall time, as `"123.45ms"` |
 | `files`, `pages`, `elements`, `queries`, `element_reads`, `cache_hits`, `warnings` | counts |
 | `diagnostic` | the service's diagnostic text |
 | `path`, `landing` | a written file |
 | `location` | `file:line` a message is about |
+| `page`, `macro` | a warning's page element and macro as written |
+| `properties`, `expression` | what a read asked for, what an evaluate evaluated |
 
 **Conventions.** Severity: ERROR means the run failed; WARN is data the
 user should see (the warnings); INFO is the run's progress (one record
 per written page and one for the site); DEBUG is measurement. One record
-per error. A `duration` is a string, the one form for text and JSON.
+per error — a package raises, never logs, so an error is logged or
+raised, never both. A `duration` is a string, the one form for text and
+JSON. A feature is not done until it is observable: a new stage or read
+carries its duration and its counters, or says why not.
+
+**The five service signals, translated.** The observability playbook of
+a long-running service (metrics, traces, profiles, RUM, alerts)
+translates to this one-shot CLI like this: **logs** are the structured
+records; **metrics** are the model's `Stats` counters, surfaced at the
+end of the run and per stage; **traces** are the stage, page and
+slow-call `duration` records — proportionate spans, no OpenTelemetry,
+whose setup would outgrow a run that lasts seconds; **profiles** are a
+troubleshooting tool (`stackprof`, `rbspy` against a slow render), never
+an always-on signal; **RUM, dashboards and alerting are non-goals** —
+the site is static output, and a consumer of `-log-format json` builds
+whatever alerting it needs on top. The cardinality rule carries over
+intact: a record's fields are bounded values, never a per-item
+identifier beyond `element` and `location`.
 
 **Gaps.**
 
-1. **The read layer is unobserved.** Rendering cost is round trips
-   (weakness 3), but nothing counts or times them after the tree stage:
-   the read counters (`queries`, `element_reads`, `cache_hits`) sit in
-   the DEBUG `page tree built` record and cover `Tree.build` only — the
-   macros' reads, evaluations and view renderings are invisible.
-2. **Slow reads have no record.** A read that takes long is never
-   surfaced with the element or property it was about; a slow service
-   slows the run proportionally and the log cannot say where.
+1. ~~The read layer is unobserved.~~ **Closed (December 2026):** the
+   final `site published` record carries the run's totals — `queries`,
+   `element_reads`, `cache_hits` — across the tree stage and the macros'
+   reads together.
+2. ~~Slow reads have no record.~~ **Closed (December 2026):** the model
+   logs a DEBUG `slow read` / `slow evaluate` / `slow query` record for
+   any call over 100 ms, with the element (its qualified name), the
+   properties or the expression, and the duration.
 3. **The service is unversioned in the log.** The capability preflight
    (ER-1) checks six capabilities but records none: an OpenSysML upgrade
    can change pages silently (weakness 1), and the log is where that
    would first show.
-4. **Warnings are logged as one opaque string.** The CLI logs each of
-   the site's warnings as `msg="<file>:<line>: <page>: <macro>:
-   <message>"`: a JSON consumer cannot group by macro or page, and the
-   fields are already there in the `MacroWarning`.
+4. ~~Warnings are logged as one opaque string.~~ **Closed (December
+   2026):** the CLI logs each macro warning as a record with the fields
+   apart — `msg` the message, `page`, `macro`, `location` when known —
+   and the site keeps the reported lines in `S#warnings` for the
+   receivers that want them (MC-7).
 5. **JSON durations are strings** (`"123.45ms"`); a consumer that wants
    to aggregate them parses. A numeric `duration_ms` would fork the
    vocabulary — keep the string until a consumer actually needs it.
 
 **Observability recommendations** (cheapest first):
 
-1. End-of-run read totals: carry `queries`, `element_reads` and
-   `cache_hits` on the final `site published` record (the model's
-   `stats` already counts them), so `-v` answers "was this run bound by
-   the network" without touching the read layer.
+1. ~~End-of-run read totals.~~ Done.
 2. A service record: after the preflight, DEBUG `service ready` with
    `address` and the capabilities found — and the service's version when
    it answers one — so the log pins what served the run.
-3. Warnings as structured records: `msg` the message, with `page`,
-   `macro` and `location` as keywords (the text form reads the same as
-   today's line).
-4. Slow-read records: `Client` logs, at DEBUG, any read over a threshold
-   (100 ms say) with the property names and the element, so a slow run
-   can be attributed.
+3. ~~Warnings as structured records.~~ Done.
+4. ~~Slow-read records.~~ Done — in `Model`, not `Client`: the element
+   and the property names are the model's to know.
 5. Leave the rest as it is: usage errors as raw lines, `duration` as a
    string, the flat field vocabulary.
 

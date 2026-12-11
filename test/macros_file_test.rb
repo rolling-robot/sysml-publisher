@@ -72,10 +72,11 @@ module SysmlPublisher
       page = File.read(File.join(@out, "M", "pd", "index.html"))
       assert_includes page, 'class="sysml-failed"'
       assert_includes page, Macros.escape("my-mass:[]: no mass here")
-      # one warning, naming page and macro
+      # one warning, its fields kept apart: msg the message, page and
+      # macro and location (MC-19)
       lines = log.lines.grep(/my-mass/).map(&:strip)
       assert_equal 1, lines.length
-      assert_match(/M::pd: my-mass:\[\]: no mass here/, log)
+      assert_match(/msg="no mass here" page="M::pd" macro="my-mass:\[\]" location=/, log)
     end
 
     # MC-35, CLI-10: a name the tool's macros already use is refused when

@@ -283,6 +283,23 @@ module SysmlPublisher
       end
     end
 
+    # CLI-6: the run's final record carries the read layer's totals (DS-4):
+    # the model's queries, element reads and cache hits across the whole
+    # run — the tree stage's and the macros' reads together — so a run
+    # slowed by the service shows in it.
+    def test_site_published_carries_the_read_totals
+      dir = File.join(FIXTURES, "asciidoc-messages")
+      skip("the fixture asciidoc-messages is not there") unless Dir.exist?(dir)
+      Dir.mktmpdir do |tmp|
+        out = File.join(tmp, "site")
+        code, log = cli_log(["-api", Servicetest.api, "-model", dir, "-out", out])
+        assert_equal CLI::ExitOK, code
+        rec = log.lines.grep(/msg="site published"/).join
+        assert_match(%r{pages=\d+ landing=}, rec)
+        assert_match(/\A.* queries=\d+ element_reads=\d+ cache_hits=\d+ duration=/, rec)
+      end
+    end
+
     # CLI-8: -dot names the program that lays a dot view out; a program
     # that cannot be run fails the macro, not the run (MC-21, MC-19), and
     # the site is still written.

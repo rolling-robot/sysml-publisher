@@ -63,15 +63,25 @@ module SysmlPublisher
     # Tops are the top-level elements, in file order: the members of each
     # file's root namespace.
 
-    def initialize(client, parsed)
+    def initialize(client, parsed, logger: nil)
       @client = client
       @parsed = parsed
+      @logger = logger
+      @slow_ms = SlowMs
       @element_count = 0
       @tops = []
       @cache = {} # element id (and every name it was asked by) => cache entry
       @own = {}   # the ids of the model's own elements, from read_index
       @stats = Stats.zero
     end
+
+    # SlowMs is when a read stops being cheap: any model read, evaluation
+    # or query over it is a DEBUG record (CLI-6), so a run slowed by the
+    # service can be attributed to the element it was about. slow_ms is
+    # the threshold in use, lowered by tests.
+    SlowMs = 100
+
+    attr_accessor :logger, :slow_ms
 
     # Stats count how the model was read: the cost of reading it through
     # queries and element reads rather than one export (DS-4). Mutable
@@ -117,7 +127,10 @@ module SysmlPublisher
     def evaluate(subject, expression)
       raise Error, "the model is closed" unless @client
 
-      @client.evaluate(@parsed.model_hash, expression, subject:)
+      from = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+      r = @client.evaluate(@parsed.model_hash, expression, subject:)
+      slow("slow evaluate", from, element: subject, expression: expression)
+      r
     end
 
     # render_view renders the view with that qualified name as the view's
@@ -136,10 +149,24 @@ module SysmlPublisher
 
       @stats.queries += 1
       begin
-        @client.query(@parsed.model_hash, q)
-      rescue GRPCError => e
+        from = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+        r = @client.query(@parsed.model_hash, q)
+        slow("slow query", from)
+      rescue Client::GRPCError => e
         raise Error, "querying the model: #{e.message}"
       end
+      r
+    end
+
+    # slow logs the DEBUG record when a call took SlowMs or longer, as
+    # "duration" and whatever the caller knew about what it was for
+    # (CLI-6). No logger, no record: the model without one is silent, as
+    # the macros' read layer always was.
+    private def slow(msg, from, **kw)
+      ms = (Process.clock_gettime(Process::CLOCK_MONOTONIC) - from) * 1000
+      return if ms < @slow_ms
+
+      @logger&.debug(msg, **{ duration: "#{ms.round(2)}ms" }.merge(kw))
     end
 
     # Props are metamodel properties of one element, as props read them.
@@ -198,10 +225,13 @@ module SysmlPublisher
       if entry.nil? || !missing.empty?
         @stats.reads += 1
         begin
+          from = Process.clock_gettime(Process::CLOCK_MONOTONIC)
           ep = @client.element_properties(@parsed.model_hash, id, missing)
+          slow("slow read", from, element: ep.element.qualified_name,
+               properties: missing.join(","))
         rescue Client::NoSuchElementError
           raise NoSuchElementError, id
-        rescue GRPCError => e
+        rescue Client::GRPCError => e
           raise Error, "reading #{id}: #{e.message}"
         end
         ref = ep.element

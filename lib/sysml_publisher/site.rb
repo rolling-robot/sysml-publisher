@@ -37,11 +37,16 @@ module SysmlPublisher
     # Site is a rendered site: file contents by slash-separated path
     # relative to the site folder.
     class S
-      attr_reader :files, :warnings
+      # warnings are the macro warnings as their reported lines
+      # ("<location>: <page>: <macro>: <message>"); macro_warnings are the
+      # same warnings with their fields kept apart (MC-7), for a receiver
+      # that logs or groups them without parsing.
+      attr_reader :files, :warnings, :macro_warnings
 
       def initialize
         @files = {}
         @warnings = []
+        @macro_warnings = []
       end
 
       # write replaces the contents of the site folder dir with the site
@@ -100,7 +105,10 @@ module SysmlPublisher
     def layout(res, o)
       title = o.title.empty? ? LandingTitle : o.title
       s = S.new
-      res.warnings.each { |w| s.warnings << w.to_s }
+      res.warnings.each do |w|
+        s.warnings << w.to_s
+        s.macro_warnings << w
+      end
       l = Layout.new(res.tree, res.pages, title, o.base_url)
       l.page(s, res.tree.root)
       res.tree.pages.each { |n| l.page(s, n) }

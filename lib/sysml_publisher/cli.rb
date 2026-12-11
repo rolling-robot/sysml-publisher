@@ -280,7 +280,14 @@ module SysmlPublisher
       s = Site.render(tree: t, logger: @logger, views: Views::InProcess.new(model: m, dot: dot_cmd),
                       options: site_opts, macros: macros)
       @logger.debug("pages rendered", pages: t.pages.length + 1, duration: elapsed(stage))
-      s.warnings.each { |w| @logger.warn(w) }
+      # Warnings are records with their fields kept apart (CLI-6): the
+      # message, the page, the macro, and the location when the macro was
+      # found in the model (MC-7, MC-19).
+      s.macro_warnings.each do |w|
+        kw = { page: w.page, macro: w.macro }
+        kw[:location] = w.location unless w.location.empty?
+        @logger.warn(w.message, **kw)
+      end
 
       # Interrupted after rendering: still write nothing.
       stage = monotonic
@@ -291,6 +298,7 @@ module SysmlPublisher
                      path: File.join(out_dir, n.dir, "index.html"))
       end
       @logger.info("site published", pages: t.pages.length, landing: File.join(out_dir, "index.html"),
+                   queries: m.stats.queries, element_reads: m.stats.reads, cache_hits: m.stats.hits,
                    duration: elapsed(started))
     end
 

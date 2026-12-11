@@ -71,7 +71,7 @@ module SysmlPublisher
       log&.debug("model parsed", files: files.length, diagnostics: parsed.diagnostics.length,
                  duration: duration(started))
 
-      model = Model.new(client, parsed)
+      model = Model.new(client, parsed, logger: log)
       model.files = files
       errors = []
       parsed.diagnostics.each do |d|
@@ -99,8 +99,8 @@ module SysmlPublisher
     class Model < SysmlPublisher::Model
       attr_accessor :files, :warnings
 
-      def initialize(client, parsed)
-        super(client, parsed)
+      def initialize(client, parsed, logger: nil)
+        super(client, parsed, logger:)
         @files = []
         @warnings = []
       end

@@ -57,9 +57,15 @@
   =-log-format json=. =-v= shall add debug records giving the duration of
   each stage (parse, query, page tree, each page, render, write), and the
   page tree record shall count the model's queries, element reads and
-  cache hits (DS-4). Asciidoctor's own messages about a representation
-  shall be records too, at their severity, naming the page's element and
-  the model file and line they are about.
+  cache hits (DS-4). The final record of a run shall carry those counts
+  again as the run's totals, across the whole read layer. A model read,
+  evaluation or query that takes 100 ms or longer shall be a debug
+  record, with the element, the properties or the expression it was
+  about, and its duration. A macro warning shall be a record with its
+  fields apart: the message, the page, the macro, and the location when
+  the macro was found in the model. Asciidoctor's own messages about a
+  representation shall be records too, at their severity, naming the
+  page's element and the model file and line they are about.
 - CLI-7 :: Interrupting the tool (Ctrl-C, SIGTERM) shall stop it, write
   nothing, and exit with status 130.
 - CLI-8 :: The user may give the command a =dot= rendering is laid out

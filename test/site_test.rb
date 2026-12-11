@@ -147,13 +147,14 @@ module SysmlPublisher
         assert_equal CLI::ExitOK, code, log
         file = File.join(dir, "macroerror.sysml")
         # The location, page and macro are ours; the message is the
-        # service's or the macro's, not pinned.
+        # service's or the macro's, not pinned. The record carries the
+        # fields apart: msg the message, page, macro, location (CLI-6).
         lines = log.lines.grep(/sysml-value:mas\[\]|sysml-doc::Nothing\[\]/).map(&:strip)
         assert_equal 3, lines.length
         lines.each do |line|
-          assert_match(%r{level=WARN msg="#{Regexp.escape(file)}:21: M::a: sysml-value:mas\[\]: }, line) if line.include?("M::a")
-          assert_match(%r{level=WARN msg="#{Regexp.escape(file)}:21: M::pd: sysml-value:mas\[\]: }, line) if line.include?("M::pd")
-          assert_match(/level=WARN msg="#{Regexp.escape(file)}:26: M::b: sysml-doc::Nothing\[\]: /, line) if line.include?("M::b")
+          assert_match(%r{level=WARN msg=".+" page="M::a" macro="sysml-value:mas\[\]" location="#{Regexp.escape(file)}:21"}, line) if line.include?("M::a")
+          assert_match(%r{level=WARN msg=".+" page="M::pd" macro="sysml-value:mas\[\]" location="#{Regexp.escape(file)}:21"}, line) if line.include?("M::pd")
+          assert_match(%r{level=WARN msg=".+" page="M::b" macro="sysml-doc::Nothing\[\]" location="#{Regexp.escape(file)}:26"}, line) if line.include?("M::b")
         end
         # the placeholders are on the pages, the run succeeded
         a_page = File.read(File.join(out, "M", "a", "index.html"))
