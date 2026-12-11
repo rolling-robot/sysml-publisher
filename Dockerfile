@@ -17,19 +17,20 @@ RUN GOBIN=/out go install -trimpath \
 
 FROM ruby:3.4-slim
 # dot lays sysml-view diagrams out; ca-certificates for a remote -api
-# address over TLS.
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends ca-certificates graphviz \
-    && rm -rf /var/lib/apt/lists/* \
-    && addgroup --system sysml && adduser --system --ingroup sysml sysml \
-    && mkdir /model /site && chown sysml:sysml /model /site
+# address over TLS; adduser is no longer on the slim base (trixie). A C
+# toolchain compiles the gems that ship no prebuilt variant (bigdecimal
+# at least); it is purged in the same layer, so the image stays slim.
 WORKDIR /app
 COPY Gemfile Gemfile.lock ./
-# The gems, Asciidoctor and the gRPC client among them, into the app
-# folder, so the image carries them without Bundler's user paths.
-RUN bundle config set --local path vendor/bundle \
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        ca-certificates graphviz adduser build-essential \
+    && bundle config set --local path vendor/bundle \
     && bundle install --jobs 4 \
-    && rm -rf /root/.bundle
+    && apt-get purge -y --auto-remove build-essential \
+    && rm -rf /var/lib/apt/lists/* /root/.bundle \
+    && addgroup --system sysml && adduser --system --ingroup sysml sysml \
+    && mkdir /model /site && chown sysml:sysml /model /site
 COPY bin/ bin/
 COPY lib/ lib/
 ENV PATH="/app/bin:${PATH}" BUNDLE_GEMFILE=/app/Gemfile

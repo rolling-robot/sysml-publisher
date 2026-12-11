@@ -8,6 +8,11 @@ gem "grpc", "~> 1.86"
 # marshal/unmarshal methods that modern protobuf no longer has; pin the
 # version the pairing is tested against.
 gem "google-protobuf", "4.32.1"
+# Demoted from Ruby's default gems (base64 in 3.4, logger promised out
+# in 4.0; base64 is absent from the slim Docker image's Ruby): declared,
+# so the gem set is what the code requires, wherever it runs.
+gem "base64"
+gem "logger"
 
 group :development, :test do
   gem "grpc-tools", "~> 1.86" # regenerates lib/sysml_publisher/grpc from OpenSysML's sysml.proto
