@@ -19,7 +19,10 @@ out.
 
 ## Decisions (agreed)
 
-- **Location**: `ruby/` inside this repository, alongside the Go tree.
+- **Location**: `ruby/`, alongside the Go tree. *(Moved to the repository
+  root on 2026-12-10, when the Go implementation was removed; paths in
+  this plan read `ruby/…` as the tree that is now `lib/`, `test/`, `bin/`
+  at the root.)*
   The Go implementation remains the working reference during the port.
 - **Tests**: Minitest (stdlib). The fixture models in `../testdata/` are
   shared; the Ruby suite runs the same models through the same real
@@ -211,8 +214,12 @@ Rules carried over from the Go suite (§8):
   and see the test fail.
 ## Status (December 2026)
 
+- **Done and committed: the Go implementation is removed and this tree is
+  the repository root** (was `ruby/`); README, AGENTS.md, Dockerfile,
+  requirements.org and docs/example now speak Ruby. The suite runs from
+  the root: 154 runs, 1218 assertions, 0 failures, 0 errors, 0 skips.
 - **Stages 0–5: implemented and committed.** The Minitest suite covers
-  them (`bundle exec rake test` in ruby/): config and TOML, CLI usage
+  them (`bundle exec rake test` at the root): config and TOML, CLI usage
   errors and precedence, the tree's paths and hrefs, the core macros
   through the real service, and the site's pages and write rule.
 - **Stage 6: implemented and committed, one macro per commit.** The rep
