@@ -199,3 +199,48 @@ load-bearing risks are retired: Connect semantics and the WASM runtime.
   CRuby path could adopt it too, dropping both native gems everywhere.
 - The fetch transport under Node's `@ruby/wasm-wasi` (spikes ran under
   wasmtime; Node 26 is the extension host's runtime).
+
+## WASM pipeline (in progress, December 2026)
+
+Decision (December 2026): the extension runs the pipeline in-process
+under WASM Ruby; the sysml-grpc service stays external — the user names
+it by address. Both spike open items are now built and proven:
+
+- **The Connect client twin** (`connect_client.rb`, DS-5) — committed:
+  the same six RPCs with Client's interface and answers, hash binding,
+  compared answer for answer against the gRPC client over the fixtures
+  (test/connect_client_test.rb). Refusals surface as one class
+  (`Client::CallError`), the read layer's rescues retargeted. The CRuby
+  path could adopt it and drop both native gems (not done — the CLI
+  keeps gRPC as its default).
+- **The fetch transport** under Node's `@ruby/3.4-wasm-wasi` —
+  committed, proven by a scratch harness (Node 26, the extension host's
+  runtime) driving all six RPCs through it against a real service, and
+  then a **full publish** (model → tree → Asciidoctor → site files
+  through WASI): byte-identical to the CRuby publish of the same
+  fixture, `site.json` apart from its timestamp. 7 pages in 0.75–1.3 s.
+  The interop rules the harness pinned are written into the transport's
+  head (evalAsync for awaits; `JS.eval` for constructors; the options
+  object crosses as one JSON document through a globalThis bridge — a
+  JS::Object property value does not survive, which silently dropped
+  Headers, 415 on the wire).
+
+WASM load requirements the harness exposed (all fixed in the code):
+`client.rb` carries no top-level `require "grpc"` (the generated stubs
+carry it; its `Sysml::` calls are all inside stub-calling methods);
+`connect_client` requires the gem's client chain, not the umbrella
+(the umbrella's server side needs socket); `connect_client` requires
+`client.rb`, and `client.rb` requires `errors.rb` — both were missing
+and only full loads masked them. The WASM module is the npm package's
+own `ruby+stdlib.wasm` (34 MB raw, ~11 MB gz, matched ABI, the `js` gem
+included); the spike's ruby_full.wasm mismatches the current package's
+ABI. Ruby's stdout under `vm.eval` is buffered until exit — the
+extension's record capture must read a `$stdout.sync` stream or plumb
+its own write handler.
+
+Remaining for the extension (W2): the in-process pipeline behind the
+existing State/events surface (records as NDJSON in the CLI-6 shape,
+captured from the WASI stdout), a Node static server for the site
+folder (replacing WEBrick's `-serve` role), the mtime/size watcher, and
+the universal `.vsix` packaging (ruby.wasm + asciidoctor + connectrpc +
+`lib/`).
