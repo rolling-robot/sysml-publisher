@@ -8,6 +8,6 @@
 *~
 
 # Bundler installs gems in the repo (bundle config set --local path
-# vendor/bundle), so both folders stay local.
-/.bundle/
-/vendor/
+# vendor/bundle), so both folders stay local — anywhere in the tree.
+.bundle/
+vendor/
