@@ -233,6 +233,28 @@ Rules carried over from the Go suite (§8):
   custom-macros API is dropped by decision (see Decisions).
 - **Stage 7** (the example site, docs) is not started. `docs/example`
   regeneration and the remaining documentation are left.
+- **Requirement coverage (December 2026): audited, every requirement
+  has a test.** Each test carries a comment naming the requirement it
+  pins, and the suite is green over the real stack: 152 runs, 1205
+  assertions, 0 failures, 0 errors, 0 skips. The audit against
+  requirements.org found and fixed seven bugs the tests then caught:
+  SIGTERM was not trapped, so it killed the run at exit 143 (CLI-7);
+  config-file problems exited 1 instead of 2 (CFG-2, CFG-5);
+  Asciidoctor's messages were silently dropped — Ruby 3.4's Logger
+  gives `@logdev` nil for `IO::NULL` (CLI-6); the CLI's views never
+  reached `sysml-view`, and the first site with a figure died on a
+  stale local in `mermaid_script` (MC-21, MC-25); the canonical URL
+  named the wrong `escape_segment` and died with any `baseURL` set
+  (CFG-5); the value-table's unnamed attribute rendered an empty
+  no-value span (MC-34); and three bare `rescue UnknownNameError`
+  clauses resolved against the wrong constant, hiding the user-facing
+  message behind an `uninitialized constant` (MC-19). Covered by
+  decision rather than a test: MC-20 (the custom-macros API is not
+  ported — see Decisions), MC-6 (the macro reference is the shared
+  `docs/macros.adoc`, a stage 7 item), PG-3 (the Ruby Asciidoctor
+  replaces asciidoctorg by the plan), MC-1/MC-4 (pinned by every
+  macro test) and PT-2 (every tree test is deterministic over the
+  same model).
 - **First-pass acceptance** is met except `docs/example`, which is a
   stage 7 item.
 
