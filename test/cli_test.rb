@@ -300,6 +300,24 @@ module SysmlPublisher
       end
     end
 
+    # CLI-6, ER-1: a verbose run's log names what served it — the debug
+    # service ready record from the preflight: address, version,
+    # capabilities.
+    def test_service_ready_record_in_a_verbose_run
+      dir = File.join(FIXTURES, "asciidoc-messages")
+      skip("the fixture asciidoc-messages is not there") unless Dir.exist?(dir)
+      Dir.mktmpdir do |tmp|
+        out = File.join(tmp, "site")
+        code, log = cli_log(["-api", Servicetest.api, "-model", dir, "-out", out, "-v"])
+        assert_equal CLI::ExitOK, code
+        assert_match(/level=DEBUG msg="service ready" address=\S+ version=\S+ capabilities=/, log)
+        rec = log.lines.grep(/service ready/).join
+        assert_includes rec, "parse_sources"
+        # the record is before the model is parsed: what serves precedes what is served
+        assert log.index("service ready") < log.index("model parsed")
+      end
+    end
+
     # CLI-8: -dot names the program that lays a dot view out; a program
     # that cannot be run fails the macro, not the run (MC-21, MC-19), and
     # the site is still written.

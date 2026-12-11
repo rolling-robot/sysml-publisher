@@ -168,7 +168,10 @@ once before parsing (`parse_sources`, `query`, `element_properties`,
 `render_view`, `render_view_form`, `evaluate_subject` — a service without
 the last two would silently change `sysml-value`'s and `sysml-view`'s
 answers), fails ER-1 with the address when it cannot reach the service or a
-capability is missing, splits diagnostics into errors (raised as
+capability is missing, and, when the preflight passes, logs a DEBUG
+`service ready` record with the address, the service's version and the
+capabilities it answered (ER-1), so the log pins what served the run. It
+splits diagnostics into errors (raised as
 `DiagnosticsError`) and warnings, and queries every element once
 (`read_index`): the element count, `tops` (top-level elements, file order)
 and the model's own ids (`contains?`). The tool holds no parsed model: the
@@ -899,6 +902,7 @@ set; new records join it, never fork it:
 | `location` | `file:line` a message is about |
 | `page`, `macro` | a warning's page element and macro as written |
 | `properties`, `expression` | what a read asked for, what an evaluate evaluated |
+| `version`, `capabilities` | what the SysML service answered about itself |
 
 **Conventions.** Severity: ERROR means the run failed; WARN is data the
 user should see (the warnings); INFO is the run's progress (one record
@@ -932,10 +936,10 @@ identifier beyond `element` and `location`.
    logs a DEBUG `slow read` / `slow evaluate` / `slow query` record for
    any call over 100 ms, with the element (its qualified name), the
    properties or the expression, and the duration.
-3. **The service is unversioned in the log.** The capability preflight
-   (ER-1) checks six capabilities but records none: an OpenSysML upgrade
-   can change pages silently (weakness 1), and the log is where that
-   would first show.
+3. ~~The service is unversioned in the log.~~ **Closed (December 2026):**
+   the preflight passing is a DEBUG `service ready` record — `address`,
+   the service's `version` and the `capabilities` it answered — so the
+   log pins what served the run (ER-1).
 4. ~~Warnings are logged as one opaque string.~~ **Closed (December
    2026):** the CLI logs each macro warning as a record with the fields
    apart — `msg` the message, `page`, `macro`, `location` when known —
@@ -948,9 +952,8 @@ identifier beyond `element` and `location`.
 **Observability recommendations** (cheapest first):
 
 1. ~~End-of-run read totals.~~ Done.
-2. A service record: after the preflight, DEBUG `service ready` with
-   `address` and the capabilities found — and the service's version when
-   it answers one — so the log pins what served the run.
+2. ~~A service record.~~ Done — the preflight's DEBUG `service ready`
+   record.
 3. ~~Warnings as structured records.~~ Done.
 4. ~~Slow-read records.~~ Done — in `Model`, not `Client`: the element
    and the property names are the model's to know.

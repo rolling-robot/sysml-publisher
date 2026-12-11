@@ -53,6 +53,12 @@ module SysmlPublisher
         client.close
         raise Error, "the SysML service at #{@api} does not serve #{missing.join(', ')}"
       end
+      # What served the run is in the log (ER-1): the address, the
+      # service's version and the capabilities it answered — the preflight
+      # checked them, the record keeps them, so two runs' logs can be
+      # compared by what served them.
+      log&.debug("service ready", address: @api, version: info.version,
+                 capabilities: info.capabilities.join(","))
 
       # The files are read and sent as the documents of one model (DS-2);
       # the tool parses nothing and holds no parsed model (DS-1). Inline

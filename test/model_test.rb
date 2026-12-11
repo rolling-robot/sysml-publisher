@@ -45,6 +45,19 @@ module SysmlPublisher
       }
     SYSML
 
+    # ER-1: the preflight passing is a record: the address, the service's
+    # version and the capabilities it answered — what served the run.
+    def test_service_ready_record_names_what_served_the_run
+      ready = @rec.records.select { |_sev, msg, _kw| msg == "service ready" }
+      assert_equal 1, ready.length
+      _sev, _msg, kw = ready[0]
+      assert_equal :debug, _sev
+      assert_equal Servicetest.api, kw[:address]
+      assert !kw[:version].empty?, kw.inspect
+      caps = kw[:capabilities].split(",")
+      ModelFolder::RequiredCapabilities.each { |c| assert_includes caps, c }
+    end
+
     # CLI-6: a read that took slow_ms or longer is a DEBUG record with the
     # element's qualified name, the properties it was about, and the
     # duration. The threshold is lowered, so the read is "slow"; the read
