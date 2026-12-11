@@ -152,7 +152,7 @@ module SysmlPublisher
         from = Process.clock_gettime(Process::CLOCK_MONOTONIC)
         r = @client.query(@parsed.model_hash, q)
         slow("slow query", from)
-      rescue Client::GRPCError => e
+      rescue Client::CallError => e
         raise Error, "querying the model: #{e.message}"
       end
       r
@@ -231,7 +231,7 @@ module SysmlPublisher
                properties: missing.join(","))
         rescue Client::NoSuchElementError
           raise NoSuchElementError, id
-        rescue Client::GRPCError => e
+        rescue Client::CallError => e
           raise Error, "reading #{id}: #{e.message}"
         end
         ref = ep.element

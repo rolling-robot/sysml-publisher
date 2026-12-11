@@ -148,6 +148,22 @@ module SysmlPublisher
           )
         end
       end
+
+      # to_h is the constraint in the protojson form the Connect client
+      # (DS-5) sends: the field names as the proto spells them, the enum
+      # operators as their full names. The same condition feeds both
+      # wires; the operator symbols are the enum names as written.
+      def to_h
+        if @composite
+          { "composite" => { "operator" => @composite[:operator],
+                             "constraint" => @composite[:operands].map(&:to_h) } }
+        else
+          { "primitive" => { "inverse" => @primitive[:inverse],
+                             "property" => @primitive[:property],
+                             "operator" => @primitive[:operator],
+                             "value" => @primitive[:values] } }
+        end
+      end
     end
 
     # The query condition builders (the Go Equals/InstanceOf/All/Any).
@@ -339,13 +355,31 @@ module SysmlPublisher
       format("%.17g", f).sub(/\.0\z/, "")
     end
 
-    # GRPCError is a refused call: the gRPC status as the tool reports it.
-    class GRPCError < Error
+    # CallError is a refused call: the transport's status as the tool
+    # reports it — the gRPC status (GRPCError) or the Connect wire's error
+    # code (ConnectClient). The read layer rescues CallError, so a client
+    # of either wire reports a refusal alike; details is the status's own
+    # message, without the code suffix.
+    class CallError < Error
+      attr_reader :code
+
+      def details = @details
+
+      def initialize(details, code)
+        @details = details.to_s
+        @code = code
+        super("#{@details} (#{code})")
+      end
+    end
+
+    # GRPCError is a refused call over gRPC: the gRPC status as the tool
+    # reports it.
+    class GRPCError < CallError
       attr_reader :status
 
       def initialize(status)
         @status = status
-        super("#{status.details || status.message} (#{status.class.name.split('::').last})")
+        super(status.details || status.message, status.class.name.split("::").last)
       end
     end
 

@@ -4,6 +4,7 @@ GEM
     asciidoctor (2.0.26)
     base64 (0.3.0)
     bigdecimal (4.1.3)
+    connectrpc (0.5.1)
     google-protobuf (4.32.1)
       bigdecimal
       rake (>= 13)
@@ -80,6 +81,7 @@ PLATFORMS
 DEPENDENCIES
   asciidoctor (~> 2.0.26)
   base64
+  connectrpc (~> 0.5.1)
   google-protobuf (= 4.32.1)
   grpc (~> 1.86)
   grpc-tools (~> 1.86)
@@ -92,6 +94,7 @@ CHECKSUMS
   asciidoctor (2.0.26) sha256=16e3accf1fc206bbd6335848649d7fd65f31d2daa60d85af13d47a8ee4b071c1
   base64 (0.3.0) sha256=27337aeabad6ffae05c265c450490628ef3ebd4b67be58257393227588f5a97b
   bigdecimal (4.1.3) sha256=61ebe1e5e559bdc3cc6f2c0ee7f427321fc838f59611c294356eb04d6e21cf66
+  connectrpc (0.5.1) sha256=94087c4663bb42c10cbd86ebbb3655747194ff8ade0178acf560ff526623f97a
   google-protobuf (4.32.1) sha256=d9ec3f52a283802055647af5d824dcdfe0a791c6ecbad6a514442f40759015e7
   google-protobuf (4.32.1-aarch64-linux-gnu) sha256=b2254c50085b86a0395b2adea11d9742fe703a135b67689991dcc03a1c9bc179
   google-protobuf (4.32.1-aarch64-linux-musl) sha256=a9cdae8e14ccb781b40efb996ec7ca151fe8521c46cfd40e2b05d62867ab555c

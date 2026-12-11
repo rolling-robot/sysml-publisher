@@ -20,12 +20,14 @@ module SysmlPublisher
 
     # folder is a folder of *.sysml and *.kerml files, searched recursively
     # and handed to the service as the documents of one model. api is the
-    # service's address. logger receives debug records (stage durations);
-    # nil logs nothing.
-    def initialize(dir:, api:, logger: nil)
+    # service's address. client is the client of it, Client (gRPC) when
+    # not given; ConnectClient fits (DS-5), answering Client's interface.
+    # logger receives debug records (stage durations); nil logs nothing.
+    def initialize(dir:, api:, logger: nil, client: nil)
       @dir = dir
       @api = api
       @logger = logger
+      @client = client
     end
 
     # load dials the service at api, checks it serves what the tool needs,
@@ -39,7 +41,7 @@ module SysmlPublisher
       end
       files = self.class.model_files(@dir)
 
-      client = Client.new(@api)
+      client = @client || Client.new(@api)
       begin
         # Dial connects lazily; this is the call that reaches the service,
         # so an unreachable one fails here, naming the address (ER-1).

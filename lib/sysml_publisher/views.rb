@@ -104,7 +104,7 @@ module SysmlPublisher
 
         begin
           rv = @model.render_view(qn, form: form)
-        rescue Client::GRPCError => e
+        rescue Client::CallError => e
           rv = nil
           err = e
         end
@@ -122,7 +122,7 @@ module SysmlPublisher
         # form says that the view is one.
         begin
           data = @model.render_view(qn)
-        rescue Client::GRPCError
+        rescue Client::CallError
           return Result.new(rendering: nil, error: view_message(err, qn))
         end
         return Result.new(rendering: nil, error: view_message(err, qn)) if data.columns.empty?
@@ -152,9 +152,9 @@ module SysmlPublisher
       # words: the service's own message, naming the view when the
       # service's does not.
       def view_message(err, qualified_name)
-        return err unless err.is_a?(Client::GRPCError)
+        return err unless err.is_a?(Client::CallError)
 
-        msg = err.status.details || err.status.message
+        msg = err.details
         msg = "#{qualified_name}: #{msg}" unless msg.start_with?(qualified_name)
         Error.new(msg) # the macro reports the message alone: no cause to keep
       end

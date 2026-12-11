@@ -39,6 +39,14 @@
   the page tree by querying for the textual representations, then grow it
   from their owners: the elements that inherit them, and the owners of
   both up to the top of the model.
+- DS-5 :: The tool shall be able to speak to the Service over the
+  Connect protocol the service serves beside gRPC (plain HTTP + JSON):
+  the same reads as the gRPC client, answered in the same shapes, so the
+  read layer reads through either client. The Connect client shall need
+  no native code (no =grpc=, no =google-protobuf=), so the tool can run
+  where native extensions cannot (WASM Ruby); the gRPC client stays the
+  command line's default. A transport-level refusal and the gRPC status
+  shall surface as one error class the read layer rescues.
 
 * Command line
 - CLI-1 :: The tool shall be a command-line program whose single function
