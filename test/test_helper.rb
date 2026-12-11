@@ -9,6 +9,7 @@ $LOAD_PATH.unshift(__dir__)
 require "sysml_publisher"
 require "servicetest"
 
+require "json"
 require "minitest/autorun"
 require "stringio"
 

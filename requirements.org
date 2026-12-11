@@ -192,6 +192,20 @@
   where N numbers the unnamed siblings that have pages, starting at 1, in
   declaration order. These paths are exempt from PT-2: adding or removing an
   unnamed sibling may renumber them.
+- PT-7 :: Every successful publish shall write a machine-readable
+  description of the site, =site.json= beside the marker in the site
+  folder, for a host that syncs an editor with the preview: the landing
+  page's path from the site root (=landing=), a generation timestamp
+  (=generatedAt=, UTC), and =pages=, one entry per page in tree order
+  (pre-order), each with the element's qualified (or positional) name
+  (=element=), its element name (=name=), and the page's URL path from the
+  site root (=href=), whose segments are escaped the way the pages' links
+  escape theirs. An entry also carries =file= and =line=, the location in
+  the model files of the page's first representation (own first, then
+  inherited, the page order PG-2 shows them in), found the way macro
+  warnings are located (MC-19); an entry of a page whose representation
+  could not be located, or that has none (an empty ancestor page, PG-6),
+  carries no =file= or =line=.
 
 * Sidebar
 - SB-1 :: Every page shall have a sidebar on the left showing the whole

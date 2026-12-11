@@ -241,7 +241,7 @@ module SysmlPublisher
         files = Dir.glob(File.join(out, "**", "*"), File::FNM_DOTMATCH)
                    .select { |p| File.file?(p) }.map { |p| p.delete_prefix("#{out}/") }.sort
         assert_equal [".sysml-publish", "assets/asciidoctor.css", "assets/layout.css",
-                      "assets/sidebar.js", "assets/sort.js", "index.html"], files
+                      "assets/sidebar.js", "assets/sort.js", "index.html", "site.json"], files
       end
     end
 

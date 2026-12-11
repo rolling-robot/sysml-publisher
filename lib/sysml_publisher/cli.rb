@@ -321,6 +321,7 @@ module SysmlPublisher
       stage = monotonic
       s.write(out_dir)
       @logger.debug("site written", files: s.files.length, duration: elapsed(stage))
+      @logger.debug("manifest written", path: File.join(out_dir, "site.json"))
       t.pages.each do |n|
         @logger.info("page written", element: n.qualified_name, empty: !n.documented?,
                      path: File.join(out_dir, n.dir, "index.html"))

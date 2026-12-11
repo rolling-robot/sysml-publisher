@@ -412,6 +412,11 @@ site/
 - The page of `A::B::C` is `site/A/B/C/index.html`. A page keeps its path when
   unrelated parts of the model change (except the numbered `unnamed-N`
   folders).
+- Beside the marker, the run writes `site.json`, a machine-readable
+  description of the site: the landing page, and every page with its element,
+  name, URL path and the location of its representation in the model files.
+  Tools that watch the model — a live preview in an editor, say — read it to
+  sync a document with its page.
 - Every page has the whole tree as a sidebar on the left, with the current
   page marked; items with children are collapsible, and the browser
   remembers which ones you opened.

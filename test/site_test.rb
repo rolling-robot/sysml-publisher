@@ -94,6 +94,67 @@ module SysmlPublisher
       assert_includes bike, %(href="../Wheel/index.html")
     end
 
+    # PT-7: a successful publish writes site.json beside the marker: the
+    # landing page, one entry per page in tree order, and the model
+    # location of each page's first representation. front's page shows
+    # the representation it inherits from Wheel (PG-7), so its location
+    # is Wheel's body; the empty package page carries no location.
+    def test_the_manifest_describes_the_site
+      assert_equal CLI::ExitOK, publish
+      json = JSON.parse(File.read(File.join(@out, "site.json")))
+      assert_match(/\A\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ\z/, json.fetch("generatedAt"))
+      assert_equal("index.html", json.fetch("landing"))
+      assert_equal [
+        { "element" => "S", "name" => "S", "href" => "S/index.html" },
+        { "element" => "S::Wheel", "name" => "Wheel", "href" => "S/Wheel/index.html",
+          "file" => File.join(@dir, "s.sysml"), "line" => 6 },
+        { "element" => "S::Bike", "name" => "Bike", "href" => "S/Bike/index.html",
+          "file" => File.join(@dir, "s.sysml"), "line" => 14 },
+        { "element" => "S::Bike::front", "name" => "front", "href" => "S/Bike/front/index.html",
+          "file" => File.join(@dir, "s.sysml"), "line" => 6 }
+      ], json.fetch("pages")
+    end
+
+    # PT-7: an unnamed element's entry names it by its positional name,
+    # its page is unnamed-N (PT-6), and its location is the inherited
+    # representation's; a href's segments are escaped the way the pages'
+    # links escape theirs (a space as %20), while the element name is not.
+    def test_the_manifest_names_unnamed_pages_and_escapes_hrefs
+      File.delete(File.join(@dir, "s.sysml"))
+      File.write(File.join(@dir, "u.sysml"), <<~'SYSML')
+        package U {
+          part def Wheel {
+            rep language "adoc" /* = Wheel page
+            Wheels roll.
+            */
+          }
+          part : Wheel;
+          part 'A B' : Wheel;
+        }
+      SYSML
+      assert_equal CLI::ExitOK, publish
+      json = JSON.parse(File.read(File.join(@out, "site.json")))
+      assert_equal [
+        { "element" => "U", "name" => "U", "href" => "U/index.html" },
+        { "element" => "U::Wheel", "name" => "Wheel", "href" => "U/Wheel/index.html",
+          "file" => File.join(@dir, "u.sysml"), "line" => 3 },
+        { "element" => "U::@1", "name" => "Unnamed", "href" => "U/unnamed-1/index.html",
+          "file" => File.join(@dir, "u.sysml"), "line" => 3 },
+        { "element" => "U::'A B'", "name" => "A B", "href" => "U/A%20B/index.html",
+          "file" => File.join(@dir, "u.sysml"), "line" => 3 }
+      ], json.fetch("pages")
+      # The on-disk folders the hrefs point at.
+      assert File.file?(File.join(@out, "U", "unnamed-1", "index.html"))
+      assert File.file?(File.join(@out, "U", "A B", "index.html"))
+    end
+
+    # PT-7, CLI-6: the manifest's write is a debug record with its path.
+    def test_the_manifest_write_is_logged
+      code, log = cli_log(["-api", Servicetest.api, "-model", @dir, "-out", @out, "-v"])
+      assert_equal CLI::ExitOK, code
+      assert_includes log, %(msg="manifest written" path="#{File.join(@out, "site.json")}")
+    end
+
     def test_empty_ancestor_pages_say_so
       publish
       pkg = File.read(File.join(@out, "S", "index.html"))

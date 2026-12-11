@@ -81,7 +81,8 @@ lib/sysml_publisher/
   icon.rb                   sidebar icons from @Publisher metadata (SB-7, SB-8)
   render.rb                 convert representations per page with Asciidoctor, titles,
                             Asciidoctor's messages as log records, warning locations
-  site.rb                   lay a render result out as HTML files (page.html.erb), write
+  site.rb                   lay a render result out as HTML files (page.html.erb), write;
+                            the site manifest site.json (PT-7)
   serve.rb                  the live preview: publish once, serve the site folder on a
                             port (WEBrick), republish when the model changes (CLI-11)
   views.rb                  render views for sysml-view through the Service
@@ -146,6 +147,7 @@ PLAN.md                     the port plan (Go -> Ruby), decisions and status
         │  Site.render(tree:, logger:, views:, options:)   = Render.tree + Site.new
         ▼
    execute page.html.erb for every page + landing page, add assets + marker
+   build site.json, the manifest a host syncs an editor with (PT-7)
         ▼
  Site::S { files map[path] -> bytes, warnings, macro_warnings }
         │  Site::S#write            replaces the out folder only if it carries .sysml-publish
@@ -314,6 +316,20 @@ the marker. `options.title` is the site's title (CFG-4; default
 HTML; every other field the template receives arrives HTML-escaped from
 the layout, and the ERB escapes again — no model text reaches the page
 unescaped.
+
+- **The site manifest** (`site.json`, PT-7): every layout also builds it,
+  and `S#write` writes it beside the marker. `Render.tree` fills
+  `Result#locations` — for every page, the model location (`[file, line]`)
+  of its first representation (own first, then inherited, PG-2's order),
+  from the same `Sources` machinery that places macro warnings (MC-19),
+  cached per representation id so pages that share one locate it once;
+  an empty ancestor page (PG-6) has none. The manifest lists the landing
+  page and one entry per page in tree order — `element` (qualified or
+  positional name), `name`, `href` (the page's URL path from the site
+  root, its segments escaped as the pages' links escape theirs) and
+  `file`/`line` when located — for a host that syncs an editor with the
+  preview: a live preview in an editor reads it after every `site
+  published` record, never caches.
 
 - A sidebar item shows its page's icon before the title (SB-7, SB-8): a
   span of class `icon icon-font` for Material Icons or another font the

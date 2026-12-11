@@ -47,12 +47,13 @@ module SysmlPublisher
 
     # Result is a rendered page tree.
     class Result
-      attr_reader :tree, :pages, :warnings
+      attr_reader :tree, :pages, :warnings, :locations
 
       def initialize(tree)
         @tree = tree
         @pages = {} # node => Page; the root (the landing page, PT-5) has none
         @warnings = [] # the macros' warnings, each once per page and macro
+        @locations = {} # node => [file, line], where the page's first representation is (PT-7)
       end
     end
 
@@ -112,6 +113,19 @@ module SysmlPublisher
                      duration: Renderer.duration(started))
       end
       assign_titles(t.root, bodies, res.pages)
+      # The pages' model locations for the site manifest (PT-7): the
+      # first representation of each page (own first, then inherited,
+      # the page order PG-2 shows them in) where it sits in the model
+      # files, by the same machinery that places macro warnings (MC-19).
+      # start_of caches by representation id, so representations shared
+      # by several pages are located once.
+      t.pages.each do |n|
+        rep = (n.own + n.inherited).first
+        next unless rep
+
+        start = r.sources.start_of(rep)
+        res.locations[n] = [start[:file], start[:line]] unless start[:line].zero?
+      end
       res
     end
 
