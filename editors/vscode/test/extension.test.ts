@@ -143,10 +143,12 @@ suite("SysML Preview over the real stack", () => {
     // test's finally does not run): the suite starts clean.
     fs.rmSync(site(), { recursive: true, force: true });
     fs.rmSync(path.join(workspace().uri.fsPath, "model", "bad.sysml"), { force: true });
+    fs.rmSync(path.join(workspace().uri.fsPath, "macros"), { recursive: true, force: true });
   });
 
   teardown(async () => {
     fs.rmSync(path.join(workspace().uri.fsPath, "model", "bad.sysml"), { force: true });
+    fs.rmSync(path.join(workspace().uri.fsPath, "macros"), { recursive: true, force: true });
     await vscode.commands.executeCommand("sysml-preview.stopPreview");
   });
 
@@ -207,6 +209,74 @@ suite("SysML Preview over the real stack", () => {
     }
     await waitFor("the site following the fixed model", () => {
       return vscode.languages.getDiagnostics(badUri).length === 0;
+    }, 120000);
+  });
+
+  test("the workspace's plugins load, and a broken one fails the republish while the site stays", async function () {
+    this.timeout(300000);
+    const cfg = vscode.workspace.getConfiguration("sysml-preview", workspace().uri);
+    const port = cfg.get<number>("port")!;
+    const url = `http://127.0.0.1:${port}/`;
+
+    // A plugin registers a macro of its own (MC-35's machinery, EX-7);
+    // the model's representation uses it.
+    const macrosDir = path.join(workspace().uri.fsPath, "macros");
+    fs.mkdirSync(macrosDir, { recursive: true });
+    fs.writeFileSync(path.join(macrosDir, "greet.rb"), [
+      "# The test's plugin: a macro of the workspace's own.",
+      'block("greeting") do |call|',
+      '  Asciidoctor::Block.new(call.parent, :paragraph, source: "Hello from the plugin: #{call.element.qualified_name}")',
+      "end",
+    ].join("\n"));
+    const model = path.join(workspace().uri.fsPath, "model", "p.sysml");
+    const original = fs.readFileSync(model, "utf8");
+    fs.writeFileSync(model, [
+      "package P {",
+      "  part def Wheel {",
+      "    rep language \"adoc\" /* = Wheel page",
+      "    greeting::[]",
+      "    */",
+      "  }",
+      "}",
+    ].join("\n"));
+    try {
+      await vscode.commands.executeCommand("sysml-preview.previewSite");
+      await waitFor("the site manifest", () => fs.existsSync(manifest()));
+      const wheelPage = path.join(site(), "P", "Wheel", "index.html");
+      await waitFor("the plugin's macro on the Wheel page", () => {
+        return fs.existsSync(wheelPage) && fs.readFileSync(wheelPage, "utf8").includes("Hello from the plugin: P::Wheel");
+      });
+      const t1 = JSON.parse(fs.readFileSync(manifest(), "utf8")).generatedAt;
+      console.log("[test] the plugin's macro rendered");
+
+      // A plugin that raises fails the publish, named by its file
+      // (MC-35). The watcher sees the new file and republishes; the
+      // failed attempt writes nothing, so the published site — its
+      // manifest's stamp among it — stays exactly as it was (CLI-11).
+      fs.writeFileSync(path.join(macrosDir, "bad.rb"), "raise \"broken on purpose\"");
+      await new Promise((r) => setTimeout(r, 6000)); // past the watcher's ticks
+      assert.strictEqual(JSON.parse(fs.readFileSync(manifest(), "utf8")).generatedAt, t1,
+        "the failed republish wrote nothing");
+      console.log("[test] the broken plugin kept the published site");
+
+      // Fixing the plugin republishes: a new stamp, the macro still there.
+      fs.rmSync(path.join(macrosDir, "bad.rb"), { force: true });
+      await waitFor("the site rebuilt after the plugin is fixed", () => {
+        return JSON.parse(fs.readFileSync(manifest(), "utf8")).generatedAt !== t1;
+      }, 60000);
+      assert.ok(fs.readFileSync(wheelPage, "utf8").includes("Hello from the plugin: P::Wheel"),
+        "the working plugin's macro is still on the page");
+    } finally {
+      fs.writeFileSync(model, original);
+      fs.rmSync(macrosDir, { recursive: true, force: true });
+    }
+    // The fixed workspace republishes clean.
+    await waitFor("the site following the fixed workspace", () => {
+      const m = fs.existsSync(manifest()) && JSON.parse(fs.readFileSync(manifest(), "utf8"));
+      return m && m.pages.every((p: { href: string }) => {
+        const html = fs.readFileSync(path.join(site(), p.href), "utf8");
+        return !html.includes("Hello from the plugin");
+      });
     }, 120000);
   });
 });

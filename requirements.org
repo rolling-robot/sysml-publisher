@@ -193,6 +193,14 @@
 - PG-10 :: The representation that gives the page its title shall not
   repeat that title in its body; the document titles of the page's other
   representations shall be shown in their bodies.
+- PG-11 :: A line written directly under a representation's document
+  title (no blank line between) shall be rendered as the content it is:
+  Asciidoctor's header parse reads the line after a doctitle as the
+  header's author metadata, which would swallow it — a macro, a
+  paragraph. The renderer separates the title from what follows with
+  the blank line the header needs; an attribute entry after the title
+  stays header metadata, and the separation keeps the warnings' model
+  locations (MC-19).
 
 * Page tree
 - PT-1 :: Page locations shall follow the model's containment tree: the page
@@ -348,6 +356,19 @@
   and folders skipped): any change republishes; a failed republish
   keeps the published site and reports its model errors, and only the
   first publish can fail the preview (CLI-11's rules).
+- EX-7 :: The engine shall load the workspace's own macros: the
+  directory the =macrosDir= setting names (default =macros=), every
+  =.rb= file in it recursively, in sorted order, each evaluated with
+  the macros' registry as its context (CLI-10, MC-35) — the same
+  machinery the command line's =-macros= runs. A file that raises
+  while evaluated shall fail the publish, named by the file; a macro
+  that fails mid-render shall become a placeholder and a warning
+  (MC-19), as the built-ins' failures are. The plugins shall be
+  watched with the model files: a change to them republishes the way
+  a change to the model does, and a failed republish keeps the
+  published site and reports why (CLI-11). The macros run under WASM
+  Ruby, so a file that needs native code fails as any file that
+  raises.
 
 * After MVP
 - AM-1 :: (First step after the MVP.) The =doc= text of an element shall

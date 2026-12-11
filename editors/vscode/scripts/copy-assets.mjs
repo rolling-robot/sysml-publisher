@@ -42,7 +42,7 @@ const copy = (from, to) => {
 copy(wasmSource, path.join(rubyDir, "ruby+stdlib.wasm"));
 copy(gemOf("asciidoctor"), path.join(rubyDir, "gems", "asciidoctor", "lib"));
 copy(gemOf("connectrpc"), path.join(rubyDir, "gems", "connectrpc", "lib"));
-copy(path.join(repo, "lib", "sysml_publisher"), path.join(rubyDir, "lib", "sysml_publisher"));
+copy(path.join(repo, "lib"), path.join(rubyDir, "lib"));
 
 const mb = (p) => (statSync(p).size / 1048576).toFixed(1);
 console.log(`ruby assets: ruby+stdlib.wasm ${mb(path.join(rubyDir, "ruby+stdlib.wasm"))} MB + gems + lib`);

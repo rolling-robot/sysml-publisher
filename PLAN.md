@@ -293,3 +293,49 @@ machinery out. The artifact is under test, not just the dev source:
 downloaded VS Code and runs the same integration tests against it —
 both pass (~12 s), so the self-contained package previews a model with
 nothing installed but the package itself and the external service.
+
+## The workspace's plugins, and the title's blank line (December 2026)
+
+W4 closes with EX-7: the engine loads the workspace's own Ruby macros.
+The driver reads every `.rb` under `SYSML_MACROS_DIR` (the
+`sysml-preview.macrosDir` setting, default `macros`), sorted, and hands
+the files to `Site.render(macros:)` — the same machinery the CLI's
+`-macros` runs (CLI-10, MC-35), so a plugin's `block`/`inline`
+registration behaves like a built-in's: a failure mid-render is a
+placeholder and a warning (MC-19), a file that raises fails the publish
+named by the file. The watcher watches the plugins with the model
+(mtime+size snapshot), a plugin change republishes, and a failed
+republish keeps the served site with a warning toast. Each publish
+logs a `macros loaded` record with the file count.
+
+The integration suite's third test pins it: a plugin's macro renders on
+the Wheel page, a broken plugin fails the republish while the site
+stays, removing it rebuilds. All three pass in ~25 s.
+
+While bringing it up, a pre-existing data-loss bug surfaced (PG-11) —
+found because the plugin test's model writes the macro directly under
+the rep's `= Wheel page` line, and the page rendered the macro away
+silently, in CRuby and WASM alike (it was never engine-specific; the
+bare `Asciidoctor.convert` checks that "worked" had no title line).
+Asciidoctor's header parse reads the line after a doctitle as the
+header's author metadata — its own revision check matches nearly every
+line, so it could not be spared — and swallowed a macro or paragraph
+written there. The renderer now inserts the blank line the header
+needs (`Renderer#body_of`), and `Sources#inserted` moves the warning
+lines back so locations stay exact (MC-19).
+
+Lessons pinned:
+- **A plugin macro's `call.element` is `Macros::Element(id,
+  qualified_name)`** — no `.name`; a plugin reads
+  `call.element.qualified_name` (the positional name for an unnamed
+  element). The integration test's plugin uses the block form:
+  `block("greeting") do |call| Asciidoctor::Block.new(call.parent,
+  :paragraph, source: …) end`.
+- **`copy-assets` copies the whole `lib/`** — the top-level
+  `lib/sysml_publisher.rb` (the full loader) was missing from the
+  extension's `ruby/lib`, which a plugin that requires it would hit.
+- **The integration tests run `dist/extension.js`** — the esbuild
+  bundle, and `test:integration` did not rebuild it. A change to
+  `src/` alone ran stale code, which cost an afternoon of "the
+  extension behaves differently from the repro". `test:integration`
+  now runs `npm run build` before `vscode-test`.

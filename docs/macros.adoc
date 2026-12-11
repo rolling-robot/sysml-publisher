@@ -89,6 +89,14 @@ macros already uses is refused when the file registers it, so a macro of
 yours can never shadow one of these. The file may `require` other files
 of its own.
 
+The VS Code extension loads the same files from the workspace: its
+`sysml-preview.macrosDir` setting (default `macros`) names the directory
+whose every `.rb` file loads before each publish, watched like the
+model — a change to them republishes the preview. The engine runs
+under WASM Ruby there, so a file that needs native code (a gem with C
+extensions, a socket) cannot load; pure Ruby reading the model through
+`Call` works.
+
 == When a macro fails
 
 A macro that cannot do what is written, such as one naming an element the

@@ -10,6 +10,11 @@ module SysmlPublisher
   # (Site) lays the result out as files; another output can take the same
   # result.
   module Render
+    # DoctitleRx is a document title line, `= Text` (Asciidoctor's
+    # AtxSectionTitleRx at level 0): the title a representation body may
+    # lead with, which becomes the page's title (PG-10).
+    DoctitleRx = /^=[ \t]+\S/
+
     # Options are how the tree renders.
     Options = Data.define(:logger, :pages, :views, :macros) do
       # logger receives debug records (page durations) and Asciidoctor's
@@ -205,6 +210,40 @@ module SysmlPublisher
         b
       end
 
+      # body_of is the representation's body as Asciidoctor loads it: the
+      # model's text, with a blank line inserted after the document title
+      # when content follows it directly. Asciidoctor's header parse
+      # reads the line after a doctitle as author metadata (the author
+      # line an AsciiDoc document header may carry), so a macro or a
+      # paragraph written directly under the title is swallowed and never
+      # rendered. An attribute entry after the title stays header
+      # metadata, as Asciidoctor reads one. The insertion moves the
+      # body's lines by one, which Sources#line_of takes into account,
+      # so warnings keep their places (MC-19).
+      def body_of(rep)
+        lines = rep.body.split("\n", -1)
+        # The title is the body's first content line, after the blanks,
+        # comments and attribute entries a document header may lead with.
+        i = 0
+        i += 1 while i < lines.length &&
+                      (lines[i].strip.empty? || lines[i].start_with?("//") ||
+                       (lines[i].start_with?(":") && lines[i] =~ Asciidoctor::AttributeEntryRx))
+        return rep.body if i >= lines.length - 1 || lines[i] !~ DoctitleRx
+
+        next_line = lines[i + 1]
+        # A blank line, or an attribute entry: header metadata either
+        # way, left where it is. Anything else after the title is
+        # content, separated from it. (A revision line is not spared:
+        # Asciidoctor's own check matches nearly every line, and the
+        # representations' bodies carry no document revisions.)
+        return rep.body if next_line.strip.empty? || next_line.start_with?(":")
+
+        # The blank line the header needs, and what it moved.
+        @sources.inserted(rep, 1)
+        lines.insert(i + 1, "")
+        lines.join("\n")
+      end
+
       # convert converts rep as shown on the page of n, which macros may
       # refer to. The first document title found becomes the page title
       # and is left out of the body; the titles of later representations
@@ -214,7 +253,7 @@ module SysmlPublisher
         attrs["showtitle"] = "" if b.doc_title
         @current = rep
         @current_page = n
-        doc = Asciidoctor.load(rep.body, backend: "html5", header_footer: false,
+        doc = Asciidoctor.load(body_of(rep), backend: "html5", header_footer: false,
                                safe: :secure, attributes: attrs, extension_registry: @registry)
         out = doc.convert
         @current = nil
@@ -304,6 +343,16 @@ module SysmlPublisher
         @files = files
         @lines = {}   # a file's lines, trimmed; nil when unreadable
         @start = {}   # by representation id
+        @inserted = {} # by representation id: lines the renderer added to its body
+      end
+
+      # inserted records that the renderer gave Asciidoctor n more lines
+      # than rep's body has, inserted before its content (the blank line
+      # after a title, MC-19's line_of): Asciidoctor counts the body's
+      # lines as the renderer gives them, and line_of maps them back.
+      def inserted(rep, n)
+        @inserted[rep.id] = (@inserted[rep.id] || 0) + n
+        nil
       end
 
       # locate is where the macro written as macro is in rep, file:line:
@@ -334,6 +383,10 @@ module SysmlPublisher
       # the representation is not found or n is outside the body.
       def line_of(rep, n)
         start = start_of(rep)
+        # Asciidoctor counts the lines the renderer inserted (the blank
+        # after a title) and the body's leading blank lines; take both
+        # out to land on the body's line in the model.
+        n -= @inserted[rep.id].to_i
         # start is the body's first non-blank line; Asciidoctor counts the
         # blank lines before it too.
         n -= leading_blank_lines(rep.body)

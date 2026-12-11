@@ -32,6 +32,14 @@ Settings:
   publisher, not the service).
 - `sysml-preview.modelDir` — the model folder, relative to the
   workspace (default `model`).
+- `sysml-preview.macrosDir` — the directory of Ruby macro plugins,
+  relative to the workspace (default `macros`): every `.rb` file in it,
+  recursively and sorted, is evaluated with the macros' registry as
+  its context, like the command line's `-macros` (MC-35). The macros
+  run under WASM Ruby — pure Ruby that reads the model through `call`
+  works; a file that raises fails the publish, named by the file; a
+  macro that fails mid-render becomes a placeholder and a warning. A
+  change to the files is picked up on the next publish.
 - `sysml-preview.port` — the port the preview server listens on
   (default `0`: pick a free one automatically).
 

@@ -299,7 +299,10 @@ take the same converted pages: `render.rb` converts and titles,
   own, then inherited) with an AsciiDoc header (`= Title`) supplies the
   page title; later ones are converted with `showtitle` so their titles
   stay visible (PG-10). Only a header title counts — Asciidoctor's
-  doctitle would fall back to the first section.
+  doctitle would fall back to the first section. The body Asciidoctor
+  loads is the model's text with a blank line inserted after the
+  document title when content follows it directly (PG-11); `Sources`
+  maps the moved lines back for the warnings.
 - **Pass 2** (`assign_titles`): per sibling group — document title, else
   `untitled-N`; empty ancestor pages use the element name; duplicates get
   `-N` (PG-8, PG-9). A title has an HTML form (heading, keeps inline
@@ -607,17 +610,21 @@ machine; the sysml-grpc stays external, named by `sysml-preview.api`).
 What is worth knowing to change it:
 
 - **The pipeline** (`src/pipeline.ts`): `start` resolves the settings
-  (api, modelDir, port — port 0 means the kernel picks, so CLI-11's
-  port-0 refusal stays), preflights the service with plain `node:http`
-  (any HTTP answer counts; a dead address fails as a message), serves
-  the site folder (`src/serve.ts`), boots the VM, and publishes. The
-  model watcher polls every 2 s — the same mtime+size snapshot rules
-  the CLI's watcher runs — and republishes; the CLI-11 rules live in
-  the Ruby driver (`ruby/pipeline.rb`), which also keeps the CLI-6
-  record vocabulary, so `src/log.ts`, the panel and the diagnostics
-  are the same code for a spawned run's output and the engine's.
-  `runPublish` re-preflights the service before every republish: see
-  the fetch-crash lesson below.
+  (api, modelDir, macrosDir, port — port 0 means the kernel picks, so
+  CLI-11's port-0 refusal stays), preflights the service with plain
+  `node:http` (any HTTP answer counts; a dead address fails as a
+  message), serves the site folder (`src/serve.ts`), boots the VM, and
+  publishes. The model watcher polls every 2 s — the same mtime+size
+  snapshot rules the CLI's watcher runs — and republishes; the CLI-11
+  rules live in the Ruby driver (`ruby/pipeline.rb`), which also keeps
+  the CLI-6 record vocabulary, so `src/log.ts`, the panel and the
+  diagnostics are the same code for a spawned run's output and the
+  engine's. The driver loads the workspace's plugins every publish
+  (EX-7): every .rb under the `macrosDir`, sorted, through
+  `Macros.load_file` — so a plugin change needs no restart; each
+  publish logs a `macros loaded` record with the count. The
+  manager re-preflights the service before every republish: see the
+  fetch-crash lesson below.
 - **The VM** (`src/wasm.ts`): one `RubyVM` per start (a settings
   change is a restart), driven by `evalAsync` — one call per publish.
   The workspace folder is preopened at `/workspace` and the extension's
@@ -881,6 +888,15 @@ sysml-grpc):
   left as plain text, not an error. The macros set `MacroOptions.regexp`
   (`optional_target_rx`, `value_macro_rx`) where the target is optional
   or may hold quoted spaces.
+- **The header parse reads the line after a doctitle as the header's
+  author metadata** (the `parse_header_metadata` heuristic; its own
+  revision check matches nearly every line, so sparing revision lines
+  would spare nothing): a macro or a paragraph written directly under a
+  rep body's `= Title` line is swallowed and never rendered, without a
+  warning (PG-11). `Renderer#body_of` inserts the blank line the header
+  needs before the content and `Sources#inserted` moves the warning
+  lines back (MC-19); an attribute entry after the title stays header
+  metadata, as Asciidoctor reads one.
 - **`Asciidoctor::LoggerManager.logger = ...`** replaces Asciidoctor's
   logger per conversion; `AsciidocLog` is that handler, routing in `#add`
   because Ruby 3.4's `Logger.new(IO::NULL)` leaves `@logdev` nil — a

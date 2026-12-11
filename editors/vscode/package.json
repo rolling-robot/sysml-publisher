@@ -56,6 +56,11 @@
           "default": "model",
           "description": "The model folder, relative to the workspace folder; the sysml-publish.toml [source] dir when the file sets one is read by the command line tool, not here."
         },
+        "sysml-preview.macrosDir": {
+          "type": "string",
+          "default": "macros",
+          "description": "The directory of Ruby macro plugins, relative to the workspace folder: every .rb file in it (recursively, sorted) is evaluated with the macros' registry as its context, like the command line's -macros. A file that raises fails the publish, named by the file; a macro that fails mid-render becomes a placeholder and a warning. A change to the files is picked up on the next publish."
+        },
         "sysml-preview.port": {
           "type": "number",
           "default": 0,
@@ -71,7 +76,7 @@
     "typecheck": "tsc --noEmit",
     "compile-tests": "tsc -p ./",
     "test:unit": "node esbuild.test.mjs && mocha out-test/unit/*.test.js",
-    "test:integration": "npm run compile-tests && npm run assets && vscode-test",
+    "test:integration": "npm run compile-tests && npm run build && npm run assets && vscode-test",
     "test": "npm run test:unit && npm run test:integration",
     "package": "npm run build && npm run assets && vsce package --no-dependencies"
   },

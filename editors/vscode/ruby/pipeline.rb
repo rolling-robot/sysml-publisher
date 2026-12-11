@@ -60,6 +60,12 @@ module SysmlPreview
   TITLE = ENV["SYSML_TITLE"].to_s.empty? ? "Model documentation" : ENV["SYSML_TITLE"].to_s
   BASE_URL = ENV["SYSML_BASE_URL"].to_s
   PREVIEW_URL = ENV["SYSML_PREVIEW_URL"].to_s
+  # The workspace's plugins directory (EX-7): every .rb in it, sorted,
+  # is a user macros file (CLI-10, MC-35), evaluated with the macros'
+  # registry as its context; none when the directory is absent. A file
+  # that raises fails the publish, named by the file (MC-35); a macro
+  # that fails mid-render is a placeholder and a warning (MC-19).
+  MACROS_DIR = ENV["SYSML_MACROS_DIR"].to_s
 
   module_function
 
@@ -80,12 +86,25 @@ module SysmlPreview
     Process.clock_gettime(Process::CLOCK_MONOTONIC)
   end
 
+  # macros_files is the plugins to load this publish: every .rb under
+  # the plugins directory, sorted, so the run is deterministic (the
+  # walk ModelFolder reads, CLI-2). The files are re-read every
+  # publish, so a change to them is picked up the way a model change
+  # is — the extension's watcher watches the plugins with the model.
+  def macros_files
+    return [] if MACROS_DIR.empty? || !File.directory?(MACROS_DIR)
+
+    Dir[File.join(MACROS_DIR, "**", "*.rb")].sort
+  end
+
   # publish publishes the model once and reports it. n is the attempt
   # number: 1 is the preview's first publish, whose success may serve;
   # every later one is a republish of a served site. It answers whether
   # the publish succeeded — the extension's republish loop reads that.
   def publish(n)
     started = started_at
+    macros = macros_files
+    log("info", "macros loaded", files: macros.length)
     model = SysmlPublisher::ModelFolder.new(
       dir: MODEL_DIR, api: API,
       client: SysmlPublisher::ConnectClient.new(API)
@@ -97,7 +116,8 @@ module SysmlPreview
 
     site = SysmlPublisher::Site.render(
       tree:, logger: nil, views: nil,
-      options: SysmlPublisher::Site::Options.new(title: TITLE, base_url: BASE_URL)
+      options: SysmlPublisher::Site::Options.new(title: TITLE, base_url: BASE_URL),
+      macros:
     )
     site.macro_warnings.each do |w|
       kw = { page: w.page, macro: w.macro }

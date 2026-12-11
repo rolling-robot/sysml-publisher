@@ -195,6 +195,51 @@ module SysmlPublisher
       File.delete(File.join(@dir, "bad.sysml"))
     end
 
+    # PG-11: a line written directly under a representation's document
+    # title is the content it is, rendered — Asciidoctor's header parse
+    # reads the line after a doctitle as the header's author metadata,
+    # which swallowed it. A macro under the title renders (a sysml-doc
+    # here), a paragraph too, and a failing macro under the title still
+    # warns at its model line (MC-19) — the separation moves the body's
+    # lines and Sources maps them back.
+    def test_content_directly_under_the_title_renders
+      dir = Dir.mktmpdir("under-title")
+      model = File.join(dir, "s.sysml")
+      # the failing macro's line in this file: 13
+      File.write(model, <<~SYSML)
+        package S {
+          part def Wheel {
+            doc /* = Wheel
+            A wheel.
+            */
+            rep language "adoc" /* = Wheel page
+            sysml-doc::[]
+            Wheels roll.
+            */
+          }
+          part def Bike {
+            rep language "adoc" /* = Bike page
+            sysml-doc::Nothing[]
+            */
+          }
+        }
+      SYSML
+      out = File.join(dir, "out")
+      code, log = cli_log(["-api", Servicetest.api, "-model", dir, "-out", out])
+      assert_equal CLI::ExitOK, code, log
+      wheel = File.read(File.join(out, "S", "Wheel", "index.html"))
+      # the title is the page's (PG-8, PG-10) and the content under it
+      # shows: the doc and the paragraph
+      assert_includes wheel, "<h1>Wheel page</h1>"
+      assert_includes wheel, "A wheel."
+      assert_includes wheel, "Wheels roll."
+      # the failing macro warns at its line, counted through the
+      # separation
+      assert_match(/msg=".+" page="S::Bike" macro="sysml-doc::Nothing\[\]" location="#{Regexp.escape(model)}:13"/, log)
+    ensure
+      FileUtils.remove_entry(dir) if dir
+    end
+
     # MC-19: a failing macro leaves a placeholder on every page that
     # shows it, and a warning with the file and line where the macro is
     # written, and the run goes on, so every failing page is reported in

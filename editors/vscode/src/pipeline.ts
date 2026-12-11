@@ -61,14 +61,17 @@ export class PipelineManager implements vscode.Disposable {
   private attempts = 0;
   private api = "";
   private readonly modelDirDefault: string;
+  private readonly macrosDirDefault: string;
 
   constructor(
     // The extension's folder: the ruby assets (the wasm module, the
     // gems' Ruby sources, the tool's lib, the driver) live beside it.
     private readonly extensionPath: string,
     modelDirDefault = "model",
+    macrosDirDefault = "macros",
   ) {
     this.modelDirDefault = modelDirDefault;
+    this.macrosDirDefault = macrosDirDefault;
   }
 
   // on registers a listener; answers its disposable.
@@ -124,6 +127,7 @@ export class PipelineManager implements vscode.Disposable {
       return;
     }
     const modelDir = cfg.get<string>("modelDir") ?? this.modelDirDefault;
+    const macrosDir = cfg.get<string>("macrosDir") ?? this.macrosDirDefault;
     const siteConfig = siteConfigFor(workspace);
     const siteDir = path.join(workspace.uri.fsPath, siteConfig.dir);
 
@@ -146,6 +150,7 @@ export class PipelineManager implements vscode.Disposable {
         title: siteConfig.title,
         baseUrl: server.url,
         url: server.url,
+        macrosDir,
       });
       if (gen !== this.generation) {
         runtime.dispose();
@@ -175,8 +180,12 @@ export class PipelineManager implements vscode.Disposable {
 
     // The model watcher: every WatchEveryMs, the model files' snapshot;
     // a change republishes, the published site staying until a publish
-    // replaces it (CLI-11).
-    this.watch = setInterval(() => void this.watchTick(workspace, modelDir), WatchEveryMs);
+    // replaces it (CLI-11). The plugins (EX-7) are watched with the
+    // model: a change to them republishes the same way.
+    this.watch = setInterval(
+      () => void this.watchTick(workspace, modelDir, macrosDir),
+      WatchEveryMs,
+    );
   }
 
   // stop ends the preview: the server closes, the watcher stops, the
@@ -231,10 +240,12 @@ export class PipelineManager implements vscode.Disposable {
     void vscode.window.showErrorMessage(`SysML Preview: ${detail}`);
   }
 
-  // watchTick republishes when the model files changed since the last
-  // snapshot; a publish in progress defers one change to the next tick.
-  private async watchTick(workspace: vscode.WorkspaceFolder, modelDir: string): Promise<void> {
+  // watchTick republishes when the watched files changed since the
+  // last snapshot; a publish in progress defers one change to the next
+  // tick.
+  private async watchTick(workspace: vscode.WorkspaceFolder, modelDir: string, macrosDir: string): Promise<void> {
     const snapshot = this.snapshotModel(workspace, modelDir);
+    this.snapshotPlugins(workspace, macrosDir, snapshot);
     if (this.sameSnapshot(snapshot)) {
       return;
     }
@@ -329,6 +340,41 @@ export class PipelineManager implements vscode.Disposable {
     return files;
   }
 
+  // snapshotPlugins adds the watched plugins' stamps (EX-7): every .rb
+  // under the plugins directory, keyed like the model's files, so a
+  // plugin change republishes the way a model change does.
+  private snapshotPlugins(workspace: vscode.WorkspaceFolder, macrosDir: string, into: Map<string, number>): void {
+    if (!macrosDir || macrosDir === ".") {
+      return;
+    }
+    const root = path.join(workspace.uri.fsPath, macrosDir);
+    const walk = (dir: string): void => {
+      let entries: fs.Dirent[];
+      try {
+        entries = fs.readdirSync(dir, { withFileTypes: true });
+      } catch {
+        return; // no plugins yet
+      }
+      for (const e of entries) {
+        if (e.name.startsWith(".")) {
+          continue;
+        }
+        const p = path.join(dir, e.name);
+        if (e.isDirectory()) {
+          walk(p);
+        } else if (p.toLowerCase().endsWith(".rb")) {
+          try {
+            const st = fs.statSync(p);
+            into.set(path.relative(workspace.uri.fsPath, p), st.mtimeMs * 4096 + st.size);
+          } catch {
+            // vanished between walk and stat: next tick sees it
+          }
+        }
+      }
+    };
+    walk(root);
+  }
+
   private lastSnapshot?: Map<string, number>;
 
   private sameSnapshot(now: Map<string, number>): boolean {
@@ -381,6 +427,10 @@ export class PipelineManager implements vscode.Disposable {
       for (const l of this.listeners) {
         l.onPublished?.();
       }
+    } else if (r.level === "warn" && typeof r.msg === "string" && r.msg.startsWith("republishing failed")) {
+      // The published site stays (CLI-11), so the state stays serving;
+      // the user still hears why the site stopped following the model.
+      void vscode.window.showWarningMessage(`SysML Preview: ${r.msg} ${r.error ?? ""}`.trimEnd());
     }
     for (const l of this.listeners) {
       l.onRecords?.([r]);
