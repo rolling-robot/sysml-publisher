@@ -254,9 +254,32 @@ module SysmlPublisher
         assert_equal CLI::ExitOK, code
         file = File.join(dir, "messages.sysml")
         assert_match(
-          %r{level=WARN msg="asciidoc: section title out of sequence.*" element="M::pd" location="#{Regexp.escape(file)}:18"},
+          %r{level=WARN msg="asciidoc: section title out of sequence.*" element="M::pd" location="#{Regexp.escape(file)}:26"},
           log)
         assert_match(/element="M::u" location=/, log)
+      end
+    end
+
+    # CLI-6: Asciidoctor logs many messages in block form — the message is
+    # the block's value, and message and progname arrive nil — so the log
+    # handler must take the block. Without it, every block-form record was
+    # logged as an empty "asciidoc: " line, text and location lost. The
+    # fixture's drop page carries a line referencing a missing attribute
+    # with attribute-missing drop-line, which Asciidoctor logs in block form.
+    def test_block_form_asciidoc_messages_keep_their_text
+      dir = File.join(FIXTURES, "asciidoc-messages")
+      skip("the fixture asciidoc-messages is not there") unless Dir.exist?(dir)
+      Dir.mktmpdir do |tmp|
+        out = File.join(tmp, "site")
+        code, log = cli_log(["-api", Servicetest.api, "-model", dir, "-out", out])
+        assert_equal CLI::ExitOK, code
+        # no location: the message is a plain String, without a
+        # source_location, so the record names only the page's element
+        assert_match(
+          %r{level=INFO msg="asciidoc: dropping line containing reference to missing attribute: no-such-attribute" element="M::drop"},
+          log)
+        # no empty record anywhere in the log
+        refute_match(/msg="asciidoc: "/, log)
       end
     end
 

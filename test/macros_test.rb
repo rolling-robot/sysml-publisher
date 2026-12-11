@@ -106,6 +106,25 @@ module SysmlPublisher
         assert_empty warnings
       end
 
+      # MC-19, CLI-6: an inline macro whose body returns a String is
+      # written as an Inline node, not as the String — Asciidoctor flags a
+      # custom inline macro whose replacement is not an Inline with an
+      # INFO record per occurrence ("expected substitution value for
+      # custom inline macro to be of type Inline"); the run's log would
+      # otherwise fill with records no macro failure backs.
+      def test_a_string_returning_inline_macro_logs_nothing
+        html, warnings = nil, nil
+        previous = Asciidoctor::LoggerManager.logger
+        Asciidoctor::LoggerManager.logger = Asciidoctor::MemoryLogger.new
+        html, warnings = render("sysml-name:[] and sysml-value:wheels[]", bike_id)
+        assert_equal "Bike and 2", html[/<p>(.*?)<\/p>/, 1]
+        assert_empty warnings
+        # no Asciidoctor log record at all — the INFO notice and any other
+        assert_empty Asciidoctor::LoggerManager.logger.messages
+      ensure
+        Asciidoctor::LoggerManager.logger = previous
+      end
+
       def test_name_by_target
         html, _w = render("sysml-name:rear[]", bike_id)
         assert_equal "rear", html[/<p>(.*?)<\/p>/, 1]

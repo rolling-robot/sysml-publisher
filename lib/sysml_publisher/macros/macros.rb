@@ -468,10 +468,16 @@ module SysmlPublisher
                                    : Macros.plain_written(name, ":", target, attrs)
         call = Call.new(parent, p, n, target, attrs, macro, env)
         out = self.class.body.call(call)
-        out.is_a?(String) ? out : out.convert
+        # A String return goes out as an Inline node, not as the String
+        # itself: Asciidoctor's substitution flags a custom inline macro
+        # whose replacement is not an Inline with an INFO record per
+        # occurrence ("expected substitution value ... of type Inline");
+        # an unquoted quoted node's text is written verbatim.
+        out.is_a?(String) ? Asciidoctor::Inline.new(parent, :quoted, out, type: :unquoted) : out.convert
       rescue StandardError => e
         env.fail(p, macro, e)
-        Macros.placeholder_inline(parent, macro, e)
+        # the placeholder too: as above, a String replacement is flagged
+        Asciidoctor::Inline.new(parent, :quoted, Macros.placeholder_inline(parent, macro, e), type: :unquoted)
       end
     end
 

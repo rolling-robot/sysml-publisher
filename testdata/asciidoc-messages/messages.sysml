@@ -5,10 +5,18 @@
 // title out of sequence" about its line 3 (the ==== line, line 18 of this
 // file). It is shown on the pages of pd and of u : pd: one record each.
 //
-// Expected, in page order (pd is declared before u):
+// The other representation carries a line referencing a missing attribute
+// with attribute-missing drop-line, so Asciidoctor logs "dropping line
+// containing reference to missing attribute" — logged in block form, whose
+// text a logger that does not take the block loses (the empty "asciidoc: "
+// records bug).
+//
+// Expected, in page order (pd is declared before drop):
 //   WARN asciidoc: section title out of sequence: expected level 1, got level 3
 //        element=M::pd location=<this file>:18
 //   the same with element=M::u
+//   INFO asciidoc: dropping line containing reference to missing attribute: no-such-attribute
+//        element=M::drop (no location: the message carries no source_location)
 package M {
     part def pd {
         rep language "adoc"
@@ -19,4 +27,13 @@ package M {
             */
     }
     part u : pd;
+
+    part def drop {
+        rep language "adoc"
+            /*
+            :attribute-missing: drop-line
+
+            See {no-such-attribute} here.
+            */
+    }
 }

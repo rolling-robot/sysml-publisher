@@ -245,10 +245,14 @@ module SysmlPublisher
         super(nil)
       end
 
-      def add(severity, message = nil, progname = nil)
+      def add(severity, message = nil, progname = nil, &block)
         return true if severity < level
 
-        hash = message || progname
+        # Asciidoctor logs many of its messages in block form (every
+        # message_with_context call, the reference notices): the message is
+        # in the block, and message and progname arrive nil. Take the
+        # block's value as the record, so its text and location survive.
+        hash = message || progname || (block.call if block)
         text = hash.is_a?(Hash) ? (hash[:text] || hash["text"] || "").to_s : hash.to_s
         kw = {}
         kw[:element] = @renderer.current_page.qualified_name if @renderer.current_page
