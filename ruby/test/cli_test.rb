@@ -59,6 +59,11 @@ module SysmlPublisher
       settings = cli.send(:precedence, opts, given, cfg)
       assert_equal "./configured", settings[:model]
       assert_equal "./site", settings[:out] # no site.dir: the default stays
+
+      # with no file and no flags, the defaults (CLI-2, CLI-3)
+      settings = cli.send(:precedence, opts, given, Config.new)
+      assert_equal "./model", settings[:model]
+      assert_equal "./site", settings[:out]
     end
 
     def test_text_log_record_has_no_timestamp

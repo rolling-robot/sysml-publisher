@@ -125,10 +125,41 @@ module SysmlPublisher
       File.write(File.join(@dir, "bad.sysml"), "package B { part = }")
       code, log = cli_log(["-api", Servicetest.api, "-model", @dir, "-out", @out])
       assert_equal CLI::ExitFailure, code
-      assert_match(/model error/, log)
+      # each error is its own record, as file:line:col message (ER-2);
+      # the diagnostics name the file as it was given
+      assert_equal 2, log.scan(/msg="model error" diagnostic="/).length
+      assert_match(%r{msg="model error" diagnostic="[^"]*bad\.sysml:1:\d+: error: }, log)
       assert_match(/nothing written/, log)
       refute File.exist?(File.join(@out, "index.html"))
       File.delete(File.join(@dir, "bad.sysml"))
+    end
+
+    # MC-19: a failing macro leaves a placeholder on every page that
+    # shows it, and a warning with the file and line where the macro is
+    # written, and the run goes on, so every failing page is reported in
+    # one run. The // notes in the fixture state the expected lines.
+    def test_macro_failures_are_warnings_with_their_location
+      dir = File.join(FIXTURES, "macroerror")
+      skip("the fixture macroerror is not there") unless Dir.exist?(dir)
+      Dir.mktmpdir do |tmp|
+        out = File.join(tmp, "site")
+        code, log = cli_log(["-api", Servicetest.api, "-model", dir, "-out", out])
+        assert_equal CLI::ExitOK, code, log
+        file = File.join(dir, "macroerror.sysml")
+        # The location, page and macro are ours; the message is the
+        # service's or the macro's, not pinned.
+        lines = log.lines.grep(/sysml-value:mas\[\]|sysml-doc::Nothing\[\]/).map(&:strip)
+        assert_equal 3, lines.length
+        lines.each do |line|
+          assert_match(%r{level=WARN msg="#{Regexp.escape(file)}:21: M::a: sysml-value:mas\[\]: }, line) if line.include?("M::a")
+          assert_match(%r{level=WARN msg="#{Regexp.escape(file)}:21: M::pd: sysml-value:mas\[\]: }, line) if line.include?("M::pd")
+          assert_match(/level=WARN msg="#{Regexp.escape(file)}:26: M::b: sysml-doc::Nothing\[\]: /, line) if line.include?("M::b")
+        end
+        # the placeholders are on the pages, the run succeeded
+        a_page = File.read(File.join(out, "M", "a", "index.html"))
+        assert_includes a_page, "sysml-failed"
+        assert File.file?(File.join(out, "M", "b", "index.html"))
+      end
     end
 
     # PG-8, PG-9, PG-10, PG-6: a documented page's title is the document
@@ -250,6 +281,11 @@ module SysmlPublisher
       assert_contains(s, "index.html", '<details data-branch="Model"><summary>')
       # a leaf is no branch of its own
       refute_includes s.files["Model/aaaa/index.html"], 'data-branch="Model/aaaa"'
+      # the sorting script (SB-4) and the resize strip (SB-5) are on
+      # every page
+      assert_contains(s, "Model/aaaa/index.html",
+                      "<script src=\"../../assets/sort.js\" defer></script>",
+                      'class="sidebar-resize"')
     end
 
     # SB-7, SB-8: the sidebar shows a page's Publisher icon before its
