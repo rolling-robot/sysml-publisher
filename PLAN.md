@@ -280,3 +280,16 @@ Lessons pinned (AGENTS.md §5.6):
 What remains (W3/W4): the `.vsix` size check with the full payload,
 and the docs pass (the extension README's settings section, the root
 README's editor section).
+
+## The packaged artifact (December 2026)
+
+W3 is verified: `npm run package` builds, assembles the Ruby side, and
+writes `sysml-preview-0.2.0.vsix` — 166 files, 14.56 MB compressed
+(the WASM module 30.6 MB raw among them, Asciidoctor, Connect, the
+tool's `lib/` with the site assets it writes, the driver, the built
+`dist/`). The `.vscodeignore` keeps the sources, tests and development
+machinery out. The artifact is under test, not just the dev source:
+`SYSML_PREVIEW_VSIX=… npx vscode-test` installs the `.vsix` into the
+downloaded VS Code and runs the same integration tests against it —
+both pass (~12 s), so the self-contained package previews a model with
+nothing installed but the package itself and the external service.

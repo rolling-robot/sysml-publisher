@@ -62,3 +62,9 @@ publish, the serve, the stop and the diagnostics against it). Without
 the service obtainable — no OpenSysML checkout beside the repo — the
 integration suite skips and says why. Results also land in
 `test-results.json`.
+
+The packaged artifact itself is verified the same way:
+`SYSML_PREVIEW_VSIX=$PWD/sysml-preview-<version>.vsix npx vscode-test`
+installs the `.vsix` into the downloaded VS Code and runs the same
+integration tests against the installed extension — the payload is
+what is under test, not the dev source.

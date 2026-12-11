@@ -2,7 +2,7 @@
   "name": "sysml-preview",
   "displayName": "SysML Preview",
   "description": "Live preview of the sysml-publish site of a SysML v2 model",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "license": "MIT",
   "publisher": "sysml-publisher",
   "repository": {
