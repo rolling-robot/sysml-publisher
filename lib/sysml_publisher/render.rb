@@ -11,15 +11,17 @@ module SysmlPublisher
   # result.
   module Render
     # Options are how the tree renders.
-    Options = Data.define(:logger, :pages, :views) do
+    Options = Data.define(:logger, :pages, :views, :macros) do
       # logger receives debug records (page durations) and Asciidoctor's
       # own messages, with the page and model location; nil logs nothing.
       # pages decides the macros' links between pages (MC-18); nil uses
       # the tree's relative links (Tree::Tree#href), as in the HTML site.
       # views renders the views sysml-view shows (MC-21); nil leaves every
-      # sysml-view a failure (MC-19).
+      # sysml-view a failure (MC-19). macros names the Ruby files of the
+      # user's own macros (CLI-10), each evaluated with the macros'
+      # registry as its context after the built-ins are registered (MC-35).
       def self.defaults
-        new(logger: nil, pages: nil, views: nil)
+        new(logger: nil, pages: nil, views: nil, macros: [])
       end
     end
 
@@ -85,6 +87,9 @@ module SysmlPublisher
 
       reg = Asciidoctor::Extensions.create
       registry = Macros.register(reg, model: t.model, pages:, warn:)
+      # The user's macros file (CLI-10): evaluated with the registry as
+      # its context, after the built-ins and before the views (MC-35).
+      Array(options.macros).each { |path| Macros.load_file(path, registry) }
       # The host's view renderer renders the views sysml-view shows
       # (MC-21); nil leaves every sysml-view a failure.
       registry.set_views(options.views) if options.views

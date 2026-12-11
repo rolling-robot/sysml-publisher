@@ -30,3 +30,29 @@ require "sysml_publisher/macros/member_list"
 require "sysml_publisher/macros/metadata_table"
 require "sysml_publisher/macros/value_table"
 require "sysml_publisher/macros/value"
+
+module SysmlPublisher
+  module Macros
+    # Builtin is the macro names this tool registers. The prefix is not
+    # reserved against the user (MC-1): a macro of the user's own (MC-35)
+    # may be named sysml-* too — but one of these would shadow a built-in,
+    # and Registry#inline and Registry#block refuse it (CLI-10, MC-35).
+    Builtin = [
+      Name, ShortName, QualifiedName, Doc, Rep, MemberList, IfaceEnds,
+      Ifaces, Fig, View, Catalog, MetadataTable, ValueTable, Value,
+      DerivedFrom, Derives, SatisfiedBy, Satisfies, Assumptions
+    ].freeze
+
+    # load_file evaluates the Ruby file of the user's own macros (CLI-10)
+    # with registry as its context: the file registers macros of its own
+    # with inline and block (MC-35), which behave like the sysml-* ones.
+    # An error the file raises is the run's failure, named by the file; a
+    # name that shadows a built-in is refused there (MC-35). SyntaxError
+    # and LoadError are ScriptErrors, not StandardErrors.
+    def self.load_file(path, registry)
+      registry.instance_eval(File.read(path), path)
+    rescue StandardError, ScriptError => e
+      raise Error, "loading the macros file #{path}: #{e.message}"
+    end
+  end
+end

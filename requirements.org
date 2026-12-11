@@ -74,6 +74,15 @@
   and stop it after. When neither =-api= nor the configuration file (CFG-6)
   gives an address, the tool shall refuse with a usage error that says to
   start a =sysml-grpc= service and name it.
+- CLI-10 :: The user may name Ruby files of their own macros:
+  =-macros FILE=, which may be given several times, each file loading
+  after the one before. Each file shall be evaluated once per run, after
+  the built-in macros are registered and before the views are set, with
+  the rendering's macro registry (MC-4) as its context, so the files
+  register macros of their own with =inline= and =block= (MC-35) and may
+  =require= further files of their own. Each file shall exist; a missing
+  one shall be a usage error (exit 2). An error a file raises while it is
+  evaluated shall fail the run (exit 1), naming the file and the error.
 
 * Configuration
 - CFG-1 :: The tool shall read an optional configuration file in TOML
@@ -83,8 +92,10 @@
 - CFG-2 :: The configuration file shall name, in a =source= section, the
   model folder (=dir=, CLI-2) and the Service's address (=api=, CLI-9),
   and, in a =site= section, the site folder (=dir=, CLI-3), the site's
-  title (=title=) and the URL the site is published under (=baseURL=). A
-  key that is none of these shall be a usage error naming it.
+  title (=title=) and the URL the site is published under (=baseURL=),
+  and, in a =macros= section, the Ruby file of the user's own macros
+  (=file=, CLI-10). A key that is none of these shall be a usage error
+  naming it.
 - CFG-3 :: A value given on the command line shall win over the
   configuration file, and the file over the built-in defaults (CLI-2,
   CLI-3).
@@ -99,6 +110,11 @@
   says. A flag the user gave wins over it (CFG-3). The Service's bearer
   token is not configured here: the SysML client reads
   =$OPENSYSML_GRPC_TOKEN=.
+- CFG-7 :: =macros.file= shall name one or more Ruby files of the user's
+  own macros (CLI-10), written as a quoted string or as an array of
+  quoted strings, loaded in the order written, as the =-macros= flags
+  name theirs. Every other key shall be a single quoted string. A flag
+  the user gave wins over it (CFG-3).
 
 * Pages
 - PG-1 :: The tool shall generate exactly one page per documented element,
@@ -244,6 +260,9 @@
 Rules every AsciiDoc macro of the tool follows; AM-1 is the first macro.
 - MC-1 :: Every macro name shall start with =sysml-= (e.g. =sysml-name=), so
   it cannot collide with Asciidoctor's built-in macros or other extensions.
+  The prefix is not reserved against the user: a macro of the user's own
+  (MC-35) may use it too, as long as its name is not one the tool's macros
+  already use.
 - MC-2 :: A macro shall be able to refer to the element whose page is being
   rendered ("the page's element") and to the element whose context it runs
   in ("the macro's element"). On a page the macro's element is the page's
@@ -722,6 +741,14 @@ Rules every AsciiDoc macro of the tool follows; AM-1 is the first macro.
   per row by the same evaluator; a row an expression cannot judge is kept
   and reported in the same warning. A target that names no element, or
   several, or an element kind as target, fails the macro (MC-19).
+- MC-35 :: The user's own macros, loaded through CLI-10, shall behave
+  like the =sysml-*= ones: they read the same model (DS-4), name elements
+  as MC-15 says, link to pages as MC-18 does, show values as =sysml-value=
+  does (MC-14), and a macro that fails in use leaves a placeholder and a
+  warning (MC-19) while the run goes on. A name the tool's built-in
+  macros already use shall be refused when the file registers it (CLI-10,
+  exit 1, naming the name); any other name — =sysml-*= included — is the
+  user's.
 * Open questions
 - TBD-9 :: (Decided: 3, behind the interface of a view renderer host —
   =Views= and =RendererViews= in the Ruby implementation — with =dot

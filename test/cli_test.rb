@@ -64,6 +64,23 @@ module SysmlPublisher
       settings = cli.send(:precedence, opts, given, Config.new)
       assert_equal "./model", settings[:model]
       assert_equal "./site", settings[:out]
+
+      # CFG-7: macros.file from the file (a string or an array), the
+      # flags winning over it (CFG-3)
+      cfg = Config.new
+      cfg.macros_files = ["./configured.rb", "./other.rb"]
+      settings = cli.send(:precedence, opts, given, cfg)
+      assert_equal ["./configured.rb", "./other.rb"], settings[:macros]
+
+      # -macros may be given several times (CLI-10), in order, and the
+      # flags replace the file's entry
+      opts2, given2 = cli.send(:parse, ["-macros", "./a.rb", "-macros", "./b.rb"])
+      settings = cli.send(:precedence, opts2, given2, cfg)
+      assert_equal ["./a.rb", "./b.rb"], settings[:macros]
+
+      # with no file and no flags, no macros files
+      settings = cli.send(:precedence, opts, given, Config.new)
+      assert_empty settings[:macros]
     end
 
     def test_text_log_record_has_no_timestamp

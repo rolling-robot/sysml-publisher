@@ -86,8 +86,8 @@ module SysmlPublisher
 
     # render renders t (Render.tree) and lays it out as a site (layout).
     # logger and views are Render::Options' logger and views.
-    def render(tree:, logger: nil, views: nil, options:)
-      res = Render.tree(tree, Render::Options.new(logger:, pages: nil, views:))
+    def render(tree:, logger: nil, views: nil, options:, macros: [])
+      res = Render.tree(tree, Render::Options.new(logger:, pages: nil, views:, macros:))
       layout(res, options)
     end
 

@@ -29,7 +29,7 @@ evaluated attribute values).
 ```
 bin/sysml-publish -api ADDR [-config FILE] [-model DIR] [-out DIR] [-v] [-log-format text|json] [-dot CMD]
 # -api is required: the address of a sysml-grpc service (CLI-9); defaults:
-# ./model, ./site, dot from PATH; config file sysml-publish.toml (CFG-1..CFG-6)
+# ./model, ./site, dot from PATH; config file sysml-publish.toml (CFG-1..CFG-7)
 ```
 
 ## 2. Building, running, testing
@@ -69,7 +69,7 @@ bundle exec rake test       # spawns a sysml-grpc, runs the fixtures through it
 bin/sysml-publish           the launcher (load path + CLI.run)
 lib/sysml_publisher/
   cli.rb                    CLI: flags, wiring, messages, exit codes
-  config.rb                 the config file: keys, strictness, precedence (CFG-1..CFG-6)
+  config.rb                 the config file: keys, strictness, precedence (CFG-1..CFG-7)
   toml.rb                   the TOML reader for it (the strict subset the file may use)
   log.rb                    the structured logger: text and JSON formatters
   errors.rb                 Error, UsageError, DiagnosticsError
@@ -506,12 +506,14 @@ re-raises.
 `CLI.run(argv:, stderr:, stdout:)` answers the exit code, tested against
 fixtures into temp folders.
 
-- **Config file (CFG-1..CFG-6, `config.rb`)**: an optional TOML file,
+- **Config file (CFG-1..CFG-7, `config.rb`)**: an optional TOML file,
   `sysml-publish.toml` in the working directory or the `-config` path
   (which must exist). Keys are strict: `[source] dir` (the model folder,
   CLI-2) and `[source] api` (the Service's address, CLI-9), and
   `[site] dir` (the site folder, CLI-3), `title` (CFG-4) and `baseURL`
-  (CFG-5); anything else is a usage error naming the key (`toml.rb`
+  (CFG-5), and `[macros] file` (the Ruby files of the user's own macros,
+  CLI-10 — the only key whose value may be an array of strings,
+  CFG-7); anything else is a usage error naming the key (`toml.rb`
   parses, `config.rb` checks). `baseURL` must be absolute; set to `""` it
   is still set, and still an error. A flag the user gave wins over the
   file, the file over the flag defaults. A config problem is a usage
@@ -522,6 +524,13 @@ fixtures into temp folders.
   names no service: the run starts one of its own (`Service.start`, from
   `PATH` or built from the checkout), uses it and stops it after;
   starting one that cannot be started is a failure (ER-1) saying why.
+- **The user's macros (CLI-10, MC-35)**: `-macros FILE`, repeatable (the
+  config file's list when no flag was given). Each file must exist
+  (usage error, exit 2, when one does not) and is evaluated once per
+  run, with the macros' registry as its context (`Macros.load_file`), so
+  it registers macros of its own with `Registry#inline`/`#block` — any
+  name but a built-in's (MC-35). An error a file raises while it is
+  evaluated fails the run (exit 1), naming the file.
 - **Logging (CLI-6)**: every message is a structured record on stderr
   (`log.rb`): text without timestamps by default, JSON with
   `-log-format json`; `-v` enables debug records with a `duration` for

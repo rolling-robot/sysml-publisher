@@ -548,6 +548,15 @@ dependencies), so another Ruby tool can put model data into its own
 AsciiDoc. It loads the model through the same packages the CLI uses, and
 tells the macros where its pages are, for links:
 
+The `sysml-publish` command can load macros of your own the same way:
+`-macros FILE` — which may be given several times — (or `macros.file` in
+the config file, a string or an array of them) names Ruby files that are
+evaluated once per run with the macros' registry as their context, so
+they register macros with `inline` and `block` and they render on the
+site's pages like the built-ins. Any name is allowed — `sysml-*`
+included — except one the tool's macros already use; each file must
+exist, and an error in one fails the run.
+
 ```ruby
 require "sysml_publisher"
 
@@ -603,6 +612,11 @@ api = "localhost:50051"      # the SysML service's address (the -api flag)
 dir = "site"                 # the output folder (the -out default)
 title = "UAV documentation"          # the site's title: landing page, sidebar, browser tabs
 baseURL = "https://example.com/uav/"  # the URL the site is published under
+
+[macros]
+file = "macros.rb"           # a Ruby file of macros of your own (the -macros
+                             # flag); an array of them loads each in order:
+                             # file = ["macros.rb", "more.rb"]
 ```
 
 A commented example to copy is [`docs/sysml-publish.toml`](docs/sysml-publish.toml).
@@ -614,7 +628,7 @@ A commented example to copy is [`docs/sysml-publish.toml`](docs/sysml-publish.to
 - `baseURL` must be an absolute URL. When it is set, every page carries
   `<link rel="canonical" href="…">` naming that page's URL under it; the
   links between pages stay relative, so the site still opens from disk.
-- These six keys are the only ones; any other key is a usage error, so a
+- These seven keys are the only ones; any other key is a usage error, so a
   misspelled one is reported instead of silently ignored.
 - `sysml-publish.toml` found by name may be absent; a file named with
   `-config` must exist.
@@ -622,13 +636,14 @@ A commented example to copy is [`docs/sysml-publish.toml`](docs/sysml-publish.to
 ## Command line
 
 ```
-sysml-publish -api ADDR [-config FILE] [-model DIR] [-out DIR] [-v] [-log-format text|json] [-dot CMD]
+sysml-publish -api ADDR [-config FILE] [-model DIR] [-out DIR] [-v] [-log-format text|json] [-dot CMD] [-macros FILE]
 ```
 
 | Flag | Default | Meaning |
 |---|---|---|
 | `-api ADDR` | none — required | address of the sysml-grpc service that parses the model and answers the reads, spelled as `localhost:50051` or `https://sysml.example.com`; `local` starts one for the run (from `PATH` or built from the OpenSysML repository) and stops it after; the service's bearer token is read from `$OPENSYSML_GRPC_TOKEN` |
 | `-config FILE` | `sysml-publish.toml` in the working directory, if present | the [configuration file](#configuration-file) |
+| `-macros FILE` | none | a Ruby file of [macros of your own](#using-the-macros-in-another-ruby-program), evaluated once per run with the macros' registry as its context (CLI-10); may be given several times, each file loading after the one before; each file must exist, and an error in one fails the run |
 | `-model DIR` | `./model` | folder with the model; every `*.sysml` and `*.kerml` file in it, searched recursively, is read as one model, so references across files work; hidden files and folders (`.git`, editor lock files) are skipped |
 | `-out DIR` | `./site` | folder to write the site to; replaced on every run |
 | `-v` | off | also report how long each stage and each page took |

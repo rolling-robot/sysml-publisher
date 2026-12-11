@@ -7,7 +7,7 @@
 #
 # Paths are relative to the working directory, like the flags' values are.
 # A flag given on the command line wins over the file; the file wins over
-# the built-in defaults (CFG-3). These six keys are the only ones; any
+# the built-in defaults (CFG-3). These seven keys are the only ones; any
 # other key is a usage error.
 
 [source]
@@ -25,3 +25,9 @@ dir = "site"                 # the output folder (the -out default)
 title = "UAV documentation"          # landing page, sidebar, browser tabs
 baseURL = "https://example.com/uav/"  # the URL the site is published under;
                                            # every page then carries a canonical link
+
+[macros]
+file = "macros.rb"           # a Ruby file of macros of your own, loaded once
+                             # per run with the macros' registry as its
+                             # context (CLI-10); several, as an array:
+                             # file = ["macros.rb", "more.rb"]

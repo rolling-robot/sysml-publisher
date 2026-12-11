@@ -44,6 +44,11 @@ module SysmlPublisher
       if settings[:api].empty?
         raise UsageError, "no SysML service address (CLI-9): start a sysml-grpc service and name it with -api ADDR, or [source] api in #{Config::DefaultConfigFile}"
       end
+      # The macros files, when named, must exist: a usage error, like
+      # -config's file must (CLI-10).
+      settings[:macros].each do |file|
+        raise UsageError, "the macros file #{file} does not exist (CLI-10)" unless File.file?(file)
+      end
 
       # "local" names no service: it says the tool starts one of its own for
       # this run and stops it after (CLI-9). A service that cannot be
@@ -56,7 +61,8 @@ module SysmlPublisher
       end
 
       code = publish(settings[:model], api, settings[:out], opts[:dot],
-                     Site::Options.new(title: settings[:title], base_url: settings[:base_url]))
+                     Site::Options.new(title: settings[:title], base_url: settings[:base_url]),
+                     settings[:macros])
       ExitOK
     rescue Interrupt
       # Ctrl-C or SIGTERM cancels the run; nothing is written (CLI-7).
@@ -91,7 +97,7 @@ module SysmlPublisher
     # given" from its value. -h prints the usage and is no error.
     def parse(argv)
       opts = { api: "", model: "./model", out: "./site", config: nil,
-               verbose: false, log_format: "text", dot: "dot" }
+               verbose: false, log_format: "text", dot: "dot", macros: [] }
       given = {}
       value_flags = {
         api: ->(v) { opts[:api] = v; given[:api] = true },
@@ -99,7 +105,8 @@ module SysmlPublisher
         out: ->(v) { opts[:out] = v; given[:out] = true },
         config: ->(v) { opts[:config] = v; given[:config] = true },
         log_format: ->(v) { opts[:log_format] = v; given[:log_format] = true },
-        dot: ->(v) { opts[:dot] = v; given[:dot] = true }
+        dot: ->(v) { opts[:dot] = v; given[:dot] = true },
+        macros: ->(v) { opts[:macros] << v; given[:macros] = true }
       }
       i = 0
       while i < argv.length
@@ -133,7 +140,7 @@ module SysmlPublisher
     # usage is the -h text and the flag list.
     def usage
       <<~USAGE
-        Usage: sysml-publish -api ADDR [-config FILE] [-model DIR] [-out DIR] [-v] [-log-format text|json] [-dot CMD]
+        Usage: sysml-publish -api ADDR [-config FILE] [-model DIR] [-out DIR] [-v] [-log-format text|json] [-dot CMD] [-macros FILE]...
 
         Builds a static HTML page tree from the AsciiDoc textual representations of a SysML v2 model, parsed by a sysml-grpc service.
 
@@ -141,6 +148,7 @@ module SysmlPublisher
           -model DIR   folder holding the SysML model files (*.sysml, *.kerml), searched recursively
           -out DIR     folder to write the pages to; replaced on every run
           -config FILE configuration file (TOML); #{Config::DefaultConfigFile} in the working directory when unset (CFG-1)
+          -macros FILE a Ruby file of macros of your own (CLI-10), evaluated with the macros' registry as its context; may be given several times, each file loading after the one before
           -v           also log debug records: the duration of every stage and page
           -log-format  format of the log on stderr: text or json
           -dot CMD     Graphviz's dot command, which lays out a sysml-view whose renderer is dot (the default)
@@ -157,14 +165,25 @@ module SysmlPublisher
     # config file: a flag the user gave wins over the file, the file over
     # the flag's default (CFG-3). The answers are the run's settings; the
     # base URL must be absolute when the file set it (CFG-5), which
-    # Config.load has checked.
+    # Config.load has checked. The macros setting is the list of Ruby
+    # files (CLI-10): the -macros flags' files when any was given, else
+    # the config file's list, else none.
     def precedence(opts, given, cfg)
+      macros =
+        if given[:macros]
+          opts[:macros]
+        elsif cfg.macros_files.any?
+          cfg.macros_files
+        else
+          []
+        end
       {
         model: resolve(given[:model], opts[:model], cfg.source_dir),
         out: resolve(given[:out], opts[:out], cfg.site_dir),
         api: resolve(given[:api], opts[:api], cfg.source_api),
         title: cfg.site_title,
-        base_url: cfg.site_base_url
+        base_url: cfg.site_base_url,
+        macros:
       }
     end
 
@@ -237,7 +256,7 @@ module SysmlPublisher
     # model is parsed by the SysML service at api (DS-1, CLI-9), dot_cmd
     # lays out the diagrams sysml-view shows (views), and site_opts carry
     # the config file's site title and base URL (CFG-4, CFG-5).
-    def publish(model_dir, api, out_dir, dot_cmd, site_opts)
+    def publish(model_dir, api, out_dir, dot_cmd, site_opts, macros = [])
       started = monotonic
 
       stage = monotonic
@@ -258,7 +277,8 @@ module SysmlPublisher
       end
 
       stage = monotonic
-      s = Site.render(tree: t, logger: @logger, views: Views::InProcess.new(model: m, dot: dot_cmd), options: site_opts)
+      s = Site.render(tree: t, logger: @logger, views: Views::InProcess.new(model: m, dot: dot_cmd),
+                      options: site_opts, macros: macros)
       @logger.debug("pages rendered", pages: t.pages.length + 1, duration: elapsed(stage))
       s.warnings.each { |w| @logger.warn(w) }
 

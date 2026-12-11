@@ -330,8 +330,14 @@ module SysmlPublisher
       # names the positional attributes, written is the macro as written
       # in warnings and placeholders (the default, name:target[],
       # otherwise). The body's error leaves a placeholder and a warning,
-      # as a built-in's does (MC-19).
+      # as a built-in's does (MC-19). Any name is the caller's — sysml-*
+      # included (MC-1) — except one the tool's macros already use
+      # (MC-35, CLI-10), which is refused here.
       def inline(name, rx = nil, positional: [], written: nil, &body)
+        if Builtin.include?(name.to_s)
+          raise Error, "the macro name #{name} is this tool's; choose another name"
+        end
+
         owner = self
         rx ||= Macros.optional_target_rx(name) # Asciidoctor's own forms take a target always or never
         grp = Class.new(Asciidoctor::Extensions::Group) do
@@ -343,8 +349,13 @@ module SysmlPublisher
         self
       end
 
-      # block is inline's block-macro form: `name::[<target>][attrs]`.
+      # block is inline's block-macro form: `name::[<target>][attrs]`,
+      # with the same name rule (MC-35).
       def block(name, positional: [], written: nil, &body)
+        if Builtin.include?(name.to_s)
+          raise Error, "the macro name #{name} is this tool's; choose another name"
+        end
+
         owner = self
         grp = Class.new(Asciidoctor::Extensions::Group) do
           define_method(:activate) do |reg|

@@ -37,6 +37,58 @@ answer to in the same step fails the macro, asking for a qualified name; a
 name nothing answers to fails it too (<<failures>>).
 
 [[failures]]
+[[own-macros]]
+== Macros of your own
+
+The `-macros FILE` command line option — which may be given several
+times, each file loading after the one before — or `macros.file` in the
+configuration file (a quoted string or an array of them) names Ruby
+files that are evaluated once per run, with the macros' registry as
+their context, and register macros of your own. They behave exactly like
+the ones on this page: they read the model, name elements as [Naming
+elements](#naming) says, link to pages as the macros do, show values as
+`sysml-value` does, and a failing one leaves the placeholder and the
+warning [When a macro fails](#when-a-macro-fails) says.
+
+The file is plain Ruby:
+
+[source,ruby]
+----
+# macros.rb, loaded with bin/sysml-publish -macros macros.rb
+inline("my-mass") { |c|
+  id = c.target.empty? ? c.element.id : c.name_target
+  v = c.evaluate("mass")
+  c.link_to(id, CGI.escapeHTML(v.to_s))   # linked to the element's page
+}
+----
+
+`inline(name) { |call| ... }` registers an inline macro
+`name:[<target>][attrs]`; `block(name) { |call| ... }` a block macro
+`name::[<target>][attrs]`. The block receives a `Call` with, among
+others:
+
+- `element` — the element the macro runs in the context of, the no-target
+  default and the base of relative names; `page` — the page's element;
+- `target` and `attrs` — the target as written (unescaped) and the
+  attributes;
+- `resolve(name)` — the one element a name names (see
+  <<naming>>); `name_target` — the target read as `sysml-name` reads
+  one; `evaluate(expression)` — evaluated with the context element as
+  the subject;
+- `link_to(element_id, html)` — text linked to the element's page;
+- `warn(message)` — a warning that names the page and the macro without
+  failing it.
+
+An error the block raises leaves the placeholder and the warning, as the
+built-ins' failures do; the run goes on. The file itself is different: it
+must exist (`-macros` refuses a missing file with a usage error), and an
+error it raises while it is loaded fails the run, naming the file.
+
+Any name is allowed, `sysml-` included — but a name one of this tool's
+macros already uses is refused when the file registers it, so a macro of
+yours can never shadow one of these. The file may `require` other files
+of its own.
+
 == When a macro fails
 
 A macro that cannot do what is written, such as one naming an element the
