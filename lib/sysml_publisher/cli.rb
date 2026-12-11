@@ -131,8 +131,17 @@ module SysmlPublisher
         if arg == "-h" || arg == "-help"
           @stderr.puts usage
           exit(ExitOK)
-        elsif arg.start_with?("-") && !arg.start_with?("--") && value_flags.key?(arg.delete_prefix("-").to_sym)
-          name = arg.delete_prefix("-").to_sym
+        elsif arg == "-v"
+          opts[:verbose] = true
+          given[:verbose] = true
+        # A flag's name is its long name with the hyphens the written
+        # form has (-log-format) turned into the underscores its key
+        # carries (log_format); the = form stops the name at =.
+        elsif arg.start_with?("-") && !arg.start_with?("--")
+          name = arg[1..].split("=", 2).first.tr("-", "_").to_sym
+          unless value_flags.key?(name)
+            raise UsageError, "unknown flag #{arg}"
+          end
           if (eq = arg.index("="))
             value_flags[name].call(arg[(eq + 1)..])
           elsif i + 1 >= argv.length
@@ -141,9 +150,6 @@ module SysmlPublisher
             i += 1
             value_flags[name].call(argv[i])
           end
-        elsif arg == "-v"
-          opts[:verbose] = true
-          given[:verbose] = true
         elsif arg.start_with?("-")
           raise UsageError, "unknown flag #{arg}"
         else
@@ -260,8 +266,13 @@ module SysmlPublisher
       def json(severity, time, _progname, msg)
         require "json"
         message, keywords = unpack(msg)
+        # The values go into JSON as they are: JSON.generate does its
+        # own quoting, so a string keyword must not be inspected first —
+        # an inspected string would arrive double-quoted, its value
+        # carrying literal quote marks (a diagnostic's "file:line" is
+        # one; a consumer matching on it would never match).
         JSON.generate({ level: severity.downcase, time: time.utc.strftime("%Y-%m-%dT%H:%M:%SZ"), msg: message }
-          .merge(keywords.transform_values { |v| value(v) })) + "\n"
+          .merge(keywords.transform_values { |v| raw_value(v) })) + "\n"
       end
 
       def unpack(msg)
@@ -271,6 +282,16 @@ module SysmlPublisher
       def value(v)
         case v
         when String, Integer, Float, true, false, nil then v.inspect
+        else v.to_s
+        end
+      end
+
+      # raw_value is a keyword's value as the JSON record carries it:
+      # strings, numbers, booleans and nil as themselves, the rest as
+      # its text.
+      def raw_value(v)
+        case v
+        when String, Integer, Float, true, false, nil then v
         else v.to_s
         end
       end

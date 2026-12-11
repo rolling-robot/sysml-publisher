@@ -66,8 +66,40 @@ module SysmlPublisher
       end
     end
 
-    def test_config_file_wins_over_flag_defaults
+    # The flags' written form carries hyphens (-log-format); their keys
+    # carry underscores. A hyphenated flag must parse like its key's
+    # spelling — the extension spawns the run with -log-format json
+    # (CLI-6).
+    def test_hyphenated_flags_parse
       cli = CLI.new
+      opts, given = cli.send(:parse, ["-api", "local", "-log-format", "json"])
+      assert_equal "local", opts[:api]
+      assert_equal "json", opts[:log_format]
+      assert given[:log_format]
+      # the = form, and another hyphenated name
+      opts, = cli.send(:parse, ["-log-format=text", "-serve", "8080"])
+      assert_equal "text", opts[:log_format]
+      assert_equal 8080, opts[:serve]
+    end
+
+    # CLI-6: -log-format json makes every record JSON — the form a host
+    # parses (the extension's diagnostics). The formatter itself is
+    # pinned in test_log_records; this is the flag, end to end.
+    def test_log_format_json
+      dir = File.join(FIXTURES, "undocumented")
+      skip("the fixture undocumented is not there") unless Dir.exist?(dir)
+      Dir.mktmpdir do |tmp|
+        out = File.join(tmp, "site")
+        code, log = cli_log(["-api", Servicetest.api, "-model", dir, "-out", out, "-log-format", "json"])
+        assert_equal CLI::ExitOK, code
+        records = log.lines.filter_map { |l| JSON.parse(l) rescue nil }
+        assert records.any?, "every line of a JSON run is a record"
+        assert(records.all? { |r| r["level"] && r["msg"] }, "records carry level and msg")
+        assert(records.any? { |r| r["msg"] == "site published" })
+      end
+    end
+
+    def test_config_file_wins_over_flag_defaults      cli = CLI.new
       opts, given = cli.send(:parse, [])
       cfg = Config.new
       cfg.source_dir = "./configured"
@@ -128,11 +160,16 @@ module SysmlPublisher
 
     def test_json_log_record_has_timestamp_and_level
       l = Log.new(StringIO.new, level: Logger::INFO, formatter: CLI::Formatters::Json)
-      l.error("publishing failed; nothing written", error: "boom")
+      l.error("publishing failed; nothing written", error: "boom", errors: 2, site: nil)
       rec = JSON.parse(l.instance_variable_get(:@logdev).dev.string)
       assert_equal "error", rec["level"]
       assert_equal "publishing failed; nothing written", rec["msg"]
-      assert_match(/boom/, rec["error"])
+      # A string keyword's value is the string itself, not its inspect —
+      # a diagnostic's "file:line" must survive a consumer matching on
+      # it (CLI-6).
+      assert_equal "boom", rec["error"]
+      assert_equal 2, rec["errors"]
+      assert_nil rec["site"]
       assert_match(/\A\d{4}-/, rec["time"])
     end
 
