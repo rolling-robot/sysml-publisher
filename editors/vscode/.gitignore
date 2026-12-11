@@ -1,3 +1,8 @@
 node_modules/
 dist/
+out/
+out-test/
 *.vsix
+test-results.json
+.vscode-test/
+test-workspace/.vscode/

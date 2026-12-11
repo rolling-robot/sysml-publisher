@@ -33,3 +33,12 @@ Settings:
 
 Build: `npm install && npm run build` (esbuild bundles `src/extension.ts`
 into `dist/extension.js`); `npm run typecheck` type-checks.
+
+Tests: `npm test` — unit tests in plain node (`npm run test:unit`: the
+log parser, the manifest resolver), and integration over the real stack
+(`npm run test:integration`: `@vscode/test-cli` opens the committed
+`test-workspace`, runs the repo's launcher with `-api local`, and
+checks the publish, the process-tree stop and the diagnostics). Without
+a sysml-grpc on PATH or an OpenSysML checkout beside the repo, the
+integration suite skips and says why. Results also land in
+`test-results.json`.

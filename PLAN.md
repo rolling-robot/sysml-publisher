@@ -106,9 +106,21 @@ Phases:
    last good publish's warnings — the same rule the site follows (the
    published site stays). A warning with no location (MC-19's
    unlocatable macro) is left off: no document to put it on.
-5. **Tests** — pure unit tests for the log parser and manifest resolver;
-   `@vscode/test-cli` integration over the real stack, skip-with-reason
-   when no Ruby/bundle/service (the `Servicetest.api` convention).
+5. **Tests** *(done, December 2026)* — unit tests in plain node
+   (`test/unit/`, mocha, bundled by `esbuild.test.mjs`) for the log
+   parser and the manifest resolver; integration over the real stack
+   (`test/extension.test.js` via `@vscode/test-cli`, against the
+   committed `test-workspace` and the repo's launcher): preview
+   publishes and serves and stop takes the process tree down
+   (`-api local`'s service with it), and a broken model adds its
+   errors to Problems while the published site stays. A run without
+   anything to obtain skips naming the reason (the `Servicetest.api`
+   rule); the JSON reporter writes `test-results.json`, since this
+   host swallows the spec output. Tests found two CLI bugs, fixed
+   with their pinning tests: `-log-format` never parsed (hyphenated
+   flag names did not normalize to their underscore keys), and the
+   JSON formatter double-inspected string keywords, so every string
+   keyword's value carried literal quote marks.
 6. **Docs & packaging** — README section, AGENTS.md, requirements.org;
    local `.vsix` only.
 
