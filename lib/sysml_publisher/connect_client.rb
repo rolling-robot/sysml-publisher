@@ -2,7 +2,38 @@
 # SPDX-License-Identifier: MIT
 
 require "json"
-require "connectrpc"
+
+# The gem's umbrella (require "connectrpc") loads its whole surface, the
+# server side included — and server code needs socket, which WASM Ruby
+# has none of. The client needs only these; the list is the client's
+# require chain, everything the umbrella loads minus everything
+# server-side. None of them touches socket or net/http: the Net::HTTP
+# transport is required lazily by the gem's Client only when no custom
+# transport is given, and ConnectTransport always gives one on WASM
+# (DS-5's transport seam).
+%w[
+  connectrpc/version
+  connectrpc/method
+  connectrpc/streaming/method
+  connectrpc/metadata
+  connectrpc/error
+  connectrpc/cancellation
+  connectrpc/deadline
+  connectrpc/keepalive
+  connectrpc/protocol
+  connectrpc/compression
+  connectrpc/instrumentation
+  connectrpc/get_query
+  connectrpc/grpc
+  connectrpc/interceptors
+  connectrpc/client
+].each { |file| require file }
+
+# The answer shapes (and CallError) are Client's; client.rb loads
+# without the grpc gem now — its stub calls are all inside methods.
+require_relative "client"
+# The transport the calls ride, picked by the platform.
+require_relative "connect_transport"
 
 module SysmlPublisher
   # ConnectClient is the tool's client of a sysml-grpc service over the

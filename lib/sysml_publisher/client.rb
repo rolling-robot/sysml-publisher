@@ -1,7 +1,13 @@
 # Copyright 2026 Petr Mukhachev
 # SPDX-License-Identifier: MIT
 
-require "grpc"
+# No require of the grpc gem here: the generated stubs below this module
+# (sysml_publisher.rb requires them) are what carries it, and this file
+# must load without native code for the Connect client's sake (DS-5) —
+# its answer shapes are shared. The Sysml:: message classes are touched
+# only inside the stub-calling methods, which the Connect client never
+# enters.
+require_relative "errors"
 
 module SysmlPublisher
   # Client is the tool's client of a sysml-grpc service: the six RPCs the
