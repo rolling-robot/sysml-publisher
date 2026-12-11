@@ -103,6 +103,13 @@
   While the server runs, Ctrl-C or SIGTERM shall stop it and the
   run shall end well with the site published; a Ctrl-C that lands
   during a publish shall still be an interrupted run (CLI-7).
+- CLI-12 :: The launcher shall run from any working directory: a
+  checkout's launcher shall find the gems it is checked out with
+  (vendor/bundle) by itself, without a wrapping =bundle exec=, so a
+  host that runs it with the user's workspace as its cwd — an editor's
+  live preview (CLI-11) — needs no bundler knowledge. An environment
+  that carries the gems another way (the Docker image's own bundle)
+  shall be unaffected.
 
 * Configuration
 - CFG-1 :: The tool shall read an optional configuration file in TOML

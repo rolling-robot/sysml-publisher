@@ -8,6 +8,23 @@
 #   sysml-publish -api ADDR [-config FILE] [-model DIR] [-out DIR] [-v]
 #                 [-log-format text|json] [-dot CMD]
 
+# The gems (CLI-12): a checkout carries them in vendor/bundle, and the
+# launcher must find them from any working directory — an editor's
+# preview runs the launcher with the user's workspace as its cwd. Where
+# BUNDLE_GEMFILE is unset and the Gemfile sits beside the launcher, it
+# names the Gemfile and activates bundler. A world that carries the
+# gems another way — the Docker image's own bundle — needs none of
+# this and loses nothing.
+unless ENV["BUNDLE_GEMFILE"]
+  gemfile = File.expand_path("../Gemfile", __dir__)
+  ENV["BUNDLE_GEMFILE"] = gemfile if File.file?(gemfile)
+end
+begin
+  require "bundler/setup"
+rescue LoadError
+  # The gems are on the default load path already (a system install).
+end
+
 $LOAD_PATH.unshift(File.expand_path("../lib", __dir__))
 require "sysml_publisher"
 

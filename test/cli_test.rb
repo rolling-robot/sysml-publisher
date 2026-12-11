@@ -36,6 +36,21 @@ module SysmlPublisher
       assert_match(/Usage: sysml-publish -api ADDR/, out)
     end
 
+    # CLI-12: the launcher runs from any working directory — it finds
+    # the gems it is checked out with by itself, so an editor's preview
+    # can run it with the user's workspace as its cwd. -h needs no
+    # service and exits before any of it.
+    def test_the_launcher_runs_from_a_foreign_working_directory
+      root = File.expand_path("..", __dir__)
+      Dir.mktmpdir do |elsewhere|
+        IO.popen([File.join(root, "bin/sysml-publish"), "-h"], err: %i[child out], chdir: elsewhere) do |io|
+          out = io.read
+          assert_match(/Usage: sysml-publish -api ADDR/, out)
+        end
+        assert_equal 0, $?.exitstatus
+      end
+    end
+
     def test_flags_win_over_config_file
       Dir.mktmpdir do |dir|
         cfg = File.join(dir, "sysml-publish.toml")
