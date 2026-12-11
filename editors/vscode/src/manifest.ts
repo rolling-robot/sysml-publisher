@@ -25,45 +25,67 @@ export interface Manifest {
 // (CLI-3).
 const SiteDirDefault = "site";
 
+// SiteTitleDefault is the site's title when the config file names none
+// (CFG-4).
+export const SiteTitleDefault = "Model documentation";
+
 // siteDir is the workspace's site folder: the config file's [site] dir
 // when the workspace has a sysml-publish.toml that sets one, else the
 // default. The subset the tool allows is small: sections, keys and
 // string values.
 export function siteDirFor(workspace: vscode.WorkspaceFolder): string {
-  try {
-    const text = fs.readFileSync(path.join(workspace.uri.fsPath, "sysml-publish.toml"), "utf8");
-    return siteDirFromToml(text) ?? SiteDirDefault;
-  } catch {
-    return SiteDirDefault;
-  }
+  return siteConfigFor(workspace).dir;
 }
 
-// siteDirFromToml answers the [site] dir value of a config file's
-// text, or undefined when it sets none. Comments, blank lines and
-// other sections are skipped; the last [site] dir wins, as the tool's
-// own reader is strict about duplicates (CFG-7's strictness is the
-// tool's; here the last wins is enough for a preview).
-export function siteDirFromToml(text: string): string | undefined {
+// siteConfigFor answers the config file's [site] dir and title for the
+// workspace (CFG-4, CLI-3), each with its default when unset.
+export function siteConfigFor(workspace: vscode.WorkspaceFolder): { dir: string; title: string } {
   let dir: string | undefined;
-  let section = "";
+  let title: string | undefined;
+  try {
+    const text = fs.readFileSync(path.join(workspace.uri.fsPath, "sysml-publish.toml"), "utf8");
+    const values = tomlSection(text, "site");
+    dir = values.get("dir");
+    title = values.get("title");
+  } catch {
+    // no config file: both defaults
+  }
+  return { dir: dir ?? SiteDirDefault, title: title ?? SiteTitleDefault };
+}
+
+// tomlSection answers a config file section's string values, in file
+// order (the last one wins, as the tool's own reader is strict about
+// duplicates and here the last wins is enough for a preview).
+function tomlSection(text: string, section: string): Map<string, string> {
+  const values = new Map<string, string>();
+  let current = "";
   for (const raw of text.split("\n")) {
     const line = raw.replace(/#.*$/, "").trim();
     if (line === "") {
       continue;
     }
     if (line.startsWith("[") && line.endsWith("]")) {
-      section = line.slice(1, -1).trim();
+      current = line.slice(1, -1).trim();
       continue;
     }
     const eq = line.indexOf("=");
-    if (eq < 0 || section !== "site") {
+    if (eq < 0 || current !== section) {
       continue;
     }
-    if (line.slice(0, eq).trim() === "dir") {
-      dir = tomlValue(line.slice(eq + 1).trim());
+    const key = line.slice(0, eq).trim();
+    const value = tomlValue(line.slice(eq + 1).trim());
+    if (value !== undefined) {
+      values.set(key, value);
     }
   }
-  return dir;
+  return values;
+}
+
+// siteDirFromToml answers the [site] dir value of a config file's
+// text, or undefined when it sets none. Comments, blank lines and
+// other sections are skipped.
+export function siteDirFromToml(text: string): string | undefined {
+  return tomlSection(text, "site").get("dir");
 }
 
 function tomlValue(s: string): string | undefined {

@@ -706,11 +706,16 @@ docker run --rm -p 8080:8080 -v "$PWD/model:/model:ro" -v "$PWD/site:/site" \
 ## Editor preview (VS Code)
 
 [editors/vscode/](editors/vscode/) holds a VS Code extension around this
-pipeline: it runs the preview for you, opens the site beside the editor in a
-panel, follows the active editor's document and its caret through the site
-manifest (`site.json`, PT-7), and puts the model's errors and warnings into
-the Problems panel. Its commands, settings, tests and packaging are
-documented in [editors/vscode/README.md](editors/vscode/README.md).
+pipeline: it runs the publisher **in-process, under WASM Ruby** — the
+extension package is self-contained (the tool's Ruby modules,
+Asciidoctor and the Connect client bundled; no Ruby or gems to
+install), the only external piece being the sysml-grpc service the
+model is parsed by, named by address. It opens the site beside the
+editor in a panel, follows the active editor's document and its caret
+through the site manifest (`site.json`, PT-7), and puts the model's
+errors and warnings into the Problems panel. Its commands, settings,
+tests and packaging are documented in
+[editors/vscode/README.md](editors/vscode/README.md).
 
 
 ## Errors and warnings

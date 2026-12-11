@@ -6,3 +6,8 @@ out-test/
 test-results.json
 .vscode-test/
 test-workspace/.vscode/
+# The Ruby side's copies (npm run assets); the driver is source and
+# stays tracked.
+ruby/ruby+stdlib.wasm
+ruby/gems/
+ruby/lib/

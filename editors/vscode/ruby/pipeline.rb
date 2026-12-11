@@ -1,0 +1,137 @@
+# Copyright 2026 Petr Mukhachev
+# SPDX-License-Identifier: MIT
+
+# pipeline.rb — the WASM engine's publish loop, run inside the
+# extension's Ruby VM (DS-5, EX-5): a model folder over the Connect
+# client, a page tree, Asciidoctor, site files through WASI. The
+# extension's Node side serves the site folder and watches the model;
+# this side publishes and reports — every message one NDJSON record on
+# stdout in the CLI's shape (CLI-6: level, time, msg, the keyword
+# pairs), so the extension parses it with the parser it uses for the
+# command line's runs.
+#
+# The workspace folder is preopened at /workspace; paths below are
+# workspace-relative, exactly as the command line's cwd-relative ones
+# are, so the manifest's file entries and the diagnostics' locations
+# resolve the same way. Settings arrive through ENV, one per value;
+# a settings change is a restart (a fresh VM re-reads them), the way a
+# restarted run re-reads its config file.
+#
+# Publish rules (EX-6) are the CLI's own (CLI-11): a successful publish
+# writes the site and reports `site published` (first) or `site
+# republished` (after); a failed republish writes nothing and keeps the
+# published site, reporting its model errors as `model error` records
+# and `republishing failed`; a first publish that fails reports
+# `publishing failed` and the site is never shown as served. Only
+# a report, never a raise: the VM lives across publishes, and the
+# extension's failure state comes from the records.
+
+$stdout.sync = true
+$stderr.sync = true
+
+# The pure path: no generated stubs, no native gems. The load paths are
+# the extension's bundled assets (/app): the tool's lib and the two
+# gems the pipeline needs (asciidoctor, connectrpc). Views are nil (no
+# dot process in WASM): a sysml-view fails as any failing macro does —
+# a placeholder and a warning (MC-19).
+$LOAD_PATH.unshift "/app/lib"
+Dir["/app/gems/*/lib"].each { |path| $LOAD_PATH.unshift path }
+
+%w[
+  sysml_publisher/errors
+  sysml_publisher/client
+  sysml_publisher/connect_client
+  sysml_publisher/model
+  sysml_publisher/model_folder
+  sysml_publisher/tree
+  sysml_publisher/icon
+  sysml_publisher/macros
+  sysml_publisher/render
+  sysml_publisher/site
+].each { |file| require file }
+
+Dir.chdir("/workspace")
+
+module SysmlPreview
+  API = ENV.fetch("SYSML_API")
+  MODEL_DIR = ENV["SYSML_MODEL_DIR"].to_s
+  SITE_DIR = ENV["SYSML_SITE_DIR"].to_s
+  # The title the config file named, or the site's own default (CFG-4).
+  TITLE = ENV["SYSML_TITLE"].to_s.empty? ? "Model documentation" : ENV["SYSML_TITLE"].to_s
+  BASE_URL = ENV["SYSML_BASE_URL"].to_s
+  PREVIEW_URL = ENV["SYSML_PREVIEW_URL"].to_s
+
+  module_function
+
+  # log is one NDJSON record, the CLI's JSON formatter's shape: the
+  # level, a UTC time, the message, and the keywords' values as they
+  # are (CLI-6's raw_value rule).
+  def log(level, msg, **keywords)
+    require "json"
+    time = Time.now.utc.strftime("%Y-%m-%dT%H:%M:%SZ")
+    puts JSON.generate({ level:, time:, msg: msg.to_s }.merge(keywords))
+  end
+
+  def duration(from)
+    "#{((Process.clock_gettime(Process::CLOCK_MONOTONIC) - from) * 1000).round(2)}ms"
+  end
+
+  def started_at
+    Process.clock_gettime(Process::CLOCK_MONOTONIC)
+  end
+
+  # publish publishes the model once and reports it. n is the attempt
+  # number: 1 is the preview's first publish, whose success may serve;
+  # every later one is a republish of a served site. It answers whether
+  # the publish succeeded — the extension's republish loop reads that.
+  def publish(n)
+    started = started_at
+    model = SysmlPublisher::ModelFolder.new(
+      dir: MODEL_DIR, api: API,
+      client: SysmlPublisher::ConnectClient.new(API)
+    ).load
+    model.warnings.each { |w| log("warn", "model warning", diagnostic: w) }
+
+    tree = SysmlPublisher::Tree.build(model: model)
+    tree.warnings.each { |w| log("warn", w) }
+
+    site = SysmlPublisher::Site.render(
+      tree:, logger: nil, views: nil,
+      options: SysmlPublisher::Site::Options.new(title: TITLE, base_url: BASE_URL)
+    )
+    site.macro_warnings.each do |w|
+      kw = { page: w.page, macro: w.macro }
+      kw[:location] = w.location unless w.location.empty?
+      log("warn", w.message, **kw)
+    end
+    site.write(SITE_DIR)
+
+    log("info", "preview served", address: PREVIEW_URL) if n == 1 && !PREVIEW_URL.empty?
+    log("info", n == 1 ? "site published" : "site republished",
+        pages: tree.pages.length, landing: File.join(SITE_DIR, "index.html"),
+        queries: model.stats.queries, element_reads: model.stats.reads,
+        cache_hits: model.stats.hits, duration: duration(started))
+    true
+  rescue SysmlPublisher::DiagnosticsError => e
+    e.errors.each { |d| log("error", "model error", diagnostic: d) }
+    if n == 1
+      log("error", "publishing failed: the model has errors; nothing written", errors: e.errors.length)
+    else
+      log("warn", "republishing failed: the model has errors; the published site stays (CLI-11)",
+          errors: e.errors.length)
+    end
+    false
+  rescue StandardError => e
+    if n == 1
+      log("error", "publishing failed; nothing written", error: e.message)
+    else
+      log("warn", "republishing failed; the published site stays (CLI-11)", error: e.message)
+    end
+    false
+  ensure
+    # The model is re-read on every publish, so its client closes here:
+    # the service keeps the model it parsed (DS-1); this side keeps
+    # nothing but the files it wrote.
+    model&.close if defined?(model)
+  end
+end

@@ -46,15 +46,15 @@
     "configuration": {
       "title": "SysML Preview",
       "properties": {
-        "sysml-preview.publishPath": {
-          "type": "string",
-          "default": "bin/sysml-publish",
-          "description": "The sysml-publish launcher to run: relative to the workspace folder, or absolute; a bare name is found on PATH."
-        },
         "sysml-preview.api": {
           "type": "string",
-          "default": "local",
-          "description": "The -api value: the address of a sysml-grpc service, or local to let each run start and stop its own."
+          "default": "",
+          "description": "The address of the sysml-grpc service the model is parsed by, e.g. localhost:50051. The engine runs the publisher in-process (WASM Ruby); the service itself runs where you start it."
+        },
+        "sysml-preview.modelDir": {
+          "type": "string",
+          "default": "model",
+          "description": "The model folder, relative to the workspace folder; the sysml-publish.toml [source] dir when the file sets one is read by the command line tool, not here."
         },
         "sysml-preview.port": {
           "type": "number",
@@ -65,14 +65,15 @@
     }
   },
   "scripts": {
+    "assets": "node scripts/copy-assets.mjs",
     "build": "node esbuild.mjs",
     "watch": "node esbuild.mjs --watch",
     "typecheck": "tsc --noEmit",
     "compile-tests": "tsc -p ./",
     "test:unit": "node esbuild.test.mjs && mocha out-test/unit/*.test.js",
-    "test:integration": "npm run compile-tests && vscode-test",
+    "test:integration": "npm run compile-tests && npm run assets && vscode-test",
     "test": "npm run test:unit && npm run test:integration",
-    "package": "npm run build && vsce package --no-dependencies"
+    "package": "npm run build && npm run assets && vsce package --no-dependencies"
   },
   "devDependencies": {
     "@types/mocha": "^10.0.10",
@@ -84,5 +85,8 @@
     "esbuild": "^0.28.2",
     "mocha": "^12.0.3",
     "typescript": "~5.9.0"
+  },
+  "dependencies": {
+    "@ruby/3.4-wasm-wasi": "^2.10.1"
   }
 }

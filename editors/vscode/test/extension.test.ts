@@ -1,24 +1,25 @@
-// The extension over the real stack (EX-1, EX-3; the Servicetest
-// rule): the pipeline manager spawns the repo's launcher against this
-// workspace's small model (test-workspace/model), the extension hosts
-// it, and the tests drive it by command — publish and serve, then
-// stop, which must take the whole process tree down (the run's own
-// -api local sysml-grpc with it, CLI-9), and a broken model must land
-// in the Problems panel while the published site stays (CLI-11).
+// The extension over the real stack (EX-5, EX-6; the Servicetest
+// rule): the WASM engine publishes this workspace's small model
+// (test-workspace/model) through an external sysml-grpc the suite
+// starts and stops, the extension serves the site folder, and the
+// tests drive it by command — publish and serve, then stop, which
+// closes the server and the VM while the external service stays; and
+// a broken model must land in the Problems panel while the published
+// site stays (CLI-11's rule, the engine's own).
 //
-// Nothing to run the model with — no sysml-grpc on PATH and no
-// OpenSysML checkout beside the repo — and the suite skips, naming the
-// reason.
+// Nothing to obtain a service from and the suite skips, naming the
+// reason — the same rule Servicetest.api runs by.
 import * as assert from "node:assert";
 import * as cp from "child_process";
 import * as fs from "fs";
+import * as http from "http";
+import * as net from "net";
 import * as path from "path";
 import * as vscode from "vscode";
 
-// REPO is the checkout the launcher comes from: the compiled test is
-// out/test/extension.test.js, four levels under the repo root.
+// REPO is the checkout the service helper runs in: the compiled test
+// is out/test/extension.test.js, four levels under the repo root.
 const REPO = path.resolve(__dirname, "..", "..", "..", "..");
-const LAUNCHER = path.join(REPO, "bin", "sysml-publish");
 
 // WS is the test workspace; it is set when the host opens it, so the
 // derived paths are read lazily.
@@ -26,36 +27,66 @@ const workspace = () => vscode.workspace.workspaceFolders![0];
 const site = () => path.join(workspace().uri.fsPath, "site");
 const manifest = () => path.join(site(), "site.json");
 
-// serviceAvailable is the suite's skip rule: a sysml-grpc on PATH, or
-// the OpenSysML checkout the tool builds one from ($OPENSYSML_DIR's
-// default, beside the repo).
-function serviceAvailable(): boolean {
-  try {
-    cp.execSync("command -v sysml-grpc", { shell: "/bin/sh", stdio: "ignore" });
-    return true;
-  } catch {
-    return fs.existsSync(path.join(REPO, "..", "sysmlv2", "OpenSysML"));
-  }
+let serviceProc: cp.ChildProcess | undefined;
+let serviceApi = "";
+
+// startService runs the repo's own service-start logic (the CLI's -api
+// local, Service.start): one sysml-grpc, its address on stdout, stopped
+// by SIGTERM. The service is the tests' external one — the extension
+// never owns it.
+async function startService(): Promise<string> {
+  const proc = cp.spawn("bundle", ["exec", "ruby", "-Ilib", "editors/vscode/test/service_start.rb"], {
+    cwd: REPO,
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  const stderr: string[] = [];
+  proc.stderr!.setEncoding("utf8");
+  proc.stderr!.on("data", (chunk: string) => stderr.push(chunk));
+  const address = await new Promise<string>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(`the service helper was slow to answer: ${stderr.join("")}`)), 60000);
+    proc.stdout!.setEncoding("utf8");
+    proc.stdout!.once("data", (chunk: string) => {
+      clearTimeout(timer);
+      resolve(chunk.trim());
+    });
+    proc.once("exit", (code) => reject(new Error(`the service helper exited (${code}): ${stderr.join("").slice(0, 400)}`)));
+  });
+  serviceProc = proc;
+  return address;
 }
 
-// pidsOf answers the pids whose command line matches a pattern — the
-// publish run's (`-serve PORT` is its own, nothing else's) and the
-// service's.
-function pidsOf(pattern: RegExp): string[] {
-  try {
-    const out = cp.execSync("pgrep -af sysml", { encoding: "utf8" });
-    return out.split("\n").filter((l) => pattern.test(l)).map((l) => l.split(" ")[0]);
-  } catch {
-    return []; // pgrep answers 1 when nothing matches
-  }
+// freePort is a port the kernel just found free, for the port setting.
+async function freePort(): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const srv = net.createServer();
+    srv.once("error", reject);
+    srv.listen(0, "127.0.0.1", () => {
+      const a = srv.address() as net.AddressInfo;
+      srv.close(() => resolve(a.port));
+    });
+  });
 }
 
-const publishPids = () => pidsOf(/bin\/sysml-publish .*-serve \d+/);
-const servicePids = () => pidsOf(/sysml-grpc -port 0/);
+// probe answers the status a GET of url carries, or "refused" when the
+// connection is refused (the server's absence). Plain http, not the
+// global fetch: the extension host's fetch is Electron's, whose proxy
+// handling on a refused connection ends the host.
+async function probe(url: string): Promise<number | "refused"> {
+  return new Promise((resolve) => {
+    const req = http.get(url, (res) => {
+      res.resume();
+      res.once("end", () => resolve(res.statusCode ?? 0));
+    });
+    req.once("error", (e: NodeJS.ErrnoException) => {
+      req.destroy();
+      resolve(e.code === "ECONNREFUSED" ? "refused" : -1);
+    });
+  });
+}
 
-async function waitFor(what: string, ok: () => boolean, ms = 180000): Promise<void> {
+async function waitFor(what: string, ok: () => boolean | Promise<boolean>, ms = 180000): Promise<void> {
   const deadline = Date.now() + ms;
-  while (!ok()) {
+  while (!(await ok())) {
     if (Date.now() > deadline) {
       throw new Error(`timed out waiting for ${what}`);
     }
@@ -65,15 +96,29 @@ async function waitFor(what: string, ok: () => boolean, ms = 180000): Promise<vo
 
 suite("SysML Preview over the real stack", () => {
   suiteSetup(async function (this: Mocha.Context) {
-    console.log("[test] suiteSetup: service available:", serviceAvailable(), "folders:", vscode.workspace.workspaceFolders?.length);
-    if (!serviceAvailable()) {
+    this.timeout(120000);
+    let api: string;
+    try {
+      api = await startService();
+    } catch (e) {
+      console.log(`[test] no service: ${String(e).slice(0, 200)}`);
       this.skip();
+      return;
     }
-    this.timeout(60000);
+    serviceApi = api;
+    console.log(`[test] service at ${api}`);
+    let port: number;
+    try {
+      port = await freePort();
+    } catch (e) {
+      console.log(`[test] no port: ${String(e)}`);
+      this.skip();
+      return;
+    }
     const cfg = vscode.workspace.getConfiguration("sysml-preview", workspace().uri);
-    await cfg.update("publishPath", LAUNCHER, vscode.ConfigurationTarget.Workspace);
-    await cfg.update("api", "local", vscode.ConfigurationTarget.Workspace);
-    await cfg.update("port", 0, vscode.ConfigurationTarget.Workspace);
+    await cfg.update("api", api, vscode.ConfigurationTarget.Workspace);
+    await cfg.update("modelDir", "model", vscode.ConfigurationTarget.Workspace);
+    await cfg.update("port", port, vscode.ConfigurationTarget.Workspace);
   });
 
   suiteTeardown(async function (this: Mocha.Context) {
@@ -81,9 +126,16 @@ suite("SysML Preview over the real stack", () => {
       return; // the suite skipped; there is nothing to undo
     }
     const cfg = vscode.workspace.getConfiguration("sysml-preview", workspace().uri);
-    await cfg.update("publishPath", undefined, vscode.ConfigurationTarget.Workspace);
     await cfg.update("api", undefined, vscode.ConfigurationTarget.Workspace);
+    await cfg.update("modelDir", undefined, vscode.ConfigurationTarget.Workspace);
     await cfg.update("port", undefined, vscode.ConfigurationTarget.Workspace);
+    if (serviceProc?.pid) {
+      try {
+        process.kill(serviceProc.pid, "SIGTERM");
+      } catch {
+        // already gone
+      }
+    }
   });
 
   setup(() => {
@@ -98,32 +150,48 @@ suite("SysML Preview over the real stack", () => {
     await vscode.commands.executeCommand("sysml-preview.stopPreview");
   });
 
-  test("preview publishes and serves, and stop takes the process tree down", async function () {
+  test("preview publishes and serves, and stop closes the server but not the service", async function () {
     this.timeout(300000);
-    console.log("[test] issuing previewSite");
+    console.log("[test] test 1: issuing previewSite");
+    const cfg = vscode.workspace.getConfiguration("sysml-preview", workspace().uri);
+    const port = cfg.get<number>("port")!;
+    const url = `http://127.0.0.1:${port}/`;
+
     await vscode.commands.executeCommand("sysml-preview.previewSite");
-    console.log("[test] previewSite returned");
     await waitFor("the site manifest", () => fs.existsSync(manifest()));
     console.log("[test] manifest written");
     const m = JSON.parse(fs.readFileSync(manifest(), "utf8"));
     assert.ok(Array.isArray(m.pages) && m.pages.length > 0, "the manifest describes the site");
-    console.log("[test] manifest ok,", publishPids().length, "publish pids,", servicePids().length, "service pids");
-    assert.ok(publishPids().length > 0, "the publish run is alive");
-    assert.ok(servicePids().length > 0, "the run's own sysml-grpc is alive");
+    // EX-2: the entries name the model's files as the workspace reads
+    // them, so the sync resolves them.
+    const located = m.pages.find((p: { file?: string }) => p.file !== undefined);
+    assert.ok(located && !path.isAbsolute(located.file) && fs.existsSync(path.join(workspace().uri.fsPath, located.file)),
+      `the manifest locates a page in the workspace (${JSON.stringify(located)})`);
+    console.log("[test] manifest ok");
 
-    console.log("[test] stopping");
+    // The site is served: the landing page and a page of it answer 200.
+    await waitFor("the served landing page", async () => (await probe(url)) === 200, 30000);
+    const pageUrl = `${url}${(m.pages[0] as { href: string }).href}`;
+    assert.strictEqual(await probe(pageUrl), 200, "a page of the site is served");
+
+    // The external service is untouched by the preview's own stop.
     await vscode.commands.executeCommand("sysml-preview.stopPreview");
-    console.log("[test] stop issued");
-    await waitFor("the whole process tree gone", () => publishPids().length === 0 && servicePids().length === 0);
-    console.log("[test] tree gone");
+    await waitFor("the server closed", async () => (await probe(url)) === "refused", 30000);
+    console.log("[test] stopped, server closed");
+    assert.ok(serviceProc?.pid && alive(serviceProc.pid), "the external service is still running");
     // The published site stays after a stop.
     assert.ok(fs.existsSync(manifest()), "the site the run published stays on disk");
   });
 
   test("a broken model adds its errors to Problems and keeps the published site", async function () {
     this.timeout(300000);
+    const cfg = vscode.workspace.getConfiguration("sysml-preview", workspace().uri);
+    const port = cfg.get<number>("port")!;
+    const url = `http://127.0.0.1:${port}/`;
+
     await vscode.commands.executeCommand("sysml-preview.previewSite");
     await waitFor("the site manifest", () => fs.existsSync(manifest()));
+    await waitFor("the served landing page", async () => (await probe(url)) === 200, 30000);
 
     const bad = path.join(workspace().uri.fsPath, "model", "bad.sysml");
     fs.writeFileSync(bad, "package Bad { part = }");
@@ -131,15 +199,24 @@ suite("SysML Preview over the real stack", () => {
     try {
       await waitFor("the model's error in Problems", () => vscode.languages.getDiagnostics(badUri).length > 0);
       // The republish failed, so the published site — and its
-      // manifest — stays as it was.
+      // manifest — stays as it was, and the preview keeps serving.
       assert.ok(fs.existsSync(manifest()), "the last good publish's site stays");
-      assert.ok(publishPids().length > 0, "the preview keeps serving");
+      assert.strictEqual(await probe(url), 200, "the preview keeps serving");
     } finally {
       fs.rmSync(bad, { force: true });
     }
     await waitFor("the site following the fixed model", () => {
-      const diags = vscode.languages.getDiagnostics(badUri);
-      return diags.length === 0;
-    }, 60000);
+      return vscode.languages.getDiagnostics(badUri).length === 0;
+    }, 120000);
   });
 });
+
+// alive is whether a process answers signal 0.
+function alive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}

@@ -4,48 +4,61 @@ A VS Code extension that previews the [sysml-publish](../../README.md) site
 of a SysML v2 model beside the editor, and reports the model's errors and
 warnings in the Problems panel.
 
-In development — the phases are in [PLAN.md](../../PLAN.md). The
-pipeline is running: `SysML: Preview Site` publishes the workspace's
-model and serves the site on a port it picks (the live preview,
-`-serve PORT`), `SysML: Stop Preview` and `SysML: Restart Preview`
-manage the run, and the status bar shows its state.
+The engine is self-contained (EX-5): the extension runs the publisher
+in-process, under WASM Ruby — the tool's own Ruby modules, Asciidoctor
+and the Connect client are bundled in the package — so the machine
+needs no Ruby, no gems and no launcher. The one external piece is the
+SysML service itself (`sysml-grpc` from OpenSysML): you run it where
+you like and name it by address.
 
-The preview panel opens beside the editor once the site is served: the
-page of the active editor's document, following the caret through the
-site manifest (`site.json`, PT-7) — a file that documents several
-elements changes page as the caret moves among them; a republish
-re-syncs. `SysML: Reveal Current Page` points the panel at the active
-document's page (or starts the preview first). The model's errors and
-warnings land in the Problems panel: a successful publish shows that
-publish's own warnings; a failed republish adds its model errors
-beside the last good publish's warnings, since the published site
-stays.
+`SysML: Preview Site` publishes the workspace's model and serves the
+site on a port it picks; `SysML: Stop Preview` and `SysML: Restart
+Preview` manage the preview, and the status bar shows its state. The
+preview panel opens beside the editor once the site is served: the page
+of the active editor's document, following the caret through the site
+manifest (`site.json`, PT-7) — a file that documents several elements
+changes page as the caret moves among them; a republish re-syncs.
+`SysML: Reveal Current Page` points the panel at the active document's
+page (or starts the preview first). The model's errors and warnings
+land in the Problems panel: a successful publish shows that publish's
+own warnings; a failed republish adds its model errors beside the last
+good publish's warnings, since the published site stays (CLI-11's
+rules, the engine's own).
 
 Settings:
 
-- `sysml-preview.publishPath` — the `sysml-publish` launcher to run
-  (default `bin/sysml-publish`, relative to the workspace; a bare name is
-  found on PATH).
-- `sysml-preview.api` — the `-api` value (default `local`: the run starts
-  and stops a sysml-grpc service of its own).
-- `sysml-preview.port` — the port the preview listens on (default `0`:
-  pick a free one automatically).
+- `sysml-preview.api` — the address of the sysml-grpc service the model
+  is parsed by, e.g. `localhost:50051` (required: the engine runs the
+  publisher, not the service).
+- `sysml-preview.modelDir` — the model folder, relative to the
+  workspace (default `model`).
+- `sysml-preview.port` — the port the preview server listens on
+  (default `0`: pick a free one automatically).
+
+A `sysml-publish.toml` in the workspace sets the site folder and title
+(`[site] dir`, `[site] title`) as the command line's config file does.
 
 Build: `npm install && npm run build` (esbuild bundles `src/extension.ts`
-into `dist/extension.js`); `npm run typecheck` type-checks.
+into `dist/extension.js`); `npm run typecheck` type-checks. `npm run
+assets` assembles the Ruby side into `ruby/` — the WASM module (the
+`@ruby/3.4-wasm-wasi` package's own, matched ABI), the pure-Ruby gems
+from the repo's `vendor/bundle` (asciidoctor, connectrpc), and the
+tool's `lib/`; it needs a `bundle install` in the repo first.
 
-Packaging: `npm run package` builds and writes `sysml-preview-<version>.vsix`
-in this folder — a local install (`Extensions: Install from VSIX…`) is the
-way to use it; nothing is published to any marketplace (EX-4). The
-`.vscodeignore` keeps the sources, the tests and the development
-machinery out of the package: it carries `dist/`, the README, the
-licence and the manifest.
+Packaging: `npm run package` builds, assembles the Ruby side, and
+writes `sysml-preview-<version>.vsix` in this folder — a local install
+(`Extensions: Install from VSIX…`) is the way to use it; nothing is
+published to any marketplace (EX-4). The `.vscodeignore` keeps the
+sources, the tests and the development machinery out of the package;
+the package carries `dist/`, `ruby/`, the README, the licence and the
+manifest (tens of MB, the WASM module among them).
 
 Tests: `npm test` — unit tests in plain node (`npm run test:unit`: the
-log parser, the manifest resolver), and integration over the real stack
-(`npm run test:integration`: `@vscode/test-cli` opens the committed
-`test-workspace`, runs the repo's launcher with `-api local`, and
-checks the publish, the process-tree stop and the diagnostics). Without
-a sysml-grpc on PATH or an OpenSysML checkout beside the repo, the
+log parser, the manifest resolver), and integration over the real
+stack (`npm run test:integration`: `@vscode/test-cli` opens the
+committed `test-workspace`, starts a sysml-grpc of the repo's own
+`Service.start` for the engine to publish through, and checks the
+publish, the serve, the stop and the diagnostics against it). Without
+the service obtainable — no OpenSysML checkout beside the repo — the
 integration suite skips and says why. Results also land in
 `test-results.json`.

@@ -298,19 +298,22 @@
 
 * Editor preview
 - EX-1 :: The extension (editors/vscode) shall run the pipeline it
-  previews: it spawns the launcher named by its =publishPath= with
-  =-serve= on a port it picks (binding port 0 to find a free one, so the
-  CLI's own refusal of port 0 (CLI-11) stays), =-api= from its setting,
-  and =-log-format json=. Stopping the preview shall end the run's
-  whole process tree, the run's own service (=-api local=, CLI-9)
-  with it, and shall leave the published site on disk. The extension
-  shows the run's state, and a run that exits badly names why.
+  previews in-process, under WASM Ruby (EX-5): the publish loop is the
+  Ruby driver's, the tool's own modules over the Connect client (DS-5),
+  publishing the workspace's model to an external SysML service named
+  by the =api= setting. The records the driver reports are the CLI's
+  own (CLI-6, the same vocabulary: =site published=, =site
+  republished=, =preview served=, =model error=, =model warning=,
+  macro warnings, =publishing failed=, =republishing failed=), and the
+  extension parses them with the parser it uses for a command line's
+  run. A settings change is a restart: a fresh engine re-reads them,
+  the way a restarted run re-reads its config file.
 - EX-2 :: The preview shall be shown in a panel whose content is an
-  iframe on the address the run serves (CLI-11), so the site's own
-  relative links, scripts and figures work in it as on any server. The
-  panel shall follow the active editor: the document of the editor,
-  and the caret line within it, resolve through the site manifest
-  (PT-7) to the page whose representation covers them — the greatest
+  iframe on the address the preview serves, so the site's own relative
+  links, scripts and figures work in it as on any server. The panel
+  shall follow the active editor: the document of the editor, and the
+  caret line within it, resolve through the site manifest (PT-7) to
+  the page whose representation covers them — the greatest
   representation line at or before the caret in the same file, first
   in tree order among pages sharing a location; a document no page
   shows leaves the panel alone. After every =site published= or =site
@@ -328,6 +331,23 @@
   left off.
 - EX-4 :: The extension shall be packaged as a local =.vsix= for now,
   not published to any marketplace.
+- EX-5 :: The engine shall be self-contained: the WASM Ruby module, the
+  pure-Ruby gems the pipeline needs (asciidoctor, connectrpc), and the
+  tool's =lib= shall be bundled in the extension package, needing no
+  Ruby, gems or launcher installed (DS-5: no native code). The SysML
+  service stays external — the user names it by address and runs it
+  where they like; the engine shall reach the service before anything
+  boots (plain HTTP, so a dead address fails as a message) and shall
+  reach it again before every republish. Stopping the preview shall
+  close the server and release the engine while the external service
+  and the published site stay.
+- EX-6 :: The preview shall serve the site folder it published: static
+  files, a folder path answering its =index.html=, the rest 404, no
+  caching. While the preview is served, the model files shall be
+  watched the walk the model folder is read by (sorted, hidden files
+  and folders skipped): any change republishes; a failed republish
+  keeps the published site and reports its model errors, and only the
+  first publish can fail the preview (CLI-11's rules).
 
 * After MVP
 - AM-1 :: (First step after the MVP.) The =doc= text of an element shall

@@ -244,3 +244,39 @@ captured from the WASI stdout), a Node static server for the site
 folder (replacing WEBrick's `-serve` role), the mtime/size watcher, and
 the universal `.vsix` packaging (ruby.wasm + asciidoctor + connectrpc +
 `lib/`).
+
+## The extension's WASM engine (December 2026)
+
+W2 is built and proven over the real stack (EX-5, EX-6): the extension
+runs the publish loop in-process — `ruby/pipeline.rb` (the driver,
+holding the CLI-11 publish rules and the CLI-6 record vocabulary),
+`src/wasm.ts` (one VM per start, `/workspace` and `/app` preopened,
+settings by ENV, records captured through a records file Node's WASI
+stdout fd writes to, tailed by the manager), `src/serve.ts` (the
+static server), and the manager's watcher (the CLI's mtime+size
+snapshot, 2 s). `npm run assets` assembles `ruby/` (the npm package's
+own wasm — 29 MB, matched ABI; the gems from `vendor/bundle`; the
+tool's `lib/`); the packaged `.vsix` carries it. The integration test
+runs it in a real VS Code: publish → serve → manifest → landing and
+page 200 → stop closes the server while the external service and the
+site stay; a broken model lands in Problems while the published site
+stays. Both tests pass in ~13 s.
+
+Lessons pinned (AGENTS.md §5.6):
+- **Node's WASI takes fd numbers for stdout** — capture goes through a
+  temp records file the manager tails. A `consolePrinter` overlay
+  cannot work: Ruby writes to stdio during boot, before the overlay
+  can learn the instance's memory.
+- **The extension host's `fetch` is Electron's**, and its proxy
+  handling ends the host on a refused connection. The service is
+  preflighted with plain `node:http` before the boot and before every
+  republish; the integration test's probes use `node:http` too.
+- The trap in the tests' service helper may only `exit`: the stop
+  lambda cannot run inside a trap context, and `Service.start`'s
+  at_exit does the stop.
+- The preopen set is load-bearing: `/workspace` (the model) and `/app`
+  (the extension's bundled lib and gems, the driver's load paths).
+
+What remains (W3/W4): the `.vsix` size check with the full payload,
+and the docs pass (the extension README's settings section, the root
+README's editor section).

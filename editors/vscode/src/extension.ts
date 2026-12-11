@@ -14,7 +14,7 @@ import { PreviewPanel } from "./panel";
 import { PipelineManager, State } from "./pipeline";
 
 export function activate(context: vscode.ExtensionContext): void {
-  const manager = new PipelineManager();
+  const manager = new PipelineManager(context.extensionPath);
   const panel = new PreviewPanel();
   const diagnostics = new Diagnostics();
   let baseUrl: string | undefined;

@@ -116,8 +116,8 @@ docs/macros.adoc            user reference for the macros
 docs/example/               generated site of the multi-file UAV model in model/, linked from README.md
 requirements.org            requirements, decisions, open questions
 PLAN.md                     the plans in progress: the VS Code extension, the WASM spikes
-editors/vscode/             the VS Code extension: the pipeline, the preview panel,
-                            the diagnostics, its tests (§5.6, EX-1..4)
+editors/vscode/             the VS Code extension: the WASM engine, the preview
+                            panel, the diagnostics, its tests (§5.6, EX-1..6)
 ```
 
 ## 4. Pipeline
@@ -593,35 +593,56 @@ fixtures into temp folders.
   writes nothing and exits 130.
 - Exit codes: 0 ok, 1 failure, 2 usage error, 130 interrupted.
 
-### 5.6 `editors/vscode` (the VS Code extension, EX-1..4)
+### 5.6 `editors/vscode` (the VS Code extension, EX-1..6)
 
-A thin TypeScript extension around the same pipeline (its own npm
-project; `npm test` runs it, `npm run build` bundles it — PLAN.md holds
-the plan). The requirements are EX-1..4; what is worth knowing to
-change it:
+A TypeScript extension around the same pipeline (its own npm project;
+`npm test` runs it, `npm run build` bundles it — PLAN.md holds the
+plan). Since December 2026 the engine is **in-process WASM Ruby** (the
+spawn-the-launcher engine is gone): `npm run assets` assembles the
+Ruby side into `ruby/` — the npm package's own `ruby+stdlib.wasm`
+(matched ABI, the `js` gem included), the pure-Ruby gems (asciidoctor,
+connectrpc) from the repo's `vendor/bundle`, the tool's `lib/` — and
+the packaged `.vsix` carries it (EX-5: no Ruby, gems or launcher on the
+machine; the sysml-grpc stays external, named by `sysml-preview.api`).
+What is worth knowing to change it:
 
-- **The pipeline** (`src/pipeline.ts`): the launcher from
-  `sysml-preview.publishPath`, `-serve` on a port the manager binds
-  port 0 to find (so CLI-11's port-0 refusal stays), `-api` and
-  `-log-format json`, cwd the workspace folder. Spawned detached — the
-  launcher leads its own process group, whose members include the
-  `-api local` sysml-grpc it spawned — so a stop is one SIGTERM to the
-  group (SIGKILL after a two-second grace); the launcher handles
-  SIGTERM as its normal stop and ends the service with it (the
-  integration test pins the tree gone). What leaves orphans behind is
-  an extension host that dies while a run is alive: the launcher
-  survives reparented, still serving — stopping the preview is the
-  way to stop the service, not killing VS Code. The NDJSON records on
-  stderr (`src/log.ts` parses them; CLI-6's `raw_value` fix is why
-  string keyword values can be matched on) become state
-  (`preview served` → serving), `onPublished` (on
-  `site published`/`site republished`), and records for the
-  diagnostics.
+- **The pipeline** (`src/pipeline.ts`): `start` resolves the settings
+  (api, modelDir, port — port 0 means the kernel picks, so CLI-11's
+  port-0 refusal stays), preflights the service with plain `node:http`
+  (any HTTP answer counts; a dead address fails as a message), serves
+  the site folder (`src/serve.ts`), boots the VM, and publishes. The
+  model watcher polls every 2 s — the same mtime+size snapshot rules
+  the CLI's watcher runs — and republishes; the CLI-11 rules live in
+  the Ruby driver (`ruby/pipeline.rb`), which also keeps the CLI-6
+  record vocabulary, so `src/log.ts`, the panel and the diagnostics
+  are the same code for a spawned run's output and the engine's.
+  `runPublish` re-preflights the service before every republish: see
+  the fetch-crash lesson below.
+- **The VM** (`src/wasm.ts`): one `RubyVM` per start (a settings
+  change is a restart), driven by `evalAsync` — one call per publish.
+  The workspace folder is preopened at `/workspace` and the extension's
+  `ruby/` at `/app` (the driver's load paths); settings travel by ENV.
+  **The records reach the manager through a records file**: Node's WASI
+  takes fd numbers as stdout, so the driver's stdout goes to a temp
+  file the manager tails. A `consolePrinter` overlay was tried first
+  and cannot work — Ruby writes to its stdio during boot, before the
+  overlay can learn the instance's memory, and the host dies on the
+  first write.
+- **The extension host's `fetch` is Electron's**, and its proxy
+  handling **ends the host on a refused connection** (found when the
+  integration test probed a just-closed server; a `beforeExit` check
+  proved it was not a drained loop). Two guards came out of it: the
+  service preflights use plain `node:http`, and the manager re-preflights
+  before every republish, so the Ruby transport's fetch only ever
+  dials an address something answers (a service that dies mid-run
+  fails the attempt as a `republishing failed` record). If the
+  transport must fetch beyond that, keep the same rule.
 - **The manifest** (`src/manifest.ts`): `site.json` (PT-7) read fresh
-  on every resolve, from the site folder `sysml-publish.toml`'s
-  `[site] dir` names or the default. `resolvePage` is the sync rule of
-  EX-2; a page's entry carries its first representation's location, so
-  pages that show one inherited representation share it and the tree's
+  on every resolve; `siteConfigFor` reads the config file's `[site]`
+  dir and title (the `[source] dir` is the `modelDir` setting, not
+  read from the file). `resolvePage` is the sync rule of EX-2; a
+  page's entry carries its first representation's location, so pages
+  that show one inherited representation share it and the tree's
   first entry wins.
 - **The panel** (`src/panel.ts`): a webview whose content is one
   iframe on the served URL, `retainContextWhenHidden`; navigation is a
@@ -632,15 +653,21 @@ change it:
   failure ones; a location-less macro warning is left off.
 - **Tests**: unit in plain node (`test/unit/`, the vscode imports are
   type-only and elided), integration over the real stack
-  (`test/extension.test.js`, the committed `test-workspace` model, the
+  (`test/extension.test.js`, the committed `test-workspace`, the
   Servicetest skip rule; the JSON reporter writes `test-results.json`
-  because this host swallows the spec output). Two lessons pinned
+  because this host swallows the spec output). The suite starts its
+  external service itself (`test/service_start.rb` via `bundle exec
+  ruby -Ilib`, the repo's own `Service.start`; the trap must only
+  `exit` — the stop lambda cannot run inside a trap context, and
+  `Service.start`'s at_exit does it), points the `api` setting at it,
+  and pins the EX rules: publish and serve, stop closes the server
+  while the external service and the site stay; a broken model lands
+  in Problems while the published site stays. Two lessons pinned
   there: **a timed-out mocha test's `finally` does not run** — the
   suite clears its own leftovers in the setup/teardown hooks — and the
   test workspace is opened by `launchArgs`, not the `workspace` key.
-  `npx vscode-test` needs no other instance of Code running, and the
-  launcher's gems come from `BUNDLE_GEMFILE`, which `bin/sysml-publish`
-  sets itself (CLI-12).
+  `npx vscode-test` needs no other instance of Code running. Probes
+  use plain `node:http`, never the host's `fetch` (the crash above).
 
 ## 6. Invariants — do not break these
 

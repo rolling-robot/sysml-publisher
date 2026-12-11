@@ -1,18 +1,27 @@
-// The pipeline manager (PLAN.md's Phase 2): it runs the publish loop the
-// extension is built around — spawn the sysml-publish launcher with
-// `-serve PORT -log-format json`, parse the NDJSON records the run
-// writes to stderr, and turn them into state and events for the status
-// bar, the preview panel and the diagnostics. Stop kills the process
-// tree: the run may have started a sysml-grpc service of its own
-// (-api local, CLI-9), and a preview that leaves a service behind is a
-// leak, not a stop.
+// The pipeline manager (EX-5, EX-6): it runs the publish loop the
+// extension is built around — a WASM Ruby VM in this host publishes the
+// workspace's model over the Connect surface to an external
+// sysml-grpc, writes the site folder, and reports; the manager serves
+// the site folder statically, watches the model for changes, parses
+// the records the driver writes to stdout, and turns them into state
+// and events for the status bar, the preview panel and the
+// diagnostics. The record vocabulary and the publish rules are the
+// command line's own (CLI-6, CLI-11): a failed republish keeps the
+// published site and reports its model errors; only the first publish
+// can fail the preview.
+//
+// A settings change is a restart: a fresh VM re-reads the ENV the way a
+// restarted run re-reads its config file.
 
-import * as cp from "child_process";
 import * as fs from "fs";
+import * as http from "http";
 import * as net from "net";
 import * as path from "path";
 import * as vscode from "vscode";
 import { LogRecord, parseRecord, rawLines } from "./log";
+import { siteConfigFor } from "./manifest";
+import { startServer, Served } from "./serve";
+import { startRuby, RubyRuntime } from "./wasm";
 
 export type State = "stopped" | "starting" | "serving" | "failed";
 
@@ -22,26 +31,45 @@ export interface Listener {
   // disk changed, and a host that syncs an editor should read it again
   // (PT-7: the host never caches).
   onPublished?(): void;
-  // onRecords fires with every record a line of the run's output
-  // carried; diagnostics (Phase 4) maps them onto the model documents.
+  // onRecords fires with every record the run's output carried;
+  // diagnostics (Phase 4) maps them onto the model documents.
   onRecords?(records: readonly LogRecord[]): void;
 }
 
-// StopGrace is how long a SIGTERM'd process tree has to exit before
-// SIGKILL, in ms.
-const StopGrace = 2000;
-
-// LinesKept is how many of the run's output lines are kept for a
+// LinesKept is how many lines of the engine's output are kept for a
 // failure message to show what went wrong.
 const LinesKept = 1000;
 
-export class PipelineManager {
-  private child?: cp.ChildProcess;
+// WatchEveryMs is the model watcher's poll interval, the command
+// line's own (CLI-11): snapshot by mtime and size, so no file-events
+// API is needed and editors that write atomically are seen whole.
+const WatchEveryMs = 2000;
+
+export class PipelineManager implements vscode.Disposable {
+  private runtime?: RubyRuntime;
+  private server?: Served;
+  private watch?: NodeJS.Timeout;
+  private pumpTimer?: NodeJS.Timeout;
   private state: State = "stopped";
   private address?: string;
   private stopping = false;
+  private generation = 0;
   private listeners: Listener[] = [];
   private lines: string[] = [];
+  private publishing = false;
+  private pendingPublish = false;
+  private attempts = 0;
+  private api = "";
+  private readonly modelDirDefault: string;
+
+  constructor(
+    // The extension's folder: the ruby assets (the wasm module, the
+    // gems' Ruby sources, the tool's lib, the driver) live beside it.
+    private readonly extensionPath: string,
+    modelDirDefault = "model",
+  ) {
+    this.modelDirDefault = modelDirDefault;
+  }
 
   // on registers a listener; answers its disposable.
   on(l: Listener): vscode.Disposable {
@@ -61,17 +89,33 @@ export class PipelineManager {
     return this.address;
   }
 
-  // start spawns the publish loop for the workspace: the launcher from
-  // the publishPath setting, with -api, -serve (a concrete port: the
-  // extension binds port 0 to find a free one, so the CLI's port-0
-  // refusal (CLI-11) stays) and -log-format json. The run's cwd is the
-  // workspace folder, so its defaults — ./model in, ./site out — are
-  // the workspace's. A start while a run is alive does nothing.
+  // start publishes the workspace's model and serves the site: the
+  // engine boots (a VM per start, so a settings change is picked up),
+  // the site folder is served, the first publish runs, and the model
+  // watcher begins. A start while a preview is alive does nothing.
   async start(workspace: vscode.WorkspaceFolder): Promise<void> {
-    if (this.child) {
+    if (this.runtime) {
       return;
     }
+    const gen = ++this.generation;
+    this.stopping = false;
     const cfg = vscode.workspace.getConfiguration("sysml-preview", workspace.uri);
+    const api = cfg.get<string>("api") ?? "";
+    this.api = api;
+    if (api === "" || api === "local") {
+      this.fail("the engine needs a running sysml-grpc: set sysml-preview.api to its address");
+      return;
+    }
+    // The service is reached before anything boots, with plain http:
+    // the extension host's global fetch ends the host on a refused
+    // connection (Electron's proxy handling), and a dead service would
+    // otherwise surface as exactly that. Any HTTP answer — even the
+    // 404 a GET of / carries — means something serves the address;
+    // Connect needs no more before the model's first read.
+    if (!(await serviceAnswers(api))) {
+      this.fail(`the SysML service at ${api} answers nothing: start a sysml-grpc and set sysml-preview.api to its address`);
+      return;
+    }
     let port: number;
     try {
       port = await resolvePort(cfg.get<number>("port") ?? 0);
@@ -79,67 +123,100 @@ export class PipelineManager {
       this.fail(`no free port for the preview: ${message(e)}`);
       return;
     }
-    const api = cfg.get<string>("api") || "local";
-    const launcher = resolvePublishPath(workspace, cfg.get<string>("publishPath") ?? "bin/sysml-publish");
-    if (launcher.err !== undefined) {
-      this.fail(launcher.err);
-      return;
-    }
+    const modelDir = cfg.get<string>("modelDir") ?? this.modelDirDefault;
+    const siteConfig = siteConfigFor(workspace);
+    const siteDir = path.join(workspace.uri.fsPath, siteConfig.dir);
 
     this.setState("starting");
-    this.stopping = false;
-    this.address = undefined;
     this.lines = [];
-    const args = ["-api", api, "-serve", String(port), "-log-format", "json"];
-    // detached makes the run a process group leader, so a stop can take
-    // the service it started with it (POSIX); Windows kills the tree by
-    // id instead (killTree).
-    const child = cp.spawn(launcher.path, args, {
-      cwd: workspace.uri.fsPath,
-      detached: process.platform !== "win32",
-      stdio: ["ignore", "pipe", "pipe"],
-    });
-    this.child = child;
-    this.pump(child.stdout);
-    this.pump(child.stderr);
-    child.once("error", (e) => {
-      if (child === this.child) {
-        this.fail(`starting ${launcher.path} failed: ${message(e)}`);
+    this.address = undefined;
+    let server: Served;
+    try {
+      server = await startServer(siteDir, port);
+      if (gen !== this.generation) {
+        await server.close();
+        return;
       }
-    });
-    child.once("close", (code, signal) => {
-      if (child !== this.child) {
-        return; // a restarted run closed the old one
+      this.server = server;
+      const runtime = await startRuby(this.extensionPath, {
+        workspace: workspace.uri.fsPath,
+        api,
+        modelDir,
+        siteDir: siteConfig.dir,
+        title: siteConfig.title,
+        baseUrl: server.url,
+        url: server.url,
+      });
+      if (gen !== this.generation) {
+        runtime.dispose();
+        return;
       }
-      this.child = undefined;
-      if (this.stopping || code === 0) {
-        this.setState("stopped");
-      } else {
-        this.fail(rawLines(this.lines).join("\n") || `${path.basename(launcher.path)} exited (${code ?? signal})`);
-      }
-    });
-  }
-
-  // stop ends the run and its process tree; the site it published
-  // stays on disk. Stopping a stopped preview does nothing.
-  async stop(): Promise<void> {
-    const child = this.child;
-    if (!child?.pid) {
+      this.runtime = runtime;
+      // The driver's stdout lands in the runtime's records file; the
+      // manager pumps it every WatchEveryMs (with the watcher) so the
+      // records reach the listeners promptly without an events API.
+      this.pumpTimer = setInterval(() => this.runtime?.pump((chunk) => this.chunk(chunk)), 250);
+    } catch (e) {
+      this.fail(`the engine failed to start: ${message(e)}`);
       return;
     }
-    this.stopping = true;
-    this.child = undefined;
-    killTree(child.pid);
-    this.setState("stopped");
-    await grace(child);
+
+    // The first publish decides whether the preview serves at all
+    // (CLI-11's rule: only the first publish can fail the run).
+    this.attempts = 1;
+    const ok = await this.runPublish(1);
+    if (gen !== this.generation) {
+      return;
+    }
+    if (!ok) {
+      this.fail(this.failureDetail() ?? "publishing failed; nothing was written");
+      return;
+    }
+
+    // The model watcher: every WatchEveryMs, the model files' snapshot;
+    // a change republishes, the published site staying until a publish
+    // replaces it (CLI-11).
+    this.watch = setInterval(() => void this.watchTick(workspace, modelDir), WatchEveryMs);
   }
 
-  // restart stops the run, waits for it to be gone, and starts a fresh
-  // one — the way the preview picks up a change to the config file or
-  // the macros, which a run reads once.
+  // stop ends the preview: the server closes, the watcher stops, the
+  // VM is let go; the site it published stays on disk. Stopping a
+  // stopped preview does nothing.
+  async stop(): Promise<void> {
+    if (!this.runtime && !this.server && !this.watch) {
+      return;
+    }
+    this.generation++;
+    this.stopping = true;
+    if (this.watch) {
+      clearInterval(this.watch);
+      this.watch = undefined;
+    }
+    if (this.pumpTimer) {
+      clearInterval(this.pumpTimer);
+      this.pumpTimer = undefined;
+    }
+    const server = this.server;
+    this.server = undefined;
+    if (server) {
+      await server.close();
+    }
+    this.runtime?.dispose();
+    this.runtime = undefined;
+    this.address = undefined;
+    this.setState("stopped");
+  }
+
+  // restart stops the preview and starts a fresh one — the way the
+  // preview picks up a settings or config change, which a VM reads
+  // once at boot.
   async restart(workspace: vscode.WorkspaceFolder): Promise<void> {
     await this.stop();
     await this.start(workspace);
+  }
+
+  dispose(): void {
+    void this.stop();
   }
 
   private setState(state: State, detail?: string): void {
@@ -154,42 +231,140 @@ export class PipelineManager {
     void vscode.window.showErrorMessage(`SysML Preview: ${detail}`);
   }
 
-  // pump reads one output stream of the run and hands its lines on.
-  private pump(stream: NodeJS.ReadableStream | null): void {
-    if (!stream) {
+  // watchTick republishes when the model files changed since the last
+  // snapshot; a publish in progress defers one change to the next tick.
+  private async watchTick(workspace: vscode.WorkspaceFolder, modelDir: string): Promise<void> {
+    const snapshot = this.snapshotModel(workspace, modelDir);
+    if (this.sameSnapshot(snapshot)) {
       return;
     }
-    const buf = { s: "" };
-    stream.setEncoding("utf8");
-    stream.on("data", (chunk: string) => {
-      buf.s += chunk;
-      this.drain(buf);
-    });
-    stream.on("end", () => {
-      if (buf.s !== "") {
-        this.line(buf.s);
-        buf.s = "";
-      }
-    });
+    if (this.publishing) {
+      this.pendingPublish = true;
+      return;
+    }
+    this.setState("starting");
+    await this.runPublish(++this.attempts);
+    if (!this.stopping) {
+      // The failed republish keeps the published site and the preview
+      // serving (CLI-11); the records carry the errors.
+      this.setState("serving");
+    }
   }
 
-  // drain hands on every complete line in the buffer; a trailing
-  // partial line waits for the next chunk.
-  private drain(buf: { s: string }): void {
+  // runPublish is one publish; reentrancy is guarded, a request that
+  // arrives mid-publish runs after. It answers whether it succeeded.
+  private async runPublish(n: number): Promise<boolean> {
+    const runtime = this.runtime;
+    if (!runtime) {
+      return false;
+    }
+    // The service is reached again before every republish, with plain
+    // http (the preflight's reason): a service that died between
+    // publishes fails the attempt as a report, not a crash.
+    if (n > 1 && !(await serviceAnswers(this.api))) {
+      this.line(JSON.stringify({
+        level: "warn", time: new Date().toISOString().replace(/\.\d+Z$/, "Z"),
+        msg: "republishing failed; the published site stays (CLI-11)",
+        error: `the SysML service at ${this.api} answers nothing`,
+      }));
+      return false;
+    }
+    if (this.publishing) {
+      this.pendingPublish = true;
+      return !this.stopping; // the pending one will report
+    }
+    this.publishing = true;
+    try {
+      const ok = await runtime.publish(n);
+      runtime.pump((chunk) => this.chunk(chunk)); // the records, promptly
+      return ok;
+    } catch (e) {
+      this.fail(`publishing failed: ${message(e)}`);
+      return false;
+    } finally {
+      this.publishing = false;
+      if (this.pendingPublish && !this.stopping) {
+        this.pendingPublish = false;
+        void this.runPublish(++this.attempts).then((ok) => {
+          if (!this.stopping) {
+            this.setState("serving");
+          }
+          void ok;
+        });
+      }
+    }
+  }
+
+  // snapshotModel is the model files' mtime+size by relative path, the
+  // walk ModelFolder reads (CLI-2: sorted, hidden skipped) — the same
+  // rule the command line's watcher polls by.
+  private snapshotModel(workspace: vscode.WorkspaceFolder, modelDir: string): Map<string, number> {
+    const root = path.join(workspace.uri.fsPath, modelDir);
+    const files = new Map<string, number>();
+    const walk = (dir: string): void => {
+      let entries: fs.Dirent[];
+      try {
+        entries = fs.readdirSync(dir, { withFileTypes: true });
+      } catch {
+        return; // no model folder yet: nothing to watch
+      }
+      for (const e of entries) {
+        if (e.name.startsWith(".")) {
+          continue;
+        }
+        const p = path.join(dir, e.name);
+        if (e.isDirectory()) {
+          walk(p);
+        } else if (/\.(sysml|kerml)$/i.test(e.name)) {
+          try {
+            const st = fs.statSync(p);
+            files.set(path.relative(workspace.uri.fsPath, p), st.mtimeMs * 4096 + st.size);
+          } catch {
+            // vanished between walk and stat: next tick sees it
+          }
+        }
+      }
+    };
+    walk(root);
+    return files;
+  }
+
+  private lastSnapshot?: Map<string, number>;
+
+  private sameSnapshot(now: Map<string, number>): boolean {
+    const last = this.lastSnapshot;
+    this.lastSnapshot = now;
+    if (!last || last.size !== now.size) {
+      return false;
+    }
+    for (const [file, stamp] of now) {
+      if (last.get(file) !== stamp) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  // chunk is the engine's stdout: NDJSON records one line each, in the
+  // command line's shape (CLI-6). Lines assemble across chunks; a
+  // failure tail is kept raw.
+  private chunk(text: string): void {
+    this.buf += text;
     for (;;) {
-      const i = buf.s.indexOf("\n");
+      const i = this.buf.indexOf("\n");
       if (i < 0) {
         return;
       }
-      const line = buf.s.slice(0, i);
-      buf.s = buf.s.slice(i + 1);
+      const line = this.buf.slice(0, i);
+      this.buf = this.buf.slice(i + 1);
       this.line(line);
     }
   }
+  private buf = "";
 
-  // line is one line of the run's output: kept for a failure message,
-  // parsed for records, and the run-shape records turned into state and
-  // events.
+  // line is one line of the engine's output: kept for a failure
+  // message, parsed for records, and the run-shape records turned into
+  // state and events — the same records a spawned run wrote to stderr.
   private line(line: string): void {
     this.lines.push(line);
     if (this.lines.length > LinesKept) {
@@ -212,33 +387,22 @@ export class PipelineManager {
     }
   }
 
-  dispose(): void {
-    void this.stop();
+  // failureDetail is the last error record's message, what the
+  // command line's own failure detail is.
+  private failureDetail(): string | undefined {
+    for (let i = this.lines.length - 1; i >= 0; i--) {
+      const r = parseRecord(this.lines[i]);
+      if (r && r.level === "error") {
+        return typeof r.msg === "string" ? r.msg : undefined;
+      }
+    }
+    return rawLines(this.lines).pop();
   }
 }
 
-// resolvePublishPath answers the launcher to spawn from the setting's
-// value: an absolute path as it is, a relative one joined to the
-// workspace folder (and checked), a bare name for spawn to find on
-// PATH; err says why it cannot be run.
-export type ResolvedPath = { path: string; err?: undefined } | { err: string; path?: undefined };
-
-export function resolvePublishPath(workspace: vscode.WorkspaceFolder, value: string): ResolvedPath {
-  const bare = !value.includes("/") && !value.includes("\\") && !value.includes(path.sep);
-  if (bare) {
-    return { path: value }; // spawn resolves it on PATH
-  }
-  const p = path.isAbsolute(value) ? value : path.join(workspace.uri.fsPath, value);
-  if (!fs.existsSync(p)) {
-    return { err: `the publish path does not exist: ${p} (sysml-preview.publishPath)` };
-  }
-  return { path: p };
-}
-
-// resolvePort answers a concrete port for -serve: the setting's own
-// when it is positive, else one the kernel just found free (a bind on
-// port 0; the small window until the server listens is accepted, as
-// the plan has it).
+// resolvePort answers a concrete port for the preview server: the
+// setting's own when it is positive, else one the kernel just found
+// free (a bind on port 0).
 export function resolvePort(port: number): Promise<number> {
   if (Number.isInteger(port) && port > 0) {
     return Promise.resolve(port);
@@ -253,35 +417,17 @@ export function resolvePort(port: number): Promise<number> {
   });
 }
 
-// killTree ends a run's process tree: the group it leads on POSIX, the
-// tree Windows finds by id.
-function killTree(pid: number): void {
-  try {
-    if (process.platform === "win32") {
-      cp.exec(`taskkill /PID ${pid} /T /F`);
-    } else {
-      process.kill(-pid, "SIGTERM");
-    }
-  } catch {
-    // already gone
-  }
-}
-
-// grace gives a killed tree StopGrace to be gone.
-function grace(child: cp.ChildProcess): Promise<void> {
+// serviceAnswers is whether the address answers any HTTP request —
+// a preflight the manager runs before the engine boots, with plain
+// http so a dead address fails as a message, not a crash.
+function serviceAnswers(api: string): Promise<boolean> {
   return new Promise((resolve) => {
-    const done = () => resolve();
-    child.once("close", done);
-    setTimeout(() => {
-      if (child.pid) {
-        try {
-          process.kill(-child.pid, "SIGKILL");
-        } catch {
-          // already gone
-        }
-      }
-      done();
-    }, StopGrace);
+    const req = http.get(`http://${api}/`, (res) => {
+      res.resume();
+      res.once("end", () => resolve(true));
+    });
+    req.setTimeout(5000, () => req.destroy(new Error("timeout")));
+    req.once("error", () => resolve(false));
   });
 }
 
