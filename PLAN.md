@@ -74,12 +74,18 @@ Phases:
    `file`/`line` from the same `Sources` machinery that locates macro
    warnings (MC-19), present only when the body was found. Tested over
    the real stack (`site_test`).
-1. **Scaffold** — `editors/vscode/`, TypeScript + esbuild; the commands
-   and settings above.
-2. **Pipeline manager** — spawn `bin/sysml-publish … -serve PORT
-   -log-format json` as a process tree; kill the tree on stop (the
-   sysml-grpc grandchild must die); status-bar state; NDJSON log
-   records → typed events.
+1. **Scaffold** *(done, December 2026)* — `editors/vscode/`, TypeScript
+   + esbuild (`npm run build`, `npm run typecheck`); the four commands
+   and the three settings above; lazy activation
+   (`workspaceContains`, `onCommand`).
+2. **Pipeline manager** *(done, December 2026)* — `src/pipeline.ts`
+   spawns `bin/sysml-publish … -serve PORT -log-format json` (a port the
+   manager binds to find, so CLI-11's port-0 refusal stays); stop kills
+   the process tree (detached group on POSIX, `taskkill /T` on
+   Windows), so the `-api local` service dies with the run; status-bar
+   state (starting → serving → failed); NDJSON records → typed events
+   (`onState`, `onPublished` on `site published`/`site republished`,
+   `onRecords` for diagnostics).
 3. **Preview panel + sync** — webview with `retainContextWhenHidden`;
    active editor → manifest → point the iframe at that page (page-level
    sync in v1; caret-level scroll needs a site-side hook, deferred).

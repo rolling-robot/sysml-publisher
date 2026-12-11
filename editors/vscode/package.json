@@ -1,0 +1,78 @@
+{
+  "name": "sysml-preview",
+  "displayName": "SysML Preview",
+  "description": "Live preview of the sysml-publish site of a SysML v2 model",
+  "version": "0.1.0",
+  "license": "MIT",
+  "publisher": "sysml-publisher",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/rolling-robot/sysml-publisher"
+  },
+  "engines": {
+    "vscode": "^1.100.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "main": "./dist/extension.js",
+  "activationEvents": [
+    "workspaceContains:sysml-publish.toml",
+    "workspaceContains:bin/sysml-publish"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "sysml-preview.previewSite",
+        "title": "Preview Site",
+        "category": "SysML"
+      },
+      {
+        "command": "sysml-preview.stopPreview",
+        "title": "Stop Preview",
+        "category": "SysML"
+      },
+      {
+        "command": "sysml-preview.restartPreview",
+        "title": "Restart Preview",
+        "category": "SysML"
+      },
+      {
+        "command": "sysml-preview.revealCurrentPage",
+        "title": "Reveal Current Page",
+        "category": "SysML"
+      }
+    ],
+    "configuration": {
+      "title": "SysML Preview",
+      "properties": {
+        "sysml-preview.publishPath": {
+          "type": "string",
+          "default": "bin/sysml-publish",
+          "description": "The sysml-publish launcher to run: relative to the workspace folder, or absolute; a bare name is found on PATH."
+        },
+        "sysml-preview.api": {
+          "type": "string",
+          "default": "local",
+          "description": "The -api value: the address of a sysml-grpc service, or local to let each run start and stop its own."
+        },
+        "sysml-preview.port": {
+          "type": "number",
+          "default": 0,
+          "description": "Port the preview server listens on; 0 picks a free port automatically."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "node esbuild.mjs",
+    "watch": "node esbuild.mjs --watch",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^26.0.0",
+    "@types/vscode": "1.100.0",
+    "esbuild": "^0.28.2",
+    "typescript": "~5.9.0"
+  }
+}
