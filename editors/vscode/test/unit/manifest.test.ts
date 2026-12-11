@@ -1,7 +1,7 @@
 // The manifest resolver (src/manifest.ts) in plain node: the site
-// manifest (PT-7) and the page it names for a document — the sync
-// layer's rules, checked against a manifest the way the tool writes
-// them (the site_test fixture's shape).
+// manifest (PT-7, the sync side EX-2 reads) and the page it names for
+// a document — the sync layer's rules, checked against a manifest the
+// way the tool writes them (the site_test fixture's shape).
 import * as assert from "node:assert";
 import * as fs from "fs";
 import * as os from "os";

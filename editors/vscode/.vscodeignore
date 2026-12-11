@@ -1,0 +1,20 @@
+# What the .vsix carries: dist/, README.md, LICENSE, package.json.
+# The sources, tests and everything the development needs stay out.
+src/
+test/
+test-workspace/
+out/
+out-test/
+.vscode-test/
+.vscode/
+node_modules/
+esbuild.mjs
+esbuild.test.mjs
+tsconfig.json
+.vscode-test.mjs
+package-lock.json
+test-results.json
+sysml-publish.toml
+model/
+site/
+.gitignore

@@ -1,10 +1,10 @@
-// The extension over the real stack (the Servicetest rule): the
-// pipeline manager spawns the repo's launcher against this workspace's
-// small model (test-workspace/model), the extension hosts it, and the
-// tests drive it by command — publish and serve, then stop, which must
-// take the whole process tree down (the run's own -api local
-// sysml-grpc with it, CLI-9), and a broken model must land in the
-// Problems panel while the published site stays (CLI-11).
+// The extension over the real stack (EX-1, EX-3; the Servicetest
+// rule): the pipeline manager spawns the repo's launcher against this
+// workspace's small model (test-workspace/model), the extension hosts
+// it, and the tests drive it by command — publish and serve, then
+// stop, which must take the whole process tree down (the run's own
+// -api local sysml-grpc with it, CLI-9), and a broken model must land
+// in the Problems panel while the published site stays (CLI-11).
 //
 // Nothing to run the model with — no sysml-grpc on PATH and no
 // OpenSysML checkout beside the repo — and the suite skips, naming the

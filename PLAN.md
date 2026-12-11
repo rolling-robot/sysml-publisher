@@ -121,8 +121,11 @@ Phases:
    flag names did not normalize to their underscore keys), and the
    JSON formatter double-inspected string keywords, so every string
    keyword's value carried literal quote marks.
-6. **Docs & packaging** — README section, AGENTS.md, requirements.org;
-   local `.vsix` only.
+6. **Docs & packaging** *(done, December 2026)* — README section, the
+   extension's own README, AGENTS.md §3/§5.6, requirements EX-1..4,
+   and `npm run package` (vsce, `--no-dependencies`; the `.vscodeignore`
+   keeps the sources and tests out) — a local `.vsix` only, no
+   marketplace (EX-4).
 
 Known constraints: users need Ruby 3.4 + `bundle install` (or the
 Docker image) unless the WASM route below is pursued; diagnostic

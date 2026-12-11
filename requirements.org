@@ -288,6 +288,39 @@
 - ER-4 :: If the model has no documented elements, the tool shall warn and
   exit with status 0, writing only the landing page.
 
+* Editor preview
+- EX-1 :: The extension (editors/vscode) shall run the pipeline it
+  previews: it spawns the launcher named by its =publishPath= with
+  =-serve= on a port it picks (binding port 0 to find a free one, so the
+  CLI's own refusal of port 0 (CLI-11) stays), =-api= from its setting,
+  and =-log-format json=. Stopping the preview shall end the run's
+  whole process tree, the run's own service (=-api local=, CLI-9)
+  with it, and shall leave the published site on disk. The extension
+  shows the run's state, and a run that exits badly names why.
+- EX-2 :: The preview shall be shown in a panel whose content is an
+  iframe on the address the run serves (CLI-11), so the site's own
+  relative links, scripts and figures work in it as on any server. The
+  panel shall follow the active editor: the document of the editor,
+  and the caret line within it, resolve through the site manifest
+  (PT-7) to the page whose representation covers them — the greatest
+  representation line at or before the caret in the same file, first
+  in tree order among pages sharing a location; a document no page
+  shows leaves the panel alone. After every =site published= or =site
+  republished= record the panel shall show the site as it now is
+  (PT-7: the host re-reads the manifest, never caches).
+- EX-3 :: The run's log records shall become diagnostics on the model
+  documents: =model error= as errors, =model warning= and macro
+  warnings as warnings, each at the file and line the record names
+  (the macro warning's =location=, the service's =file:line:col=
+  diagnostic text), resolved against the workspace. A successful
+  publish shall replace the shown warnings with its own; a failed
+  republish shall keep the last good publish's warnings and add the
+  failed attempt's model errors — the rule the published site itself
+  follows (CLI-11). A warning that names no place (MC-19) shall be
+  left off.
+- EX-4 :: The extension shall be packaged as a local =.vsix= for now,
+  not published to any marketplace.
+
 * After MVP
 - AM-1 :: (First step after the MVP.) The =doc= text of an element shall
   appear on a page only where an AsciiDoc macro in one of the page's

@@ -703,6 +703,15 @@ docker run --rm -p 8080:8080 -v "$PWD/model:/model:ro" -v "$PWD/site:/site" \
   sysml-publisher -api local -model /model -out /site -serve 8080
 ```
 
+## Editor preview (VS Code)
+
+[editors/vscode/](editors/vscode/) holds a VS Code extension around this
+pipeline: it runs the preview for you, opens the site beside the editor in a
+panel, follows the active editor's document and its caret through the site
+manifest (`site.json`, PT-7), and puts the model's errors and warnings into
+the Problems panel. Its commands, settings, tests and packaging are
+documented in [editors/vscode/README.md](editors/vscode/README.md).
+
 
 ## Errors and warnings
 

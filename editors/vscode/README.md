@@ -34,6 +34,13 @@ Settings:
 Build: `npm install && npm run build` (esbuild bundles `src/extension.ts`
 into `dist/extension.js`); `npm run typecheck` type-checks.
 
+Packaging: `npm run package` builds and writes `sysml-preview-<version>.vsix`
+in this folder — a local install (`Extensions: Install from VSIX…`) is the
+way to use it; nothing is published to any marketplace (EX-4). The
+`.vscodeignore` keeps the sources, the tests and the development
+machinery out of the package: it carries `dist/`, the README, the
+licence and the manifest.
+
 Tests: `npm test` — unit tests in plain node (`npm run test:unit`: the
 log parser, the manifest resolver), and integration over the real stack
 (`npm run test:integration`: `@vscode/test-cli` opens the committed

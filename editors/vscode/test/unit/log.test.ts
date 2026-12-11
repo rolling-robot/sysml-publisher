@@ -1,6 +1,8 @@
 // The log record parser (src/log.ts) in plain node: every message the
-// sysml-publish CLI reports is one NDJSON record (CLI-6); the lines
-// that are not records are the raw usage errors.
+// sysml-publish CLI reports is one NDJSON record (CLI-6, whose JSON
+// records the extension parses — the string keyword values are the
+// values themselves, the raw_value fix); the lines that are not
+// records are the raw usage errors.
 import * as assert from "node:assert";
 import { parseRecord, rawLines } from "../../src/log";
 
