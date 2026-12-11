@@ -158,7 +158,7 @@ module SysmlPublisher
         u = base_url.delete_suffix("/")
         unless dir.empty?
           dir.split("/").each do |seg|
-            u += "/" + Tree.escape_segment(seg)
+            u += "/" + Tree::Tree.escape_segment(seg)
           end
         end
         "#{u}/"

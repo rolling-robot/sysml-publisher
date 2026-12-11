@@ -48,6 +48,29 @@ module SysmlPublisher
       quiet_cli(["-api", Servicetest.api, "-model", @dir, "-out", @out] + argv)
     end
 
+    # render_fixture renders a testdata fixture's site in memory, the Go
+    # suite's renderSite: tree, then Render.tree + Site.layout.
+    def render_fixture(name, options: Site::Options.empty, views: nil)
+      m = load_fixture(name)
+      t = Tree.build(model: m)
+      Site.render(tree: t, views:, options:)
+    end
+
+    def load_fixture(name)
+      dir = File.join(FIXTURES, name)
+      skip("the fixture #{name} is not there") unless Dir.exist?(dir)
+      m = ModelFolder.new(dir:, api: Servicetest.api).load
+      Minitest.after_run { m.close } rescue m.close
+      m
+    end
+
+    def assert_contains(s, file, *frags, absent: [])
+      text = s.files[file]
+      flunk("no file #{file}; have #{s.files.keys.grep(/index\.html\z/).sort.inspect}") unless text
+      frags.each { |f| assert_includes text, f, file }
+      absent.each { |f| refute_includes text, f, file }
+    end
+
     def test_the_site_is_a_page_tree_with_assets_and_marker
       assert_equal CLI::ExitOK, publish
       files = Dir.glob(File.join(@out, "**", "*"), File::FNM_DOTMATCH)
@@ -106,6 +129,170 @@ module SysmlPublisher
       assert_match(/nothing written/, log)
       refute File.exist?(File.join(@out, "index.html"))
       File.delete(File.join(@dir, "bad.sysml"))
+    end
+
+    # PG-8, PG-9, PG-10, PG-6: a documented page's title is the document
+    # title of the first representation that has one; pages without one
+    # are untitled-N numbered among their siblings; a title a sibling
+    # already has gets -N; the title-giving representation does not
+    # repeat it in its body while the later ones keep theirs; an empty
+    # ancestor page keeps the element's name. The title is used for the
+    # heading, the tab and the sidebar.
+    def test_the_page_titles
+      s = render_fixture("titles")
+      cases = [
+        ["T/titled", "Element: titled", "Element: titled"],
+        ["T/plain1", "untitled-1", "untitled-1"],
+        ["T/plain2", "untitled-2", "untitled-2"],
+        ["T/dupA", "Same", "Same"],
+        ["T/dupB", "Same-2", "Same-2"],
+        # the first representation has no title; the second gives it
+        ["T/two", "Second", "Second"],
+        # inherited: the title is resolved on the usage's page
+        ["T/u", "Element: u", "Element: u"],
+        # the heading keeps inline markup; the tab and sidebar do not
+        ["T/markup", "A <strong>bold</strong> &lt;thing&gt;", "A bold &lt;thing&gt;"]
+      ]
+      cases.each do |(dir, h1, tab)|
+        assert_contains(s, "#{dir}/index.html",
+                        "<h1>#{h1}</h1>", "<title>#{tab} — #{Site::LandingTitle}</title>")
+        assert_contains(s, "index.html", ">#{tab}</a>")
+      end
+      # titles after the one that names the page stay in their bodies
+      # (PG-10): the title-giving representation shows no title of its
+      # own, a later one keeps its document title.
+      two = s.files["T/two/index.html"].split('<section class="rep">')
+      assert_equal 4, two.length, "the page has three representations"
+      refute_includes two[2], "<h1>", "the title-giving representation repeats its title"
+      assert_includes two[2], "Second body."
+      assert_includes two[3], "<h1>Third</h1>"
+      # the empty package page keeps the element name (PG-6)
+      assert_contains(s, "T/index.html", "<h1>T</h1>")
+    end
+
+    # PG-8, PG-9: a representation body's AsciiDoc header is the page's
+    # title — the title resolved on the usage's page when the
+    # representation is inherited (the // notes in the fixture state the
+    # expectations).
+    def test_rep_headers_are_the_page_titles
+      m = load_fixture("repheader")
+      t = Tree.build(model: m)
+      res = Render.tree(t, Render::Options.defaults)
+      cases = [
+        ["H::Parts::Wheel", "Round wheel, &lt; 4 kg"],
+        ["H::Parts::w", "Round wheel, &lt; 4 kg-2"], # a sibling with the same title (PG-9)
+        ["H::Parts::Cap", "A cap"],
+        ["H::Parts::Bolt", "untitled-1"], # no header: the untitled name (PG-8)
+        ["H::Iface::Box::p", "The port"],
+        ["H::Iface::i1", "The main interface"]
+      ]
+      cases.each do |(qualified_name, want)|
+        n = t.pages.find { |n| n.qualified_name == qualified_name }
+        flunk("no page for #{qualified_name}") unless n
+        assert_equal want, res.pages[n].title.text, qualified_name
+      end
+    end
+
+    # CFG-5: canonical joins the base URL and a page's folder, escaping
+    # its segments as the pages' links do; no base URL, no canonical.
+    def test_canonical
+      cases = [
+        ["https://example.com", "", "https://example.com/"],
+        ["https://example.com/", "", "https://example.com/"],
+        ["https://example.com/docs", "Model/pd", "https://example.com/docs/Model/pd/"],
+        ["https://example.com/docs/", "Model/pd", "https://example.com/docs/Model/pd/"],
+        ["https://example.com", "A/b c", "https://example.com/A/b%20c/"]
+      ]
+      cases.each do |(base, dir, want)|
+        assert_equal want, Site::Layout.canonical(base, dir)
+      end
+      assert_equal "", Site::Layout.canonical("", "A")
+    end
+
+    # CFG-4, CFG-5: the site's title is the landing page's heading and
+    # every tab's suffix; the base URL puts a canonical link on every
+    # page, and links between pages stay relative.
+    def test_options_title_and_canonical
+      options = Site::Options.new(title: "Model docs", base_url: "https://example.com/docs/")
+      s = render_fixture("smoke", options:)
+      assert_contains(s, "index.html",
+                      "<h1>Model docs</h1>",
+                      '<a class="home" href="index.html" aria-current="page">Model docs</a>',
+                      '<link rel="canonical" href="https://example.com/docs/">')
+      assert_contains(s, "Model/aaaa/index.html",
+                      "<title>Element: aaaa — Model docs</title>",
+                      '<link rel="canonical" href="https://example.com/docs/Model/aaaa/">')
+      # links between pages stay relative (PT-1, CFG-5)
+      assert_includes s.files["Model/aaaa/index.html"], 'href="../index.html"'
+      # without a base URL no page carries a canonical link
+      s = render_fixture("smoke")
+      s.files.each_key do |file|
+        next unless file.end_with?("index.html")
+
+        refute_includes s.files[file], "canonical", file
+      end
+    end
+
+    # SB-2, SB-3, SB-6: the sidebar shows the whole tree, every element
+    # linking to its page; the current page is marked; a branch is a
+    # details whose summary carries the link, open on the current page's
+    # path by default and closed elsewhere; a leaf is a plain link.
+    def test_the_sidebar_branches
+      s = render_fixture("smoke")
+      assert_contains(s, "Model/aaaa/index.html",
+                      # the branch the page is on is open
+                      %(<details data-branch="Model" open><summary><a href="../index.html">Model</a>),
+                      # the current page's link is marked
+                      %(<li><a href="index.html" aria-current="page">Element: aaaa</a>))
+      assert_contains(s, "Model/index.html",
+                      %(<details data-branch="Model" open><summary><a href="index.html" aria-current="page">Model</a>))
+      # the landing page: the branch is there, closed
+      assert_contains(s, "index.html", '<details data-branch="Model"><summary>')
+      # a leaf is no branch of its own
+      refute_includes s.files["Model/aaaa/index.html"], 'data-branch="Model/aaaa"'
+    end
+
+    # SB-7, SB-8: the sidebar shows a page's Publisher icon before its
+    # title — the ligature name in the font the model named, with its
+    # colour, or the fallback glyph — and the icon fonts, with their
+    # licences, go with the site only when a page shows an icon in them.
+    def test_the_sidebar_icons
+      s = render_fixture("icons")
+      assert_contains(s, "Icons/Wheel/index.html",
+                      # the current page's own icon, with its colour
+                      '<a href="index.html" aria-current="page"><span class="icon icon-font" aria-hidden="true" style="color: #0f62fe">settings</span>Wheels</a>',
+                      # an inherited one, on a page that does not own the annotation
+                      '<a href="../front/index.html"><span class="icon icon-font" aria-hidden="true" style="color: #0f62fe">settings</span>Wheels-2</a>',
+                      # a name another icon font has, in that family
+                      '<a href="../custom/index.html"><span class="icon icon-font" aria-hidden="true" style="font-family: Font Awesome 6 Free">fa-house</span>Wheels',
+                      # the fallback glyph, in no icon font
+                      '<a href="../broken/index.html"><span class="icon icon-fallback" aria-hidden="true">💩</span>Wheels',
+                      # a Material Symbols name, in the font the site ships for it (SB-8)
+                      '<a href="../Building/index.html"><span class="icon icon-symbols" aria-hidden="true" style="color: #0f62fe">brick</span>Buildings',
+                      # a page with no Publisher has no icon before its title
+                      '<a href="../index.html">Icons</a>')
+      # the icon fonts go with a site that shows an icon, with their licences
+      assert s.files["assets/material-icons.woff2"], "the icons font is missing"
+      assert s.files["assets/material-icons.LICENSE"], "the icons licence is missing"
+      assert s.files["assets/material-symbols.woff2"], "the symbols font is missing"
+      assert s.files["assets/material-symbols.LICENSE"], "the symbols licence is missing"
+      # a site with only Material Icons icons carries that font and not
+      # the Symbols one
+      legacy = render_fixture("icons-legacy")
+      assert legacy.files["assets/material-icons.woff2"], "a site with Material Icons icons carries no icons font"
+      refute legacy.files["assets/material-symbols.woff2"], "a site without a symbols icon carries the symbols font"
+    end
+
+    # MC-25: a page whose representation shows a figure loads the site's
+    # mermaid.min.js, which draws it; pages without a figure, and the
+    # landing page, load nothing, and the site carries the asset only
+    # when a figure needs it.
+    def test_mermaid_loads_on_figure_pages
+      s = render_fixture("figs")
+      assert s.files["assets/mermaid.min.js"], "the site carries no mermaid.min.js though a page shows a figure"
+      assert_contains(s, "F/vehicle/index.html", '<script src="../../assets/mermaid.min.js" defer></script>')
+      refute_includes s.files["index.html"], "mermaid.min.js", "the landing page loads mermaid"
+      refute_includes s.files["F/index.html"], "mermaid.min.js", "a page without a figure loads mermaid"
     end
   end
 end
