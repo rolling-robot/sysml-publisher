@@ -534,7 +534,9 @@ fixtures into temp folders.
 - **Logging (CLI-6)**: every message is a structured record on stderr
   (`log.rb`): text without timestamps by default, JSON with
   `-log-format json`; `-v` enables debug records with a `duration` for
-  each stage and each page. Model errors are logged one record each
+  each stage and each page. The record shape, field vocabulary and its
+  known gaps are §10's observability review. Model errors are logged one
+  record each
   (`msg="model error" diagnostic=...`). Every error is logged exactly
   once, in `run`; the packages raise, never log.
 - **Views (MC-21, CLI-8)**: `publish` gives `Site.render` a
@@ -858,6 +860,81 @@ not a unit.
    (the `&quot;` form, the registry reset, the Logger quirk). Keep the
    pins in `Gemfile.lock` honest: bump deliberately, run the suite.
 
+### Observability review (December 2026)
+
+**What a run emits.** One channel, stderr: every message is one
+structured record — `level`, `msg`, keyword pairs (slog's record shape,
+`log.rb`). The CLI writes text by default (no timestamps: a person
+watching the run does not need them) or JSON with a UTC `time`
+(`-log-format json`; `-v` adds the DEBUG records, each stage and page
+with its `duration`). A package never logs an error — it raises, and
+`run` logs it exactly once: a model error is one `model error` record
+per diagnostic (ER-2), a failing macro is a `MacroWarning` line in the
+site's warnings, a usage error is one raw line (it goes out before the
+logger exists, and it is for the person, not for tooling). Asciidoctor's
+own messages arrive as records at their severity (`CLI-6`),
+`msg="asciidoc: …"`, with `element` and, when the message carries a
+line, `location`. The run's outcome itself is the exit code (0/1/2/130)
+and what was or was not written.
+
+**Field vocabulary.** The keywords a record may carry are a small, flat
+set; new records join it, never fork it:
+
+| field | meaning |
+|---|---|
+| `element` | the page's qualified (or positional) name |
+| `address` | the SysML service's address |
+| `duration` | a stage's or page's wall time, as `"123.45ms"` |
+| `files`, `pages`, `elements`, `queries`, `element_reads`, `cache_hits`, `warnings` | counts |
+| `diagnostic` | the service's diagnostic text |
+| `path`, `landing` | a written file |
+| `location` | `file:line` a message is about |
+
+**Conventions.** Severity: ERROR means the run failed; WARN is data the
+user should see (the warnings); INFO is the run's progress (one record
+per written page and one for the site); DEBUG is measurement. One record
+per error. A `duration` is a string, the one form for text and JSON.
+
+**Gaps.**
+
+1. **The read layer is unobserved.** Rendering cost is round trips
+   (weakness 3), but nothing counts or times them after the tree stage:
+   the read counters (`queries`, `element_reads`, `cache_hits`) sit in
+   the DEBUG `page tree built` record and cover `Tree.build` only — the
+   macros' reads, evaluations and view renderings are invisible.
+2. **Slow reads have no record.** A read that takes long is never
+   surfaced with the element or property it was about; a slow service
+   slows the run proportionally and the log cannot say where.
+3. **The service is unversioned in the log.** The capability preflight
+   (ER-1) checks six capabilities but records none: an OpenSysML upgrade
+   can change pages silently (weakness 1), and the log is where that
+   would first show.
+4. **Warnings are logged as one opaque string.** The CLI logs each of
+   the site's warnings as `msg="<file>:<line>: <page>: <macro>:
+   <message>"`: a JSON consumer cannot group by macro or page, and the
+   fields are already there in the `MacroWarning`.
+5. **JSON durations are strings** (`"123.45ms"`); a consumer that wants
+   to aggregate them parses. A numeric `duration_ms` would fork the
+   vocabulary — keep the string until a consumer actually needs it.
+
+**Observability recommendations** (cheapest first):
+
+1. End-of-run read totals: carry `queries`, `element_reads` and
+   `cache_hits` on the final `site published` record (the model's
+   `stats` already counts them), so `-v` answers "was this run bound by
+   the network" without touching the read layer.
+2. A service record: after the preflight, DEBUG `service ready` with
+   `address` and the capabilities found — and the service's version when
+   it answers one — so the log pins what served the run.
+3. Warnings as structured records: `msg` the message, with `page`,
+   `macro` and `location` as keywords (the text form reads the same as
+   today's line).
+4. Slow-read records: `Client` logs, at DEBUG, any read over a threshold
+   (100 ms say) with the property names and the element, so a slow run
+   can be attributed.
+5. Leave the rest as it is: usage errors as raw lines, `duration` as a
+   string, the flat field vocabulary.
+
 ### Recommendations (in priority order)
 
 1. **Close the test gaps of §8**, cheapest first: the cancellation and
@@ -872,6 +949,9 @@ not a unit.
 4. **Make `write` atomic**: render into a sibling temp folder, then swap.
 5. **Tag the OpenSysML assumptions**: keep §13 updated; report new
    upstream issues there as they are met.
+6. **Close the observability gaps** (the review above), cheapest first:
+   the read totals on `site published`, then the service record, then
+   warnings as structured records.
 
 ## 11. Open decisions
 
