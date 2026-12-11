@@ -13,6 +13,8 @@ gem "google-protobuf", "4.32.1"
 # so the gem set is what the code requires, wherever it runs.
 gem "base64"
 gem "logger"
+# The live preview's HTTP server (CLI-11): not in Ruby 3.4's bundled set.
+gem "webrick"
 
 group :development, :test do
   gem "grpc-tools", "~> 1.86" # regenerates lib/sysml_publisher/grpc from OpenSysML's sysml.proto

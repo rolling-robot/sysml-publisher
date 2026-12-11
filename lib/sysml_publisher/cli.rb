@@ -60,9 +60,24 @@ module SysmlPublisher
         api = address
       end
 
-      code = publish(settings[:model], api, settings[:out], opts[:dot],
-                     Site::Options.new(title: settings[:title], base_url: settings[:base_url]),
-                     settings[:macros])
+      # Live preview or a one-shot publish. -serve publishes through the
+      # same stages, serves what was written, and republishes on change
+      # (CLI-11); its first publish failing fails the run like any
+      # publish run does.
+      # The preview serves at a port of its own (CLI-11): pages carry
+      # canonical links pointing there, when the config file set no base
+      # URL (CFG-5) — a one-shot publish leaves them off, as CFG-5 has it.
+      base_url = settings[:base_url]
+      base_url = "http://localhost:#{opts[:serve]}/" if opts[:serve] && base_url.empty?
+      site_opts = Site::Options.new(title: settings[:title], base_url:)
+      if opts[:serve]
+        Serve.new(publish: -> { publish(settings[:model], api, settings[:out], opts[:dot],
+                                        site_opts, settings[:macros]) },
+                  model_dir: settings[:model], out_dir: settings[:out],
+                  port: opts[:serve], logger: @logger).run
+      else
+        publish(settings[:model], api, settings[:out], opts[:dot], site_opts, settings[:macros])
+      end
       ExitOK
     rescue Interrupt
       # Ctrl-C or SIGTERM cancels the run; nothing is written (CLI-7).
@@ -97,7 +112,8 @@ module SysmlPublisher
     # given" from its value. -h prints the usage and is no error.
     def parse(argv)
       opts = { api: "", model: "./model", out: "./site", config: nil,
-               verbose: false, log_format: "text", dot: "dot", macros: [] }
+               verbose: false, log_format: "text", dot: "dot", macros: [],
+               serve: nil }
       given = {}
       value_flags = {
         api: ->(v) { opts[:api] = v; given[:api] = true },
@@ -106,7 +122,8 @@ module SysmlPublisher
         config: ->(v) { opts[:config] = v; given[:config] = true },
         log_format: ->(v) { opts[:log_format] = v; given[:log_format] = true },
         dot: ->(v) { opts[:dot] = v; given[:dot] = true },
-        macros: ->(v) { opts[:macros] << v; given[:macros] = true }
+        macros: ->(v) { opts[:macros] << v; given[:macros] = true },
+        serve: ->(v) { opts[:serve] = serve_port(v); given[:serve] = true }
       }
       i = 0
       while i < argv.length
@@ -137,16 +154,27 @@ module SysmlPublisher
       [opts, given]
     end
 
+    # serve_port reads the -serve flag's port: an integer between 1 and
+    # 65535, or a usage error (CLI-11). 0 is refused: the flag names the
+    # port the preview is reached on, not one the kernel may choose.
+    def serve_port(v)
+      p = Integer(v, exception: false)
+      return p if p && p.between?(1, 65_535)
+
+      raise UsageError, "-serve needs a port between 1 and 65535, not #{v.inspect} (CLI-11)"
+    end
+
     # usage is the -h text and the flag list.
     def usage
       <<~USAGE
-        Usage: sysml-publish -api ADDR [-config FILE] [-model DIR] [-out DIR] [-v] [-log-format text|json] [-dot CMD] [-macros FILE]...
+        Usage: sysml-publish -api ADDR [-config FILE] [-model DIR] [-out DIR] [-serve PORT] [-v] [-log-format text|json] [-dot CMD] [-macros FILE]...
 
         Builds a static HTML page tree from the AsciiDoc textual representations of a SysML v2 model, parsed by a sysml-grpc service.
 
           -api ADDR    address of the SysML v2 service (sysml-grpc) that parses the model and answers the reads (CLI-9); for example localhost:50051, or local to start one for this run and stop it after
           -model DIR   folder holding the SysML model files (*.sysml, *.kerml), searched recursively
           -out DIR     folder to write the pages to; replaced on every run
+          -serve PORT  live preview (CLI-11): publish once, serve the site folder on PORT with a small HTTP server, and republish whenever the model's files change; a republish that fails keeps the published site; the server stops on Ctrl-C
           -config FILE configuration file (TOML); #{Config::DefaultConfigFile} in the working directory when unset (CFG-1)
           -macros FILE a Ruby file of macros of your own (CLI-10), evaluated with the macros' registry as its context; may be given several times, each file loading after the one before
           -v           also log debug records: the duration of every stage and page

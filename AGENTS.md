@@ -82,6 +82,8 @@ lib/sysml_publisher/
   render.rb                 convert representations per page with Asciidoctor, titles,
                             Asciidoctor's messages as log records, warning locations
   site.rb                   lay a render result out as HTML files (page.html.erb), write
+  serve.rb                  the live preview: publish once, serve the site folder on a
+                            port (WEBrick), republish when the model changes (CLI-11)
   views.rb                  render views for sysml-view through the Service
   service.rb                starts a local sysml-grpc (the CLI's -api local; the tests)
   macros.rb                 requires every macro; the sysml-* macro names as constants
@@ -555,6 +557,19 @@ fixtures into temp folders.
   is rendered in process in the renderer named; a missing program is no
   usage error, and only a `dot` view's `sysml-view` macro fails without
   `dot` (a table and the other renderers need no program).
+- **Live preview (CLI-11)**: `-serve PORT` publishes once through the
+  same pipeline, serves the site folder on PORT with WEBrick, and
+  republishes whenever the watcher sees a model file change — the walk
+  ModelFolder reads (CLI-2), snapshot by mtime and size, polled every
+  two seconds, so no inotify. A failed republish keeps the published
+  site and warns (MC-19's spirit); only a first publish that fails fails
+  the run. With no `baseURL` in the config, the pages' canonical links
+  default to `http://localhost:PORT/` — the preview being served (CFG-5's
+  link, a file-set baseURL still wins). While the server runs it owns
+  INT and TERM: stopping it is a
+  normal stop (exit 0, the site published), not an interrupted run
+  (CLI-7's 130); a Ctrl-C that lands during a publish still raises
+  Interrupt. WEBrick is a Gemfile gem, not in Ruby 3.4's bundled set.
 - **Cancellation (CLI-7)**: the CLI traps `INT` and `TERM` (restoring the
   default in an `ensure`), raising out of the run; an interrupted run
   writes nothing and exits 130.

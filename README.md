@@ -636,7 +636,7 @@ A commented example to copy is [`docs/sysml-publish.toml`](docs/sysml-publish.to
 ## Command line
 
 ```
-sysml-publish -api ADDR [-config FILE] [-model DIR] [-out DIR] [-v] [-log-format text|json] [-dot CMD] [-macros FILE]
+sysml-publish -api ADDR [-config FILE] [-model DIR] [-out DIR] [-serve PORT] [-v] [-log-format text|json] [-dot CMD] [-macros FILE]
 ```
 
 | Flag | Default | Meaning |
@@ -646,6 +646,7 @@ sysml-publish -api ADDR [-config FILE] [-model DIR] [-out DIR] [-v] [-log-format
 | `-macros FILE` | none | a Ruby file of [macros of your own](#using-the-macros-in-another-ruby-program), evaluated once per run with the macros' registry as its context (CLI-10); may be given several times, each file loading after the one before; each file must exist, and an error in one fails the run |
 | `-model DIR` | `./model` | folder with the model; every `*.sysml` and `*.kerml` file in it, searched recursively, is read as one model, so references across files work; hidden files and folders (`.git`, editor lock files) are skipped |
 | `-out DIR` | `./site` | folder to write the site to; replaced on every run |
+| `-serve PORT` | none | [live preview](#live-preview): publish once, serve the site folder on PORT with a small HTTP server (WEBrick), and republish whenever a model file changes; a republish that fails keeps the published site and logs why; with no `baseURL` in the config, the pages' canonical links point at `http://localhost:PORT/`; the server stops on Ctrl-C or SIGTERM, and the run then ends 0 with the site published |
 | `-v` | off | also report how long each stage and each page took |
 | `-log-format` | `text` | `text` for people, `json` for one JSON object per line, for CI and log tools |
 | `-dot CMD` | `dot` from `PATH` | Graphviz's `dot` command, which lays out a `sysml-view` whose renderer is `dot` (the default); the other renderers, and a table view, need no program |
@@ -664,10 +665,39 @@ Exit status:
 
 | Status | Meaning |
 |---|---|
-| 0 | the site was written (possibly with warnings) |
+| 0 | the site was written (possibly with warnings); in live preview, also the server stopped well |
 | 1 | the run failed; nothing was written |
 | 2 | wrong command-line usage, a problem in the config file (an unknown key, a `baseURL` that is not an absolute URL, a missing `-config` file) |
-| 130 | interrupted with Ctrl-C or SIGTERM; nothing was written |
+| 130 | interrupted with Ctrl-C or SIGTERM; nothing was written. In live preview the server owns the signals: stopping it is a normal stop (exit 0); only a Ctrl-C that lands during a publish is an interrupted run |
+
+## Live preview
+
+`-serve PORT` publishes the site once, then serves the site folder on that
+port with a small HTTP server (WEBrick), while a watcher republishes the
+site whenever a model file changes — the same `*.sysml`/`*.kerml` walk a
+publish reads, polled every two seconds, so no inotify is needed. It is
+how a model is written with the pages in view:
+
+```
+bin/sysml-publish -api local -serve 8080        # ./model -> ./site, then http://localhost:8080/
+```
+
+A model that stops parsing keeps the last good site: the failed
+republish is logged as a warning (the model's errors among them), the
+server keeps serving what was published, and fixing the model
+republishes for real. Only the first publish can fail the run — before
+anything is served. The pages' canonical links point at the preview
+itself (`http://localhost:PORT/`) when the configuration file sets no
+`baseURL`; a `baseURL` in the file wins (CFG-5). Ctrl-C stops the
+server and the run ends 0 with the
+site published (CLI-11); in the Docker image the same flag previews a
+mounted model in a mounted site folder:
+
+```
+docker run --rm -p 8080:8080 -v "$PWD/model:/model:ro" -v "$PWD/site:/site" \
+  sysml-publisher -api local -model /model -out /site -serve 8080
+```
+
 
 ## Errors and warnings
 

@@ -83,6 +83,28 @@ module SysmlPublisher
       assert_empty settings[:macros]
     end
 
+    def test_serve_port_must_be_an_integer_between_1_and_65535
+      # CLI-11: the port names the port the preview is reached on; not a
+      # number, or out of range (0 lets the kernel choose — the flag does
+      # not), is a usage error.
+      ["http", "", "80.5"].each do |bad|
+        code, log = cli_log(["-api", "x", "-serve", bad])
+        assert_equal CLI::ExitUsage, code
+        assert_match(/-serve needs a port between 1 and 65535/, log)
+      end
+      ["0", "65536", "-1"].each do |bad|
+        code, _log = cli_log(["-api", "x", "-serve", bad])
+        assert_equal CLI::ExitUsage, code
+      end
+      # a well-formed one parses as the port, given or not
+      opts, given = CLI.new.send(:parse, ["-serve", "8080"])
+      assert_equal 8080, opts[:serve]
+      assert given[:serve]
+      opts, given = CLI.new.send(:parse, [])
+      assert_nil opts[:serve]
+      refute given[:serve]
+    end
+
     def test_text_log_record_has_no_timestamp
       l = Log.new(StringIO.new, level: Logger::INFO, formatter: CLI::Formatters::Text)
       l.info("model loaded", files: 2)

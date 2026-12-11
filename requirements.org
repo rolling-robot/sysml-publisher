@@ -89,6 +89,20 @@
   =require= further files of their own. Each file shall exist; a missing
   one shall be a usage error (exit 2). An error a file raises while it is
   evaluated shall fail the run (exit 1), naming the file and the error.
+- CLI-11 :: The user may preview the site live: =-serve PORT= shall
+  publish once, serve the site folder on =PORT= with a local HTTP
+  server, and republish whenever a model file changes (the same walk
+  the model folder read reads, CLI-2). A republish that fails shall
+  keep the published site and log the failure as a warning; the run
+  shall not fail because of it, and the server shall keep serving. A
+  publish that fails before anything is served shall fail the run
+  (nothing is written, ER-2). A port outside 1..65535 shall be a usage
+  error. When the configuration file sets no =baseURL= (CFG-5), the
+  preview shall give every page =http://localhost:PORT/= as its base
+  URL, so the pages' canonical links point at the preview being served.
+  While the server runs, Ctrl-C or SIGTERM shall stop it and the
+  run shall end well with the site published; a Ctrl-C that lands
+  during a publish shall still be an interrupted run (CLI-7).
 
 * Configuration
 - CFG-1 :: The tool shall read an optional configuration file in TOML
