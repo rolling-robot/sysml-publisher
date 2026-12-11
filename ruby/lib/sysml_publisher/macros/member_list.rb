@@ -108,7 +108,7 @@ module SysmlPublisher
         begin
           r = e.names.resolve(target, n, nil)
           return r.id
-        rescue UnknownNameError
+        rescue Names::UnknownNameError
           kind, ok = e.kinds.lookup(target)
           if ok
             raise Error, "the model has no element named #{target.inspect}; #{target} is an element kind; #{kind_hint.call(kind)}"

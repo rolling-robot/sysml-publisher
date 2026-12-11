@@ -22,7 +22,7 @@ module SysmlPublisher
 
         r = names.resolve(qn, Element.new(id: "", qualified_name: ""), nil)
         r.id
-      rescue UnknownNameError
+      rescue Names::UnknownNameError
         ""
       end
 

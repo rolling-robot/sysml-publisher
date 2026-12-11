@@ -61,7 +61,11 @@ module SysmlPublisher
         attrs.each do |a|
           name = names.name(a.id)
           text, no_value, warning = ["", true, ""]
-          if name != Model::UnnamedName
+          if name == Model::UnnamedName
+            # An unnamed attribute cannot be evaluated by name; its value
+            # is absent, shown as (no value) (MC-34).
+            text = Values::NoValue
+          else
             # The subject by element id, which the service reads when it is
             # no qualified name (§13, 6) — no name to construct or resolve.
             begin

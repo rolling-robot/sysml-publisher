@@ -25,7 +25,7 @@ module SysmlPublisher
             raise Error, "no metadata def named; write sysml-metadata-table::<metadata def>[]"
           end
           @names.resolve(target, n, ->(r) { r.metaclass == "MetadataDefinition" })
-        rescue UnknownNameError
+        rescue Names::UnknownNameError
           raise Error, "the model has no metadata def #{target.inspect}"
         end
 

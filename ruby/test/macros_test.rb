@@ -57,6 +57,14 @@ module SysmlPublisher
             attribute mass = 12.5;
           }
         }
+
+        // Two elements named x: a plain target x is ambiguous (MC-15).
+        package A {
+          part x;
+        }
+        package B {
+          part x;
+        }
       SYSML
 
       def setup
@@ -130,6 +138,28 @@ module SysmlPublisher
         assert_match(/the model has no element named "noSuchThing"/, warnings[0].message)
         assert_includes html, 'class="sysml-failed"'
         assert_includes html, Macros.escape(warnings[0].message)
+      end
+
+      # MC-15: a plain name several elements have is ambiguous — the
+      # failure says which, and to use a qualified name (MC-19).
+      def test_an_ambiguous_plain_name_fails
+        html, warnings = render("sysml-name:x[]", wheel_id)
+        assert_equal 1, warnings.length
+        assert_equal "sysml-name:x[]", warnings[0].macro
+        assert_match(/"x" names several elements \(A::x, B::x\); use a qualified name/,
+                     warnings[0].message)
+        assert_includes html, 'class="sysml-failed"'
+      end
+
+      # MC-12: a kind name is no target — the failure says what to write
+      # instead (MC-19).
+      def test_member_list_kind_name_is_no_target
+        html, warnings = render("sysml-member-list::partUsage[]", wheel_id)
+        assert_equal 1, warnings.length
+        assert_equal "sysml-member-list::partUsage[]", warnings[0].macro
+        assert_match(/partUsage is an element kind; to select the members of a kind, write filter="@SysML::PartUsage"/,
+                     warnings[0].message)
+        assert_includes html, 'class="sysml-failed"'
       end
 
       def test_doc_inserts_the_docs_and_their_macros_run
