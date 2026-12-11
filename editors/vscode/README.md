@@ -4,11 +4,22 @@ A VS Code extension that previews the [sysml-publish](../../README.md) site
 of a SysML v2 model beside the editor, and reports the model's errors and
 warnings in the Problems panel.
 
-In development — the phases are in [PLAN.md](../../PLAN.md). This first
-phase runs the pipeline: `SysML: Preview Site` publishes the workspace's
+In development — the phases are in [PLAN.md](../../PLAN.md). The
+pipeline is running: `SysML: Preview Site` publishes the workspace's
 model and serves the site on a port it picks (the live preview,
-`-serve PORT`), `SysML: Stop Preview` and `SysML: Restart Preview` manage
-the run, and the status bar shows its state.
+`-serve PORT`), `SysML: Stop Preview` and `SysML: Restart Preview`
+manage the run, and the status bar shows its state.
+
+The preview panel opens beside the editor once the site is served: the
+page of the active editor's document, following the caret through the
+site manifest (`site.json`, PT-7) — a file that documents several
+elements changes page as the caret moves among them; a republish
+re-syncs. `SysML: Reveal Current Page` points the panel at the active
+document's page (or starts the preview first). The model's errors and
+warnings land in the Problems panel: a successful publish shows that
+publish's own warnings; a failed republish adds its model errors
+beside the last good publish's warnings, since the published site
+stays.
 
 Settings:
 

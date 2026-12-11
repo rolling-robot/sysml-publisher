@@ -86,12 +86,26 @@ Phases:
    state (starting → serving → failed); NDJSON records → typed events
    (`onState`, `onPublished` on `site published`/`site republished`,
    `onRecords` for diagnostics).
-3. **Preview panel + sync** — webview with `retainContextWhenHidden`;
-   active editor → manifest → point the iframe at that page (page-level
-   sync in v1; caret-level scroll needs a site-side hook, deferred).
-4. **Diagnostics** — model errors and macro warnings mapped onto the
-   `.sysml` documents; stale diagnostics kept while a failed republish
-   keeps the old site.
+3. **Preview panel + sync** *(done, December 2026)* — webview with
+   `retainContextWhenHidden`; an iframe on the served URL (as Live
+   Preview does — the site's relative links and scripts work inside
+   it); sync = the active editor's document + caret resolved through
+   the manifest (`resolvePage`: the greatest representation line at or
+   before the caret in the same file, first in tree order among
+   equals — several pages share a location when they show one
+   inherited representation); the panel re-syncs after each `site
+   published`/`site republished` (a cache-busting reload). Caret-level
+   scroll inside a page needs a site-side hook, deferred.
+4. **Diagnostics** *(done, December 2026)* — `src/diagnostics.ts`
+   maps the run's records onto the model documents: `model error`
+   (error) and `model warning`/macro warnings (warnings) at their
+   `file:line` (`location` for macro warnings, the service's
+   `file:line:col:` text for diagnostics), resolved against the
+   workspace. A successful publish replaces the shown warnings with
+   its own; a failed republish adds its model errors and keeps the
+   last good publish's warnings — the same rule the site follows (the
+   published site stays). A warning with no location (MC-19's
+   unlocatable macro) is left off: no document to put it on.
 5. **Tests** — pure unit tests for the log parser and manifest resolver;
    `@vscode/test-cli` integration over the real stack, skip-with-reason
    when no Ruby/bundle/service (the `Servicetest.api` convention).
