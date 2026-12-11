@@ -19,7 +19,7 @@ module SysmlPublisher
     # load_uav loads the user's multi-file UAV model (model/ in the repo
     # root), which the Go suite's smoke tests also run; no testdata copy.
     def load_uav
-      dir = File.expand_path("../../model", __dir__)
+      dir = File.expand_path("../model", __dir__)
       m = ModelFolder.new(dir:, api: Servicetest.api).load
       Minitest.after_run { m.close } rescue m.close
       m

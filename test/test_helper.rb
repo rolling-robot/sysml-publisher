@@ -15,7 +15,7 @@ require "stringio"
 module Minitest
   class Test
     # fixtures is the models' folder, shared with the Go suite (§8).
-    FIXTURES = File.expand_path("../../testdata", __dir__)
+    FIXTURES = File.expand_path("../testdata", __dir__)
 
     # MapPages is a Pages over a Hash of id to site path: the tests' map,
     # the Go tests' map-as-Pages. A path is the page's folder, "" for the

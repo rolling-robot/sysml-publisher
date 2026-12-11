@@ -1,7 +1,3 @@
-# Build output
-/bin/
-/sysml-publish
-
 # Generated site (sysml-publish's default -out)
 /site/
 
@@ -11,7 +7,7 @@
 # Editor backups
 *~
 
-# Local Go workspace: builds against local checkouts of the dependencies
-# (see AGENTS.md); not part of the published module.
-/go.work
-/go.work.sum
+# Bundler installs gems in the repo (bundle config set --local path
+# vendor/bundle), so both folders stay local.
+/.bundle/
+/vendor/

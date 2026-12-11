@@ -74,11 +74,11 @@ module SysmlPublisher
       d = ENV["OPENSYSML_DIR"]
       return d unless d.nil? || d.empty?
 
-      # This file sits in ruby/lib/sysml_publisher; the project root is
-      # three up, and OpenSysML sits beside it.
-      repo = File.expand_path("../..", __dir__) # ruby/
-      project = File.expand_path("..", repo)    # the project root
-      File.join(File.dirname(project), "sysmlv2", "OpenSysML")
+      # This file sits in lib/sysml_publisher; the repo root is two
+      # up, and OpenSysML sits beside the repo.
+      repo = File.expand_path("../..", __dir__)  # the repo root
+      project = File.dirname(repo)               # the project root
+      File.join(project, "sysmlv2", "OpenSysML")
     end
 
     def cache_dir
