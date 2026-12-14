@@ -141,7 +141,11 @@ export class PipelineManager implements vscode.Disposable {
     // Connect needs no more before the model's first read.
     if (!(await serviceAnswers(this.api))) {
       await this.retireService(service);
-      this.fail(`the SysML service the extension started at ${this.api} answers nothing: its log said it was starting, but nothing serves the address`);
+      const tail = service.logTail();
+      this.fail(
+        `the SysML service the extension started at ${this.api} answers nothing` +
+        (tail ? `: ${tail}` : ": nothing serves the address"),
+      );
       return;
     }
     let port: number;
@@ -340,12 +344,14 @@ export class PipelineManager implements vscode.Disposable {
     // The service is reached again before every republish, with plain
     // http (the preflight's reason): the extension's own service that
     // died between publishes fails the attempt as a report, not a
-    // crash.
+    // crash — with the service's last words beside it (EX-8).
     if (n > 1 && !(await serviceAnswers(this.api))) {
+      const tail = this.service?.logTail() ?? "";
       this.line(JSON.stringify({
         level: "warn", time: new Date().toISOString().replace(/\.\d+Z$/, "Z"),
         msg: "republishing failed; the published site stays (CLI-11)",
-        error: `the SysML service at ${this.api} answers nothing: restart the preview to start it again`,
+        error: `the SysML service at ${this.api} answers nothing` +
+          (tail ? `: ${tail}` : "; restart the preview to start it again"),
       }));
       return false;
     }

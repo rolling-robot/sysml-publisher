@@ -393,7 +393,9 @@
   =binary=, =duration=), =service stopped= (=duration= served), and
   =preview failed= (=error=) for the extension's own failures — a
   publish failure the driver already logged staying one record
-  (CLI-6's one-record rule).
+  (CLI-6's one-record rule). A service that dies after its start shall
+  explain itself: the preflight that finds the address unanswered
+  carries the service's own last words beside the report.
 
 * After MVP
 - AM-1 :: (First step after the MVP.) The =doc= text of an element shall

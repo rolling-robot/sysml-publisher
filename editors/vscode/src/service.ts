@@ -20,6 +20,11 @@ export interface SysmlService {
   // binary is the resolved path the service was started from, for
   // messages.
   readonly binary: string;
+  // logTail is the service's stderr so far, one line — what the
+  // service last said. A service that dies after a successful start
+  // explains itself through it: the preflight that finds the address
+  // unanswered attaches it to the failure record (EX-8).
+  logTail(): string;
   stop(): Promise<void>;
 }
 
@@ -67,9 +72,11 @@ export async function startService(setting: string): Promise<SysmlService> {
     }
   });
   const address = await firstLine(child, () => stderrTail(stderrChunks));
+  const tail = (): string => stderrTail(stderrChunks);
   return {
     address,
     binary,
+    logTail: tail,
     stop: () => stopProcess(child),
   };
 }

@@ -622,7 +622,9 @@ What is worth knowing to change it:
   message), serves the site folder (`src/serve.ts`), boots the VM, and
   publishes. The extension's own acts join the records through the
   same shape (`emit`: `service started`/`service stopped`, `preview
-  failed`; EX-8): a consumer of the stream sees the service boundary.
+  failed`; EX-8): a consumer of the stream sees the service boundary,
+  and a service that died between publishes is reported with its own
+  last words (the tail `SysmlService.logTail` keeps).
   The model watcher polls every 2 s — the same mtime+size
   snapshot rules the CLI's watcher runs — and republishes; the CLI-11
   rules live in the Ruby driver (`ruby/pipeline.rb`), which also keeps
