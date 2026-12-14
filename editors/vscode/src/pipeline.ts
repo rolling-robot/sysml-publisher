@@ -62,6 +62,7 @@ export class PipelineManager implements vscode.Disposable {
   private attempts = 0;
   private api = "";
   private service?: SysmlService;
+  private serviceStartedAt = 0;
   private readonly modelDirDefault: string;
   private readonly macrosDirDefault: string;
 
@@ -110,6 +111,7 @@ export class PipelineManager implements vscode.Disposable {
     // setting's binary, stopped with the preview. It runs with
     // kernel-chosen ports and reports the address on its stdout.
     let service: SysmlService;
+    const serviceStarted = Date.now();
     try {
       service = await startService(grpcSetting);
     } catch (e) {
@@ -117,11 +119,20 @@ export class PipelineManager implements vscode.Disposable {
       return;
     }
     if (gen !== this.generation) {
-      await service.stop();
+      await this.retireService(service);
       return;
     }
     this.service = service;
     this.api = service.address;
+    this.serviceStartedAt = serviceStarted;
+    // The service is the extension's own (EX-5); its start joins the
+    // record stream (EX-8) — which binary, which address, how long it
+    // took to report.
+    this.emit("info", "service started", {
+      address: service.address,
+      binary: service.binary,
+      duration: `${Date.now() - serviceStarted}ms`,
+    });
     // The service is reached before anything boots, with plain http:
     // the extension host's global fetch ends the host on a refused
     // connection (Electron's proxy handling), and a dead service would
@@ -129,8 +140,7 @@ export class PipelineManager implements vscode.Disposable {
     // 404 a GET of / carries — means something serves the address;
     // Connect needs no more before the model's first read.
     if (!(await serviceAnswers(this.api))) {
-      await service.stop();
-      this.service = undefined;
+      await this.retireService(service);
       this.fail(`the SysML service the extension started at ${this.api} answers nothing: its log said it was starting, but nothing serves the address`);
       return;
     }
@@ -154,7 +164,7 @@ export class PipelineManager implements vscode.Disposable {
       server = await startServer(siteDir, port);
       if (gen !== this.generation) {
         await server.close();
-        await service.stop();
+        await this.retireService(service);
         return;
       }
       this.server = server;
@@ -171,7 +181,7 @@ export class PipelineManager implements vscode.Disposable {
       });
       if (gen !== this.generation) {
         runtime.dispose();
-        await service.stop();
+        await this.retireService(service);
         return;
       }
       this.runtime = runtime;
@@ -181,8 +191,7 @@ export class PipelineManager implements vscode.Disposable {
       this.pumpTimer = setInterval(() => this.runtime?.pump((chunk) => this.chunk(chunk)), 250);
     } catch (e) {
       this.fail(`the engine failed to start: ${message(e)}`);
-      await service.stop();
-      this.service = undefined;
+      await this.retireService(service);
       return;
     }
 
@@ -194,7 +203,7 @@ export class PipelineManager implements vscode.Disposable {
       return;
     }
     if (!ok) {
-      this.fail(this.failureDetail() ?? "publishing failed; nothing was written");
+      this.fail(this.failureDetail() ?? "publishing failed; nothing was written", false);
       return;
     }
 
@@ -236,12 +245,24 @@ export class PipelineManager implements vscode.Disposable {
     this.runtime = undefined;
     const service = this.service;
     this.service = undefined;
-    if (service) {
-      await service.stop();
-    }
+    await this.retireService(service);
     this.address = undefined;
     this.api = "";
+    this.serviceStartedAt = 0;
     this.setState("stopped");
+  }
+
+  // retireService stops the service and reports the stop (EX-8): a
+  // service the extension started is answered by a `service stopped`
+  // record carrying how long it served, wherever it stops with the
+  // preview.
+  private async retireService(service?: SysmlService): Promise<void> {
+    if (!service) {
+      return;
+    }
+    const served = this.serviceStartedAt ? Date.now() - this.serviceStartedAt : 0;
+    await service.stop();
+    this.emit("info", "service stopped", { duration: `${served}ms` });
   }
 
   // restart stops the preview and starts a fresh one — the way the
@@ -263,9 +284,28 @@ export class PipelineManager implements vscode.Disposable {
     }
   }
 
-  private fail(detail: string): void {
+  private fail(detail: string, record = true): void {
+    // The extension's own failures join the record stream (EX-8) —
+    // except where the driver already logged the failure's record (a
+    // publish that returned false logged `publishing failed` or
+    // `republishing failed`): one record per error (CLI-6).
+    if (record) {
+      this.emit("error", "preview failed", { error: detail });
+    }
     this.setState("failed", detail);
     void vscode.window.showErrorMessage(`SysML Preview: ${detail}`);
+  }
+
+  // emit is one record of the extension's own, through the same path
+  // the engine's records take: the same NDJSON shape, the same
+  // listeners, the failure detail's lines among them (EX-8).
+  private emit(level: string, msg: string, keywords: Record<string, unknown>): void {
+    this.line(JSON.stringify({
+      level,
+      time: new Date().toISOString().replace(/\.\d+Z$/, "Z"),
+      msg,
+      ...keywords,
+    }));
   }
 
   // watchTick republishes when the watched files changed since the

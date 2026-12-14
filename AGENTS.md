@@ -620,7 +620,10 @@ What is worth knowing to change it:
   address, TERM then KILL on stop), preflights it with plain
   `node:http` (any HTTP answer counts; a dead address fails as a
   message), serves the site folder (`src/serve.ts`), boots the VM, and
-  publishes. The model watcher polls every 2 s — the same mtime+size
+  publishes. The extension's own acts join the records through the
+  same shape (`emit`: `service started`/`service stopped`, `preview
+  failed`; EX-8): a consumer of the stream sees the service boundary.
+  The model watcher polls every 2 s — the same mtime+size
   snapshot rules the CLI's watcher runs — and republishes; the CLI-11
   rules live in the Ruby driver (`ruby/pipeline.rb`), which also keeps
   the CLI-6 record vocabulary, so `src/log.ts`, the panel and the

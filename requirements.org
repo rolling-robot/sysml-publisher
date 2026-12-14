@@ -388,7 +388,12 @@
   preflight's =service ready=: its address, version and capabilities,
   ER-1), the model's slow reads, and each stage's and page's
   duration — while a nil logger would have dropped them, Asciidoctor's
-  own messages included.
+  own messages included. The extension's own acts shall join the same
+  stream through the same shape: =service started= (=address=,
+  =binary=, =duration=), =service stopped= (=duration= served), and
+  =preview failed= (=error=) for the extension's own failures — a
+  publish failure the driver already logged staying one record
+  (CLI-6's one-record rule).
 
 * After MVP
 - AM-1 :: (First step after the MVP.) The =doc= text of an element shall
