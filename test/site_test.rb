@@ -108,6 +108,22 @@ module SysmlPublisher
       assert_includes landing, %(<footer class="copyright">© 2026 Petr Mukhachev</footer>)
     end
 
+    # SB-9: the sidebar carries a hide button, and the page a show
+    # button the layout reveals when it is hidden — the script's
+    # class on the root the whole difference. The stylesheet's rules
+    # ship with the site, so the written asset carries them.
+    def test_the_sidebar_hides_and_shows_itself
+      publish
+      bike = File.read(File.join(@out, "S", "Bike", "index.html"))
+      assert_includes bike, %(<button class="sidebar-hide" aria-label="Hide the sidebar")
+      assert_includes bike, %(<button class="sidebar-show" aria-label="Show the sidebar")
+      css = File.read(File.join(@out, "assets", "layout.css"))
+      assert_includes css, ".sidebar-hidden .layout"
+      assert_includes css, ".sidebar-hidden .sidebar"
+      js = File.read(File.join(@out, "assets", "sidebar.js"))
+      assert_includes js, "sidebar-hidden"
+    end
+
     # PT-7: a successful publish writes site.json beside the marker: the
     # landing page, one entry per page in tree order, and the model
     # location of each page's first representation. front's page shows
