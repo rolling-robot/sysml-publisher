@@ -201,6 +201,12 @@ export class PipelineManager implements vscode.Disposable {
 
     // The first publish decides whether the preview serves at all
     // (CLI-11's rule: only the first publish can fail the run).
+    // The watcher's baseline is the state this publish reads, taken
+    // before it runs: a file that appears afterwards — during the
+    // publish or right after it — is a change the watcher reports,
+    // not one a later snapshot absorbs.
+    this.lastSnapshot = this.snapshotModel(workspace, modelDir);
+    this.snapshotPlugins(workspace, macrosDir, this.lastSnapshot);
     this.attempts = 1;
     const ok = await this.runPublish(1);
     if (gen !== this.generation) {
@@ -318,9 +324,16 @@ export class PipelineManager implements vscode.Disposable {
   private async watchTick(workspace: vscode.WorkspaceFolder, modelDir: string, macrosDir: string): Promise<void> {
     const snapshot = this.snapshotModel(workspace, modelDir);
     this.snapshotPlugins(workspace, macrosDir, snapshot);
-    if (this.sameSnapshot(snapshot)) {
+    const changed = this.changedFiles(snapshot);
+    if (changed.length === 0) {
       return;
     }
+    // The trigger is named (EX-8, DEBUG): what changed is what the
+    // republish was about, five paths and a count when more did.
+    this.emit("debug", "republish trigger", {
+      files: changed.length,
+      paths: changed.slice(0, 5),
+    });
     if (this.publishing) {
       this.pendingPublish = true;
       return;
@@ -452,18 +465,28 @@ export class PipelineManager implements vscode.Disposable {
 
   private lastSnapshot?: Map<string, number>;
 
-  private sameSnapshot(now: Map<string, number>): boolean {
+  // changedFiles is the watched files that differ from the last
+  // snapshot — the paths a republish trigger names (EX-8), bounded:
+  // five names and a count when more changed at once. A first tick has
+  // no last snapshot to differ from, and answers none.
+  private changedFiles(now: Map<string, number>): string[] {
     const last = this.lastSnapshot;
     this.lastSnapshot = now;
-    if (!last || last.size !== now.size) {
-      return false;
+    if (!last) {
+      return [];
     }
+    const changed: string[] = [];
     for (const [file, stamp] of now) {
       if (last.get(file) !== stamp) {
-        return false;
+        changed.push(file);
       }
     }
-    return true;
+    for (const file of last.keys()) {
+      if (!now.has(file)) {
+        changed.push(file);
+      }
+    }
+    return changed;
   }
 
   // chunk is the engine's stdout: NDJSON records one line each, in the

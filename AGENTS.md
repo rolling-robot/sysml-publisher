@@ -626,7 +626,10 @@ What is worth knowing to change it:
   and a service that died between publishes is reported with its own
   last words (the tail `SysmlService.logTail` keeps).
   The model watcher polls every 2 s — the same mtime+size
-  snapshot rules the CLI's watcher runs — and republishes; the CLI-11
+  snapshot rules the CLI's watcher runs, with the baseline taken
+  before the first publish (a file written during it is a change, not
+  an absorbed one) and the trigger named in a DEBUG `republish
+  trigger` record (EX-8) — and republishes; the CLI-11
   rules live in the Ruby driver (`ruby/pipeline.rb`), which also keeps
   the CLI-6 record vocabulary, so `src/log.ts`, the panel and the
   diagnostics are the same code for a spawned run's output and the
