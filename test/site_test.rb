@@ -94,6 +94,20 @@ module SysmlPublisher
       assert_includes bike, %(href="../Wheel/index.html")
     end
 
+    # PG-12: every page begins with its doctype — text before it (the
+    # template's old copyright lines) puts browsers in quirks mode —
+    # and carries the copyright notice as a footer the stylesheet
+    # fixes to the viewport's bottom right, semi-transparent.
+    def test_the_page_starts_with_its_doctype_and_carries_the_copyright
+      publish
+      bike = File.read(File.join(@out, "S", "Bike", "index.html"))
+      assert_equal "<!DOCTYPE html>", bike.lines.first.chomp
+      assert_includes bike, %(<footer class="copyright">© 2026 Petr Mukhachev</footer>)
+      landing = File.read(File.join(@out, "index.html"))
+      assert_equal "<!DOCTYPE html>", landing.lines.first.chomp
+      assert_includes landing, %(<footer class="copyright">© 2026 Petr Mukhachev</footer>)
+    end
+
     # PT-7: a successful publish writes site.json beside the marker: the
     # landing page, one entry per page in tree order, and the model
     # location of each page's first representation. front's page shows

@@ -110,6 +110,18 @@
   color: rgba(0, 0, 0, .85);
 }
 .sidebar .empty > a { color: rgba(0, 0, 0, .6); }
+/* The page's copyright (PG-12): fixed to the viewport's bottom right,
+   semi-transparent, small — present, never competing with the page.
+   pointer-events none: it never intercepts a click meant for what is
+   under it. */
+.copyright {
+  position: fixed;
+  bottom: .4rem;
+  right: .8rem;
+  opacity: .4;
+  font-size: .75rem;
+  pointer-events: none;
+}
 @media (max-width: 48rem) {
   .layout { grid-template-columns: minmax(0, 1fr); }
   .sidebar { position: static; max-height: none; border-right: 0; border-bottom: 1px solid #e7e7e9; padding-right: 0; }
