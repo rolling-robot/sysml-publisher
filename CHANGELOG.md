@@ -11,6 +11,10 @@
   `drawioPath` settings, the command line's `-dot` and `-drawio`. A
   dot that cannot run or fails fails its macro with the reason; a
   drawio that cannot run or fails is the source it is (MC-21).
+- A `Makefile` at the repository root: `vscode-build` bundles the
+  extension, `vscode-package` builds, assembles the Ruby side and
+  writes the `.vsix` — the npm scripts' two everyday entries, one
+  `make` away.
 
 ## 0.7.0 — 2026-12-15
 
