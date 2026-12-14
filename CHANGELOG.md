@@ -13,7 +13,9 @@
   drawio that cannot run or fails is the source it is (MC-21).
 - A `Makefile` at the repository root: `vscode-build` bundles the
   extension, `vscode-package` builds, assembles the Ruby side and
-  writes the `.vsix` — the npm scripts' two everyday entries, one
+  writes the `.vsix`; `test` runs the Ruby suite, `vscode-test` the
+  extension's (unit and integration), `vscode-test-unit` and
+  `vscode-test-integration` its halves — the everyday entries, one
   `make` away.
 
 ## 0.7.0 — 2026-12-15
