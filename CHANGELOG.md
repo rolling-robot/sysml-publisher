@@ -14,6 +14,14 @@
   `Registry#inline`/`Registry#block`. The tests are Minitest
   (`bundle exec rake test`), over the same fixtures, the real service and
   the real Asciidoctor.
+- OpenSysML is verified against the nightly of 2026-12-15 (`d46482e3e4`;
+  was `v0.13.0`). Two export changes came with it (AGENTS §13, 17 and
+  22): a `doc` in an `assume`/`require` constraint exports now, so
+  `sysml-assumptions` shows an unnamed assumption's docs alone and a
+  named one as `name: doc`; and a satisfy without a `by` answers the
+  Base library's `that` feature as its `satisfyingFeature`, which the
+  requirement macros treat as unwritten — the satisfy's owner stands
+  in, the reading the semantics intend.
 
 ### Added
 - A `renderer` attribute on `sysml-view` (MC-21) selects how a view is
@@ -55,11 +63,21 @@
   context element of a page whose view is not typed by `GridView`.
 
 ### Fixed
+- A macro or a paragraph written directly under a representation's
+  document title renders now (PG-11): Asciidoctor's header parse read
+  the line after a doctitle as the header's author metadata and
+  swallowed it, silently. The renderer separates the title from what
+  follows with the blank line the header needs, and the warnings'
+  model locations are kept (MC-19).
 - The site folder itself survives a run: `Site.Write` clears the folder's
   contents (stale pages included) but no longer removes the folder, which
   a run into a folder bind-mounted into a container needs — a mount point
   cannot be unlinked. The marker rule is unchanged, and the operator's
   permissions on the folder are kept.
+- Every page begins with its doctype (PG-12): the template's leading
+  copyright lines were emitted verbatim before `<!DOCTYPE html>`, which
+  put browsers in quirks mode. The copyright is a footer now, fixed to
+  the viewport's bottom right, semi-transparent.
 - `sysml-catalog` uses every `expose` statement of its view: the rows are
   the union of all the exposed trees, in statement order, each element
   once. A view with several exposes previously showed only the last one's
@@ -165,6 +183,33 @@
   for it.
 
 ### Added
+- A VS Code extension, `editors/vscode/`, previews the site beside the
+  editor: the publisher runs in process under WASM Ruby (the package
+  carries the engine, the gems and the tool's `lib` — no Ruby, gems or
+  launcher installed), the only external piece a sysml-grpc the
+  extension starts and stops with the preview (`sysmlGrpcPath`, EX-5).
+  The preview serves the site, follows the editor's document and caret
+  through the site manifest (EX-2), and reports the model's errors and
+  warnings in Problems (EX-3). The workspace's own Ruby macros load
+  from the `macrosDir` on every publish, watched like the model (EX-7),
+  and the model folder is the workspace itself by default. Settings
+  changes are a restart, the way a restarted run re-reads its config.
+- The run's records are observability (CLI-6, §10's review): the final
+  record carries the read layer's totals, a read, evaluation or query
+  over 100 ms is a DEBUG record with its duration, the capability
+  preflight reports the service's version and capabilities (`service
+  ready`, ER-1), macro warnings are records with their fields apart,
+  and Asciidoctor's own messages are records at their severity.
+- The `drawio` renderer of `sysml-view` draws its view as an image:
+  draw.io's export command (`-drawio CMD`, `drawio` from `PATH` when
+  omitted) turns the rendering into SVG, as Graphviz's `dot` does for
+  the default renderer. A machine without draw.io shows the rendering's
+  source, as it did — the listing is the rendering either way (MC-21,
+  CLI-8).
+- The sidebar hides and shows itself (SB-9): a button on it hides it, a
+  button at the page's left edge shows it again; the choice is
+  remembered across the site's pages, the width and the branches are
+  (SB-5, SB-6). A page whose script does not run keeps the sidebar.
 - The `rep` attribute of the list macros (MC-33): `sysml-member-list`,
   `sysml-iface-ends`, `sysml-ifaces`, `sysml-derived-from`, `sysml-derives`,
   `sysml-satisfied-by`, `sysml-satisfies` and `sysml-assumptions` take
