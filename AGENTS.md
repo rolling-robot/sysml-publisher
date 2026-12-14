@@ -629,7 +629,9 @@ What is worth knowing to change it:
   snapshot rules the CLI's watcher runs, with the baseline taken
   before the first publish (a file written during it is a change, not
   an absorbed one) and the trigger named in a DEBUG `republish
-  trigger` record (EX-8) — and republishes; the CLI-11
+  trigger` record (EX-8) — and republishes; the start's steps carry
+  their durations (`server started`, `engine booted`, DEBUG) and
+  `preview stopped` carries the session's totals (EX-8); the CLI-11
   rules live in the Ruby driver (`ruby/pipeline.rb`), which also keeps
   the CLI-6 record vocabulary, so `src/log.ts`, the panel and the
   diagnostics are the same code for a spawned run's output and the

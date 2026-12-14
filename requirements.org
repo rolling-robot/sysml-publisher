@@ -401,7 +401,10 @@
   anonymous. The watcher's baseline is the state the first publish
   reads, taken before it runs — a file that appears during or right
   after the first publish is a change the watcher reports, never one a
-  later snapshot absorbs.
+  later snapshot absorbs. The start's steps and the session are
+  measured: =server started= and =engine booted= carry their
+  =duration= (DEBUG), and =preview stopped= carries the session's
+  totals — publishes, failures, and how long the preview served.
 
 * After MVP
 - AM-1 :: (First step after the MVP.) The =doc= text of an element shall

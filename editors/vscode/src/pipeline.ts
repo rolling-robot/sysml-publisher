@@ -63,6 +63,8 @@ export class PipelineManager implements vscode.Disposable {
   private api = "";
   private service?: SysmlService;
   private serviceStartedAt = 0;
+  private publishes = 0;
+  private failedPublishes = 0;
   private readonly modelDirDefault: string;
   private readonly macrosDirDefault: string;
 
@@ -164,14 +166,19 @@ export class PipelineManager implements vscode.Disposable {
     this.lines = [];
     this.address = undefined;
     let server: Served;
+    const serverStarted = Date.now();
     try {
       server = await startServer(siteDir, port);
+      // The server's start joins the stream (EX-8, DEBUG): the start's
+      // steps are measured where they happen.
+      this.emit("debug", "server started", { duration: `${Date.now() - serverStarted}ms` });
       if (gen !== this.generation) {
         await server.close();
         await this.retireService(service);
         return;
       }
       this.server = server;
+      const engineStarted = Date.now();
       const runtime = await startRuby(this.extensionPath, {
         workspace: workspace.uri.fsPath,
         api: this.api,
@@ -189,6 +196,9 @@ export class PipelineManager implements vscode.Disposable {
         return;
       }
       this.runtime = runtime;
+      // The boot is the start's slowest step (the WASM instantiation):
+      // its duration joins the stream (EX-8, DEBUG).
+      this.emit("debug", "engine booted", { duration: `${Date.now() - engineStarted}ms` });
       // The driver's stdout lands in the runtime's records file; the
       // manager pumps it every WatchEveryMs (with the watcher) so the
       // records reach the listeners promptly without an events API.
@@ -256,9 +266,18 @@ export class PipelineManager implements vscode.Disposable {
     const service = this.service;
     this.service = undefined;
     await this.retireService(service);
+    // The session's totals join the stream (EX-8): a long preview's
+    // health is not left to counting records by hand.
+    this.emit("info", "preview stopped", {
+      publishes: this.publishes,
+      failures: this.failedPublishes,
+      duration: this.serviceStartedAt ? `${Date.now() - this.serviceStartedAt}ms` : "0ms",
+    });
     this.address = undefined;
     this.api = "";
     this.serviceStartedAt = 0;
+    this.publishes = 0;
+    this.failedPublishes = 0;
     this.setState("stopped");
   }
 
@@ -366,6 +385,7 @@ export class PipelineManager implements vscode.Disposable {
         error: `the SysML service at ${this.api} answers nothing` +
           (tail ? `: ${tail}` : "; restart the preview to start it again"),
       }));
+      this.failedPublishes++;
       return false;
     }
     if (this.publishing) {
@@ -376,8 +396,14 @@ export class PipelineManager implements vscode.Disposable {
     try {
       const ok = await runtime.publish(n);
       runtime.pump((chunk) => this.chunk(chunk)); // the records, promptly
+      if (ok) {
+        this.publishes++;
+      } else {
+        this.failedPublishes++;
+      }
       return ok;
     } catch (e) {
+      this.failedPublishes++;
       this.fail(`publishing failed: ${message(e)}`);
       return false;
     } finally {
