@@ -117,7 +117,6 @@ suite("SysML Preview over the real stack", () => {
     }
     const cfg = vscode.workspace.getConfiguration("sysml-preview", workspace().uri);
     await cfg.update("api", api, vscode.ConfigurationTarget.Workspace);
-    await cfg.update("modelDir", "model", vscode.ConfigurationTarget.Workspace);
     await cfg.update("port", port, vscode.ConfigurationTarget.Workspace);
   });
 
@@ -127,7 +126,6 @@ suite("SysML Preview over the real stack", () => {
     }
     const cfg = vscode.workspace.getConfiguration("sysml-preview", workspace().uri);
     await cfg.update("api", undefined, vscode.ConfigurationTarget.Workspace);
-    await cfg.update("modelDir", undefined, vscode.ConfigurationTarget.Workspace);
     await cfg.update("port", undefined, vscode.ConfigurationTarget.Workspace);
     if (serviceProc?.pid) {
       try {

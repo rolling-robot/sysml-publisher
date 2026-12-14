@@ -31,7 +31,8 @@ Settings:
   is parsed by, e.g. `localhost:50051` (required: the engine runs the
   publisher, not the service).
 - `sysml-preview.modelDir` — the model folder, relative to the
-  workspace (default `model`).
+  workspace (default `.`: the workspace folder itself, every `.sysml`
+  and `.kerml` file under it).
 - `sysml-preview.macrosDir` — the directory of Ruby macro plugins,
   relative to the workspace (default `macros`): every `.rb` file in it,
   recursively and sorted, is evaluated with the macros' registry as

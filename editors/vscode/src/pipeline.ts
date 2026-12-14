@@ -67,7 +67,7 @@ export class PipelineManager implements vscode.Disposable {
     // The extension's folder: the ruby assets (the wasm module, the
     // gems' Ruby sources, the tool's lib, the driver) live beside it.
     private readonly extensionPath: string,
-    modelDirDefault = "model",
+    modelDirDefault = ".",
     macrosDirDefault = "macros",
   ) {
     this.modelDirDefault = modelDirDefault;

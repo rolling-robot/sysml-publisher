@@ -610,7 +610,8 @@ machine; the sysml-grpc stays external, named by `sysml-preview.api`).
 What is worth knowing to change it:
 
 - **The pipeline** (`src/pipeline.ts`): `start` resolves the settings
-  (api, modelDir, macrosDir, port — port 0 means the kernel picks, so
+  (api, modelDir — the model folder, default the workspace folder
+  itself; macrosDir, port — port 0 means the kernel picks, so
   CLI-11's port-0 refusal stays), preflights the service with plain
   `node:http` (any HTTP answer counts; a dead address fails as a
   message), serves the site folder (`src/serve.ts`), boots the VM, and

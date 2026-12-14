@@ -53,8 +53,8 @@
         },
         "sysml-preview.modelDir": {
           "type": "string",
-          "default": "model",
-          "description": "The model folder, relative to the workspace folder; the sysml-publish.toml [source] dir when the file sets one is read by the command line tool, not here."
+          "default": ".",
+          "description": "The model folder, relative to the workspace folder; the default is the workspace folder itself, so every .sysml and .kerml file under it is the model. The sysml-publish.toml [source] dir when the file sets one is read by the command line tool, not here."
         },
         "sysml-preview.macrosDir": {
           "type": "string",

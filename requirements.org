@@ -355,7 +355,10 @@
   watched the walk the model folder is read by (sorted, hidden files
   and folders skipped): any change republishes; a failed republish
   keeps the published site and reports its model errors, and only the
-  first publish can fail the preview (CLI-11's rules).
+  first publish can fail the preview (CLI-11's rules). The model
+  folder is the =modelDir= setting's, relative to the workspace, and
+  its default is the workspace folder itself, so the workspace's every
+  =.sysml= and =.kerml= file is the model.
 - EX-7 :: The engine shall load the workspace's own macros: the
   directory the =macrosDir= setting names (default =macros=), every
   =.rb= file in it recursively, in sorted order, each evaluated with
