@@ -21,6 +21,7 @@ import * as vscode from "vscode";
 import { LogRecord, parseRecord, rawLines } from "./log";
 import { siteConfigFor } from "./manifest";
 import { startService, SysmlService } from "./service";
+import { startRendererBridge, RendererBridge } from "./rendererBridge";
 import { startServer, Served } from "./serve";
 import { startRuby, RubyRuntime } from "./wasm";
 
@@ -49,6 +50,7 @@ const WatchEveryMs = 2000;
 export class PipelineManager implements vscode.Disposable {
   private runtime?: RubyRuntime;
   private server?: Served;
+  private bridge?: RendererBridge;
   private watch?: NodeJS.Timeout;
   private pumpTimer?: NodeJS.Timeout;
   private state: State = "stopped";
@@ -162,6 +164,28 @@ export class PipelineManager implements vscode.Disposable {
     const siteConfig = siteConfigFor(workspace);
     const siteDir = path.join(workspace.uri.fsPath, siteConfig.dir);
 
+    // The renderer bridge (EX-10): the host's loopback server that runs
+    // the two program renders the engine cannot. Its address travels to
+    // the driver by ENV; the programs are the settings' (the CLI's
+    // -dot and -drawio). The start joins the stream (EX-8, DEBUG).
+    const bridgeStarted = Date.now();
+    let bridge: RendererBridge;
+    try {
+      bridge = await startRendererBridge(cfg.get<string>("dotPath") ?? "dot",
+                                         cfg.get<string>("drawioPath") ?? "drawio");
+      this.emit("debug", "renderer bridge", { address: bridge.address, duration: `${Date.now() - bridgeStarted}ms` });
+    } catch (e) {
+      this.fail(`the renderer bridge failed to start: ${message(e)}`);
+      await this.retireService(service);
+      return;
+    }
+    if (gen !== this.generation) {
+      await bridge.close();
+      await this.retireService(service);
+      return;
+    }
+    this.bridge = bridge;
+
     this.setState("starting");
     this.lines = [];
     this.address = undefined;
@@ -174,6 +198,7 @@ export class PipelineManager implements vscode.Disposable {
       this.emit("debug", "server started", { duration: `${Date.now() - serverStarted}ms` });
       if (gen !== this.generation) {
         await server.close();
+        await this.closeBridge(bridge);
         await this.retireService(service);
         return;
       }
@@ -189,9 +214,11 @@ export class PipelineManager implements vscode.Disposable {
         url: server.url,
         macrosDir,
         verbose: cfg.get<boolean>("verbose") ?? false,
+        bridge: bridge.address,
       });
       if (gen !== this.generation) {
         runtime.dispose();
+        await this.closeBridge(bridge);
         await this.retireService(service);
         return;
       }
@@ -205,6 +232,7 @@ export class PipelineManager implements vscode.Disposable {
       this.pumpTimer = setInterval(() => this.runtime?.pump((chunk) => this.chunk(chunk)), 250);
     } catch (e) {
       this.fail(`the engine failed to start: ${message(e)}`);
+      await this.closeBridge(bridge);
       await this.retireService(service);
       return;
     }
@@ -261,6 +289,7 @@ export class PipelineManager implements vscode.Disposable {
     if (server) {
       await server.close();
     }
+    await this.closeBridge();
     this.runtime?.dispose();
     this.runtime = undefined;
     const service = this.service;
@@ -281,12 +310,23 @@ export class PipelineManager implements vscode.Disposable {
     this.setState("stopped");
   }
 
+  // closeBridge closes the renderer bridge and forgets it (EX-10): the
+  // bridge's lifetime is the preview's, like the service's. The one a
+  // caller names wins over the field — an early bail-out closes the
+  // bridge before the field ever holds it.
+  private async closeBridge(bridge?: RendererBridge): Promise<void> {
+    const b = bridge ?? this.bridge;
+    this.bridge = undefined;
+    if (b) {
+      await b.close();
+    }
+  }
+
   // retireService stops the service and reports the stop (EX-8): a
   // service the extension started is answered by a `service stopped`
   // record carrying how long it served, wherever it stops with the
   // preview.
-  private async retireService(service?: SysmlService): Promise<void> {
-    if (!service) {
+  private async retireService(service?: SysmlService): Promise<void> {    if (!service) {
       return;
     }
     const served = this.serviceStartedAt ? Date.now() - this.serviceStartedAt : 0;

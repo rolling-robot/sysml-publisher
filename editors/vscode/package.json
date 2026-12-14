@@ -70,6 +70,16 @@
           "type": "boolean",
           "default": false,
           "description": "The engine's DEBUG records join the run's output (the command line's -v): which service served the run (its address, version and capabilities), slow model reads, and each stage's and page's duration."
+        },
+        "sysml-preview.dotPath": {
+          "type": "string",
+          "default": "dot",
+          "description": "Graphviz's dot command, which lays a dot rendering out as SVG: an absolute or workspace-relative path, or a name looked up on PATH. The renderer bridge (EX-10) runs it where the WASM engine cannot — the command line's -dot."
+        },
+        "sysml-preview.drawioPath": {
+          "type": "string",
+          "default": "drawio",
+          "description": "draw.io's export command, which draws a drawio rendering as SVG (-x -f svg over temp files, the desktop application's own write-out). A machine without draw.io shows the rendering's source, as the command line does. The renderer bridge (EX-10) runs it where the WASM engine cannot — the command line's -drawio."
         }
       }
     }
