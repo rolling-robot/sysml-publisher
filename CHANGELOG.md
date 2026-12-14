@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.7.0 — 2026-12-15
 
 ### Changed
 - The implementation is Ruby, at the repository root (was Go, in `cmd/`,
