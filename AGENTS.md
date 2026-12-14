@@ -27,9 +27,9 @@ that pull data from the model (names, docs, members, metadata tables,
 evaluated attribute values).
 
 ```
-bin/sysml-publish -api ADDR [-config FILE] [-model DIR] [-out DIR] [-v] [-log-format text|json] [-dot CMD]
+bin/sysml-publish -api ADDR [-config FILE] [-model DIR] [-out DIR] [-v] [-log-format text|json] [-dot CMD] [-drawio CMD]
 # -api is required: the address of a sysml-grpc service (CLI-9); defaults:
-# ./model, ./site, dot from PATH; config file sysml-publish.toml (CFG-1..CFG-7)
+# ./model, ./site, dot and drawio from PATH; config file sysml-publish.toml (CFG-1..CFG-7)
 ```
 
 ## 2. Building, running, testing
@@ -521,7 +521,7 @@ The macros, one file each in `macros/`:
 | `sysml-fig::[<element>][]` | block | a figure of the target as Mermaid (MC-25), drawn in the browser by the site's mermaid.js; an interface's ends' common ancestor as the frame, or a part with its owned ports and the connections they are on; links in labels' HTML; no target: the context element |
 | `sysml-metadata-table::<def>[]` | block | table per MetadataUsage; bound value, else def value, else "(no value)" |
 | `sysml-value-table::[<element>][filter=<expression>]` | block | table of the element's attributes, own first then inherited nearest-first; values evaluated with the element as subject, shown as `sysml-value` shows one; names link to their pages; no rows → line dropped |
-| `sysml-view::[<view>][renderer=<renderer>]` | block | the host renders the view by qualified name; `renderer` (`dot` default, `mermaid`, `plantuml`, `d2`, `drawio`, MC-21): `dot` → image block, `mermaid` → a `<pre class="mermaid">` pass, the others → source listing; a table view → table, `dot` only; no target: the context element, must be a view |
+| `sysml-view::[<view>][renderer=<renderer>]` | block | the host renders the view by qualified name; `renderer` (`dot` default, `mermaid`, `plantuml`, `d2`, `drawio`, MC-21): `dot` → image block, `drawio` → image block drawn by draw.io's export (`-drawio`), its source listing when the machine has none, `mermaid` → a `<pre class="mermaid">` pass, `plantuml` and `d2` → source listing; a table view → table, `dot` only; no target: the context element, must be a view |
 | `sysml-value:<feature>[]` | inline | target must be a feature reference, not an expression, or a metadata attribute reference; evaluated with the context element as subject; units formatted; composite → `[composite]` + warning |
 | `sysml-derived-from::[<element>][]` | block | ulist of the requirements the target derives from (derivation connections' source ends), linked; empty → line dropped; a non-requirement target fails (MC-28); `rep` (first positional, MC-33) |
 | `sysml-derives::[<element>][]` | block | ulist of the requirements derived from the target; empty → line dropped; a non-requirement target fails (MC-29); `rep` |
@@ -574,10 +574,13 @@ fixtures into temp folders.
   (`msg="model error" diagnostic=...`). Every error is logged exactly
   once, in `run`; the packages raise, never log.
 - **Views (MC-21, CLI-8)**: `publish` gives `Site.render` a
-  `Views::InProcess` with the loaded model and the `-dot` command. A view
-  is rendered in process in the renderer named; a missing program is no
-  usage error, and only a `dot` view's `sysml-view` macro fails without
-  `dot` (a table and the other renderers need no program).
+  `Views::InProcess` with the loaded model and the `-dot` and `-drawio`
+  commands. A view is rendered in process in the renderer named; a missing
+  program is no usage error, and only a `dot` view's `sysml-view` macro
+  fails without `dot` (a table and the other renderers need no program). A
+  `drawio` view is an image where draw.io's export runs (`-x -f svg` over
+  temp files, like the dot path's `dot -Tsvg`), its source listing where
+  the machine has none.
 - **Live preview (CLI-11)**: `-serve PORT` publishes once through the
   same pipeline, serves the site folder on PORT with WEBrick, and
   republishes whenever the watcher sees a model file change — the walk
@@ -842,8 +845,9 @@ since closed):
 **OpenSysML** (`client.rb` over the generated `grpc/` stubs, dialing
 sysml-grpc):
 
-- The tool pins OpenSysML `v0.13.0` behaviour (the first tagged release
-  carrying everything the tool needs) but has no library dependency on
+- The tool pins OpenSysML behaviour to a verified build — the nightly of
+  2026-12-15 (`d46482e3e4`) since then; earlier, `v0.13.0` — but has no
+  library dependency on
   it: the *service* is OpenSysML, and a user may run one built from any
   tree. The capability preflight (`model_folder`) catches a service
   missing what the client assumes; wire semantics beyond that
@@ -1138,10 +1142,12 @@ Problems met in OpenSysML while working on this tool: one entry each, with
 the version, what was seen, how to reproduce it, and the workaround used
 here. Add an entry whenever a new one is found; mark it **fixed in <version>**
 rather than deleting it, and drop the workaround once a newer OpenSysML tag
-carries the fix and the tool requires it. The tool pins OpenSysML `v0.13.0`
-(2026-12-09) behaviour — there is no library dependency on it: the *service*
+carries the fix and the tool requires it. The tool verified its reads
+against `v0.13.0` (2026-12-09) and, since 2026-12-15, against the nightly
+of that date (`d46482e3e4`, the nightly of 2026-12-13's tree 626 commits
+on) — there is no library dependency on it: the *service*
 is OpenSysML, and the tool's reads were verified against a service built
-from that tag. Entries marked "develop" were found against the develop tree
+from those builds. Entries marked "develop" were found against the develop tree
 the tag grew from. Every entry was re-checked against `v0.13.0` on
 2026-12-09; each says what that re-check found, and the workarounds still
 pass the tests.
@@ -1271,7 +1277,8 @@ pass the tests.
 17. **Docs of `assume`/`require` constraint members are not exported**
     (seen on the current checkout, 2026-12-03; re-checked against
     `533687675d` the same day and against v0.13.0 on 2026-12-09: unchanged
-    — `documentation`, `ownedComment` and `ownedMember` still all empty). A `doc` written in the body of
+    — `documentation`, `ownedComment` and `ownedMember` still all empty. **Fixed in the nightly of
+    2026-12-15** (`d46482e3e4`, 626 commits past `nightly-20261213`): a `doc` written in the body of
     `assume constraint … { doc /* … */ }` or `require constraint …` is
     nowhere readable: the all-elements `Query` lists no `Documentation`
     element owned by the constraint, `ElementProperties` answers
@@ -1281,9 +1288,10 @@ pass the tests.
     requirement's own `doc` all export theirs. The reflective layer supports
     the read (`deriveElementDocumentation`); the element form does not
     synthesize the `Documentation` elements. Workaround: none —
-    `sysml-assumptions` (MC-31) shows an assumption's name alone, and reads
-    `Model.Docs` per assumption, so the docs appear without a change here
-    once the export includes them.
+    `sysml-assumptions` (MC-31) reads `Model.Docs` per assumption and
+    shows `name: doc`, which now answers with the docs carried: the
+    fixture and test were updated to the new answers, the code is
+    unchanged.
 18. **Value expressions are owned members; untyped usages get their base
     type** (seen on the current checkout, 2026-12-03, ~500 commits past the
     pinned develop; re-checked v0.13.0: unchanged, both shapes as here).
@@ -1350,3 +1358,17 @@ pass the tests.
     default; `testdata/member-list/` pins the divergence. Workaround:
     none — an upstream ask is to let `Evaluate` evaluate a cast (or serve
     the filter evaluator's verdicts over the API).
+22. **A satisfy without a `by` answers the Base library's `that` feature as
+    its `satisfyingFeature`** (seen on the nightly of 2026-12-15,
+    `d46482e3e4`, 626 commits past `nightly-20261213`; v0.13.0 answered it
+    empty). `Query` of a `SatisfyRequirementUsage` written `satisfy req;`
+    — no `by`, asserting its subject — now answers
+    `satisfyingFeature = Base::things::that`, a standard-library feature
+    outside the model, where v0.13.0 answered it empty and the tool took
+    the satisfy's owner (MC-30: "the feature written in its by, else the
+    element that owns the satisfy"). Reproduce: `testdata/requirements/`,
+    `satisfy req;` in `part probe`. Workaround: the req index takes a
+    satisfying feature the model does not contain as unwritten and falls
+    back to the owner, the reading the semantics intend; the fixture and
+    tests pin it. An upstream ask: a synthesized satisfier should either
+    stay empty or name an element of the model.

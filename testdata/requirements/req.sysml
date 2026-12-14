@@ -11,9 +11,11 @@ package Model {
 	}
 
 	// The requirement the lists are shown of: a named and an unnamed
-	// assumption, a required constraint (not an assumption), a satisfy
-	// naming its satisfier, one asserting its owner, and a requirement
-	// derived from it.
+	// assumption (each shown as its docs read: the unnamed one's docs
+	// alone, the named one as `name: doc`; the export carries
+	// assume-constraint docs since the 2026-12-15 nightly), a required
+	// constraint (not an assumption), a satisfy naming its satisfier,
+	// one asserting its owner, and a requirement derived from it.
 	requirement <'R-1'> req {
 		rep language "adoc" /*= The requirement req
 
@@ -108,7 +110,10 @@ sysml-derives::Nothing[]
 	connection der3 : DerivationConnections::Derivation
 		connect 'x<y' to req2;
 
-	// Satisfies: one naming its satisfier, one asserting its owner.
+	// Satisfies: one naming its satisfier, one asserting its owner (a
+	// satisfy with no by answers the Base library's `that` feature as
+	// its satisfying feature, no element of the model, so the owner
+	// stands in; §13, 22).
 	// sysml-satisfies on a's page lists req with its documentation after
 	// the name (linked); doc=false, or the positional false, leaves the
 	// name alone; by probe, on any page, lists req as text when the page

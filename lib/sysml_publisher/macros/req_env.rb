@@ -28,9 +28,7 @@ module SysmlPublisher
 
       # assumption_text is one assumption constraint's text: its name, a
       # colon and the doc bodies, escaped plain text, when it has a name;
-      # the docs alone when it has none; "" when it has neither (MC-31;
-      # OpenSysML exports no docs of assume/require constraint members
-      # yet, AGENTS.md §13, 17).
+      # the docs alone when it has none; "" when it has neither (MC-31).
       def assumption_text(id)
         name = m.name(id)
         docs = m.docs(id)
@@ -57,7 +55,13 @@ module SysmlPublisher
           sat = Satisfy.new(qn: s.id, owner: "", satisfier: "")
           sf = s.properties["satisfyingFeature"]
           unless sf.nil? || sf.empty?
-            sat = Satisfy.new(qn: sat.qn, owner: "", satisfier: id_of(sf))
+            sid = id_of(sf)
+            # A satisfy with no by written answers the Base library's
+            # `that` feature as its satisfying feature (OpenSysML nightly
+            # 2026-12-15; §13, 22 — v0.13.0 answered it empty). A
+            # satisfier outside the model is no satisfier: the satisfy
+            # asserts its subject, the element that owns it.
+            sat = Satisfy.new(qn: sat.qn, owner: "", satisfier: sid) if m.contains?(sid)
           end
           if sat.satisfier.empty?
             # No by written: the satisfy asserts its subject, which is the

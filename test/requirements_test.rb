@@ -76,8 +76,11 @@ module SysmlPublisher
 
       def test_satisfied_by
         # Explicit and implicit subject: a names its satisfier, probe
-        # asserts its owner. The satisfying parts link to their pages
-        # (MC-18); probe has no page, so it shows as text.
+        # asserts its owner — a satisfy with no by answers the Base
+        # library's `that` feature as its satisfying feature (§13, 22),
+        # no element of the model, so the owner stands in. The
+        # satisfying parts link to their pages (MC-18); probe has no
+        # page, so it shows as text.
         html, = convert("sysml-satisfied-by::[]", "Model::req")
         assert_equal [%q{<a href="../a/index.html">a</a>}, "probe"],
                      items(html, "sysml-satisfied-by")
@@ -133,11 +136,13 @@ module SysmlPublisher
       end
 
       def test_assumptions
-        # The unnamed assumption has no readable documentation (AGENTS.md
-        # §13, 17), so it shows nothing; the required constraint is no
-        # assumption.
+        # The assumptions are named as their docs read: the unnamed one's
+        # docs alone (its name is empty), c2 as `name: doc` — the export
+        # carries assume-constraint docs now (§13, 17 fixed in the
+        # 2026-12-15 nightly). The required constraint is no assumption.
         html, = convert("sysml-assumptions::[]", "Model::req")
-        assert_equal ["c2"], items(html, "sysml-assumptions")
+        assert_equal ["constraint text", "c2: other constraint text"],
+                     items(html, "sysml-assumptions")
         # No assumptions drops the line.
         html, = convert("sysml-assumptions::[]", "Model::req2")
         assert_empty items(html, "sysml-assumptions")
