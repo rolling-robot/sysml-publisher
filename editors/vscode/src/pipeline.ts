@@ -167,6 +167,7 @@ export class PipelineManager implements vscode.Disposable {
         baseUrl: server.url,
         url: server.url,
         macrosDir,
+        verbose: cfg.get<boolean>("verbose") ?? false,
       });
       if (gen !== this.generation) {
         runtime.dispose();

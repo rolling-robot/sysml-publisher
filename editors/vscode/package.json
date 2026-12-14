@@ -65,6 +65,11 @@
           "type": "number",
           "default": 0,
           "description": "Port the preview server listens on; 0 picks a free port automatically."
+        },
+        "sysml-preview.verbose": {
+          "type": "boolean",
+          "default": false,
+          "description": "The engine's DEBUG records join the run's output (the command line's -v): which service served the run (its address, version and capabilities), slow model reads, and each stage's and page's duration."
         }
       }
     }

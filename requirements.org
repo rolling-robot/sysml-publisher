@@ -381,6 +381,14 @@
   published site and reports why (CLI-11). The macros run under WASM
   Ruby, so a file that needs native code fails as any file that
   raises.
+- EX-8 :: The preview shall be observable the way the command line's
+  run is (CLI-6, §10's review): the records the driver reports carry
+  the CLI's vocabulary, and the =verbose= setting shall enable the
+  engine's DEBUG records — which service served the run (the
+  preflight's =service ready=: its address, version and capabilities,
+  ER-1), the model's slow reads, and each stage's and page's
+  duration — while a nil logger would have dropped them, Asciidoctor's
+  own messages included.
 
 * After MVP
 - AM-1 :: (First step after the MVP.) The =doc= text of an element shall

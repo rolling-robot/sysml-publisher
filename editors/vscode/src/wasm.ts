@@ -26,6 +26,7 @@ export interface EngineSettings {
   baseUrl: string;     // the canonical-link base (CFG-5; "" leaves them off)
   url: string;         // the address the preview serves (for `preview served`)
   macrosDir: string;   // the plugins directory, workspace-relative ("macros")
+  verbose: boolean;    // the engine's DEBUG records (CLI-6's -v)
 }
 
 export interface RubyRuntime {
@@ -66,6 +67,7 @@ export async function startRuby(extensionPath: string, settings: EngineSettings)
       SYSML_BASE_URL: settings.baseUrl,
       SYSML_PREVIEW_URL: settings.url,
       SYSML_MACROS_DIR: settings.macrosDir,
+      SYSML_VERBOSE: settings.verbose ? "1" : "",
     },
   });
   const { vm } = await RubyVM.instantiateModule({ module, wasip1: wasi });

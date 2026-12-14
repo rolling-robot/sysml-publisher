@@ -49,6 +49,10 @@ Settings:
   change to the files is picked up on the next publish.
 - `sysml-preview.port` — the port the preview server listens on
   (default `0`: pick a free one automatically).
+- `sysml-preview.verbose` — the engine's DEBUG records join the run's
+  output (the command line's `-v`): which service served the run (its
+  address, version and capabilities, ER-1), slow model reads, and each
+  stage's and page's duration.
 
 A `sysml-publish.toml` in the workspace sets the site folder and title
 (`[site] dir`, `[site] title`) as the command line's config file does.

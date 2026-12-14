@@ -614,7 +614,7 @@ What is worth knowing to change it:
 - **The pipeline** (`src/pipeline.ts`): `start` resolves the settings
   (sysmlGrpcPath, modelDir — the model folder, default the workspace
   folder itself; macrosDir, port — port 0 means the kernel picks, so
-  CLI-11's port-0 refusal stays), starts the service (`src/service.ts`:
+  CLI-11's port-0 refusal stays; verbose), starts the service (`src/service.ts`:
   the Ruby `Service.serve`'s shape — spawn with `-port 0
   -report-address -health-port 0`, the first stdout line is the
   address, TERM then KILL on stop), preflights it with plain

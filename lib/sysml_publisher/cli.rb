@@ -246,60 +246,9 @@ module SysmlPublisher
       end
     end
 
-    # Formatters write one log record — a [message, keywords] pair from
-    # Log, or a plain message — as text or JSON. A keyword value is
-    # formatted as it reads: strings and numbers as themselves, the rest
-    # as its text.
-    module Formatters
-      module_function
-
-      def text(severity, _time, _progname, msg)
-        message, keywords = unpack(msg)
-        line = keywords.map { |k, v| "#{k}=#{value(v)}" }.join(" ")
-        %(level=#{severity} msg=#{quote(message)}) + (line.empty? ? "" : " #{line}") + "\n"
-      end
-
-      def quote(s)
-        s.match?(/[\s"=]/) ? s.inspect : s
-      end
-
-      def json(severity, time, _progname, msg)
-        require "json"
-        message, keywords = unpack(msg)
-        # The values go into JSON as they are: JSON.generate does its
-        # own quoting, so a string keyword must not be inspected first —
-        # an inspected string would arrive double-quoted, its value
-        # carrying literal quote marks (a diagnostic's "file:line" is
-        # one; a consumer matching on it would never match).
-        JSON.generate({ level: severity.downcase, time: time.utc.strftime("%Y-%m-%dT%H:%M:%SZ"), msg: message }
-          .merge(keywords.transform_values { |v| raw_value(v) })) + "\n"
-      end
-
-      def unpack(msg)
-        msg.is_a?(Array) && msg[1].is_a?(Hash) ? msg : [msg.to_s, {}]
-      end
-
-      def value(v)
-        case v
-        when String, Integer, Float, true, false, nil then v.inspect
-        else v.to_s
-        end
-      end
-
-      # raw_value is a keyword's value as the JSON record carries it:
-      # strings, numbers, booleans and nil as themselves, the rest as
-      # its text.
-      def raw_value(v)
-        case v
-        when String, Integer, Float, true, false, nil then v
-        else v.to_s
-        end
-      end
-
-      # The formatters as Logger wants them: level, time, progname, msg.
-      Text = method(:text)
-      Json = method(:json)
-    end
+    # Formatters are Log's own (sysml_publisher/log): the CLI's
+    # make_logger names them, and the WASM engine's driver builds a
+    # JSON one without the CLI.
 
     # publish builds the site of the model in model_dir into out_dir; the
     # model is parsed by the SysML service at api (DS-1, CLI-9), dot_cmd

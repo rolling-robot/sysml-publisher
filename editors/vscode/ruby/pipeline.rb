@@ -41,6 +41,7 @@ Dir["/app/gems/*/lib"].each { |path| $LOAD_PATH.unshift path }
   sysml_publisher/errors
   sysml_publisher/client
   sysml_publisher/connect_client
+  sysml_publisher/log
   sysml_publisher/model
   sysml_publisher/model_folder
   sysml_publisher/tree
@@ -66,6 +67,20 @@ module SysmlPreview
   # that raises fails the publish, named by the file (MC-35); a macro
   # that fails mid-render is a placeholder and a warning (MC-19).
   MACROS_DIR = ENV["SYSML_MACROS_DIR"].to_s
+  # The verbose setting (CLI-6's -v): the engine's DEBUG records — the
+  # preflight's `service ready`, the model's slow reads, the page and
+  # stage durations — join the stream when it is set.
+  VERBOSE = ENV["SYSML_VERBOSE"] == "1"
+  # The run's logger (CLI-6): the CLI's JSON formatter over stdout, the
+  # same record shape the driver's own log writes, so the packages'
+  # records interleave with it — the `service ready` preflight record
+  # at DEBUG (ER-1), the renderer's page durations, Asciidoctor's own
+  # messages at their severity, which a nil logger dropped.
+  LOGGER = SysmlPublisher::Log.new(
+    $stdout,
+    level: VERBOSE ? Logger::DEBUG : Logger::INFO,
+    formatter: SysmlPublisher::Formatters::Json
+  )
 
   module_function
 
@@ -106,7 +121,7 @@ module SysmlPreview
     macros = macros_files
     log("info", "macros loaded", files: macros.length)
     model = SysmlPublisher::ModelFolder.new(
-      dir: MODEL_DIR, api: API,
+      dir: MODEL_DIR, api: API, logger: LOGGER,
       client: SysmlPublisher::ConnectClient.new(API)
     ).load
     model.warnings.each { |w| log("warn", "model warning", diagnostic: w) }
@@ -115,7 +130,7 @@ module SysmlPreview
     tree.warnings.each { |w| log("warn", w) }
 
     site = SysmlPublisher::Site.render(
-      tree:, logger: nil, views: nil,
+      tree:, logger: LOGGER, views: nil,
       options: SysmlPublisher::Site::Options.new(title: TITLE, base_url: BASE_URL),
       macros:
     )

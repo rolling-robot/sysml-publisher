@@ -153,13 +153,13 @@ module SysmlPublisher
     end
 
     def test_text_log_record_has_no_timestamp
-      l = Log.new(StringIO.new, level: Logger::INFO, formatter: CLI::Formatters::Text)
+      l = Log.new(StringIO.new, level: Logger::INFO, formatter: SysmlPublisher::Formatters::Text)
       l.info("model loaded", files: 2)
       assert_equal %(level=INFO msg="model loaded" files=2\n), l.instance_variable_get(:@logdev).dev.string
     end
 
     def test_json_log_record_has_timestamp_and_level
-      l = Log.new(StringIO.new, level: Logger::INFO, formatter: CLI::Formatters::Json)
+      l = Log.new(StringIO.new, level: Logger::INFO, formatter: SysmlPublisher::Formatters::Json)
       l.error("publishing failed; nothing written", error: "boom", errors: 2, site: nil)
       rec = JSON.parse(l.instance_variable_get(:@logdev).dev.string)
       assert_equal "error", rec["level"]
