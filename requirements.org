@@ -426,6 +426,19 @@
   with the way out (the command line's =-dot=) and a =drawio= rendering
   is the source it is (MC-21's fallback) — the placeholder and the
   warning of any failing macro (MC-19).
+- EX-10 :: The renderers that need a program shall render through the
+  extension host: a renderer bridge — the host's loopback HTTP server,
+  on a port the kernel picks — shall run =dot -Tsvg= for a diagram and
+  draw.io's export for a =drawio= rendering, over temporary files,
+  where the engine cannot; the engine's views renderer posts the
+  rendering's source and reads the SVG back, the command line's
+  program renders run by the host. The programs are the settings'
+  (the command line's =-dot= and =-drawio=; =dot= and =drawio= from
+  =PATH= when omitted). A =dot= that cannot run or fails fails its
+  macro with the bridge's reason (MC-19); a =drawio= that cannot run
+  or fails leaves the rendering the source it is (MC-21). The bridge's
+  lifetime is the preview's — every stop closes it beside the service
+  and the site server — and its start joins the records (EX-8, DEBUG).
 
 * After MVP
 - AM-1 :: (First step after the MVP.) The =doc= text of an element shall

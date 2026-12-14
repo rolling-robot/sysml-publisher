@@ -22,6 +22,10 @@ package P {
     }
     rep language "adoc" /* = S page
     sysml-view::vw[renderer=mermaid]
+
+    sysml-view::vw[renderer=dot]
+
+    sysml-view::vw[renderer=drawio]
     */
   }
 }

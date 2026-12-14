@@ -16,6 +16,7 @@ import * as cp from "child_process";
 import * as fs from "fs";
 import * as http from "http";
 import * as net from "net";
+import * as os from "os";
 import * as path from "path";
 import * as vscode from "vscode";
 
@@ -215,6 +216,52 @@ suite("SysML Preview over the real stack", () => {
     console.log("[test] the extension's service is stopped");
     // The published site stays after a stop.
     assert.ok(fs.existsSync(manifest()), "the site the run published stays on disk");
+  });
+
+  test("the program renderers render through the extension host's bridge", async function () {
+    this.timeout(300000);
+    // The stub programs (test/views_test.rb's shape): a dot that reads
+    // its stdin and answers a fixed SVG, a drawio export that finds its
+    // -o argument and writes a fixed SVG beside it. The settings name
+    // them; the bridge the extension starts runs them (EX-10).
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "sysml-stubs-"));
+    const dot = path.join(dir, "dot");
+    const drawio = path.join(dir, "drawio");
+    fs.writeFileSync(dot, "#!/bin/sh\nprintf '<svg xmlns=\"http://www.w3.org/2000/svg\"><title>stub dot</title></svg>'\n");
+    fs.writeFileSync(drawio, `#!/bin/sh
+out=""
+prev=""
+for a in "$@"; do
+  if [ "$prev" = "-o" ]; then out="$a"; fi
+  prev="$a"
+done
+printf '<svg xmlns="http://www.w3.org/2000/svg"><title>stub drawio</title></svg>' > "$out"
+`);
+    fs.chmodSync(dot, 0o755);
+    fs.chmodSync(drawio, 0o755);
+    const cfg = vscode.workspace.getConfiguration("sysml-preview", workspace().uri);
+    await cfg.update("dotPath", dot, vscode.ConfigurationTarget.Workspace);
+    await cfg.update("drawioPath", drawio, vscode.ConfigurationTarget.Workspace);
+    try {
+      await vscode.commands.executeCommand("sysml-preview.previewSite");
+      await waitFor("the site manifest", () => fs.existsSync(manifest()));
+      const viewPage = path.join(site(), "P", "S", "index.html");
+      await waitFor("the view page", () => fs.existsSync(viewPage), 30000);
+      const html = fs.readFileSync(viewPage, "utf8");
+      // Each program rendering is an image whose SVG is the stub's: a
+      // data URI decoded back names the program that drew it. Without
+      // the bridge these were the placeholder and the source listing.
+      const images = [...html.matchAll(/data:image\/svg\+xml;base64,([A-Za-z0-9+/=]+)/g)]
+        .map((m) => Buffer.from(m[1], "base64").toString("utf8"));
+      assert.ok(images.some((svg) => svg.includes("stub dot")), `the dot rendering is the bridge's dot's (${images.length} images)`);
+      assert.ok(images.some((svg) => svg.includes("stub drawio")), `the drawio rendering is the bridge's export's (${images.length} images)`);
+      console.log("[test] the program renderings rendered through the bridge");
+    } finally {
+      await cfg.update("dotPath", undefined, vscode.ConfigurationTarget.Workspace);
+      await cfg.update("drawioPath", undefined, vscode.ConfigurationTarget.Workspace);
+      fs.rmSync(dir, { recursive: true, force: true });
+      await vscode.commands.executeCommand("sysml-preview.stopPreview");
+    }
   });
 
   test("a broken model adds its errors to Problems and keeps the published site", async function () {

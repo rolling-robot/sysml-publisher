@@ -53,10 +53,19 @@ Settings:
   records when it is set (EX-8): which service served the run (its
   address, version and capabilities, ER-1), slow model reads, and each
   stage's and page's duration.
-- The preview renders the model's views (EX-9) as the published site
-  does: the renderers that need no program (mermaid, plantuml, d2)
-  render in the engine, the page's mermaid.js drawing the mermaid
-  rendering; dot and drawio need programs (EX-10's bridge).
+- `sysml-preview.dotPath` — Graphviz's dot command, which lays a dot
+  rendering out as SVG: a path or a name looked up on PATH (the
+  command line's `-dot`).
+- `sysml-preview.drawioPath` — draw.io's export command, which draws a
+  drawio rendering as SVG; a machine without draw.io shows the
+  rendering's source, as the command line does (the command line's
+  `-drawio`).
+- The preview renders the model's views (EX-9, EX-10) as the
+  published site does: the renderers that need no program (mermaid,
+  plantuml, d2) render in the engine, the page's mermaid.js drawing
+  the mermaid rendering; dot and drawio render through a renderer
+  bridge the extension host runs — its `dot -Tsvg` and draw.io's
+  export, the programs the `dotPath` and `drawioPath` settings name.
 
 A `sysml-publish.toml` in the workspace sets the site folder and title
 (`[site] dir`, `[site] title`) as the command line's config file does.

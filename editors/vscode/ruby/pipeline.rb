@@ -33,11 +33,12 @@ $stderr.sync = true
 # the extension's bundled assets (/app): the tool's lib and the two
 # gems the pipeline needs (asciidoctor, connectrpc). The views render
 # with the service's own answers where they can (EX-9): mermaid,
-# plantuml and d2 are only RenderView calls; dot and drawio need
-# programs, which the engine runs none of — their sysml-view fails as
-# any failing macro does, a placeholder and a warning (MC-19), until
-# the extension host's bridge runs the programs (EX-10).
+# plantuml and d2 are only RenderView calls; dot and drawio are posts
+# to the extension host's renderer bridge (EX-10), which runs their
+# programs, unless no bridge serves the run (a host without the
+# settings' programs is the bridge's answers, the CLI's rules).
 $LOAD_PATH.unshift "/app/lib"
+$LOAD_PATH.unshift "/app"
 Dir["/app/gems/*/lib"].each { |path| $LOAD_PATH.unshift path }
 
 %w[
@@ -55,6 +56,10 @@ Dir["/app/gems/*/lib"].each { |path| $LOAD_PATH.unshift path }
   sysml_publisher/site
 ].each { |file| require file }
 
+# The bridge client (EX-10), the extension's own: the engine's procs
+# for the program renders the host runs.
+require "bridge"
+
 Dir.chdir("/workspace")
 
 module SysmlPreview
@@ -65,12 +70,17 @@ module SysmlPreview
   TITLE = ENV["SYSML_TITLE"].to_s.empty? ? "Model documentation" : ENV["SYSML_TITLE"].to_s
   BASE_URL = ENV["SYSML_BASE_URL"].to_s
   PREVIEW_URL = ENV["SYSML_PREVIEW_URL"].to_s
-  # The views' procs (EX-9): the engine runs no programs, so dot's
-  # layout fails naming the way out and a drawio rendering is its
-  # source; the service-written renderers (mermaid, plantuml, d2)
-  # render through the service. The extension host's bridge replaces
-  # NoPrograms when its address is set (EX-10).
-  VIEWS_PROCS = SysmlPublisher::Views::NoPrograms.new
+  # The views' procs (EX-9, EX-10): the engine runs no programs, so
+  # without a bridge dot's layout fails naming the way out and a drawio
+  # rendering is its source; the service-written renderers (mermaid,
+  # plantuml, d2) render through the service. With the extension host's
+  # renderer bridge (its address by ENV), dot and drawio render through
+  # it — the host runs their programs.
+  VIEWS_PROCS = if ENV["SYSML_RENDER_BRIDGE"].to_s.empty?
+                  SysmlPublisher::Views::NoPrograms.new
+                else
+                  SysmlPreview::Bridge.new(ENV.fetch("SYSML_RENDER_BRIDGE"))
+                end
   # The workspace's plugins directory (EX-7): every .rb in it, sorted,
   # is a user macros file (CLI-10, MC-35), evaluated with the macros'
   # registry as its context; none when the directory is absent. A file

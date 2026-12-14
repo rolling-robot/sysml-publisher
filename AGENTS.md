@@ -629,11 +629,16 @@ What is worth knowing to change it:
   and a service that died between publishes is reported with its own
   last words (the tail `SysmlService.logTail` keeps). The views
   render in the engine where they need no program (EX-9): the driver
-  passes a `Views::InProcess` with `NoPrograms` for procs — mermaid,
-  plantuml and d2 are the service's RenderView answers, the page's
-  mermaid.js drawing the mermaid rendering — while dot and drawio
-  fail their macro (MC-19) until the extension host's bridge runs
-  their programs (EX-10).
+  passes a `Views::InProcess` whose procs are `SysmlPreview::Bridge`
+  — mermaid, plantuml and d2 are the service's RenderView answers,
+  the page's mermaid.js drawing the mermaid rendering; dot and drawio
+  are posts to the renderer bridge (`src/rendererBridge.ts`), the
+  host's loopback HTTP server that runs their programs, the programs
+  the `dotPath` and `drawioPath` settings name (EX-10, the CLI's
+  `-dot`/`-drawio`). `ruby/bridge.rb` is the client, riding the same
+  fetch transport the ConnectClient dials the service through; a dot
+  that cannot run or fails fails its macro, a drawio that cannot run
+  or fails is its source (MC-21).
   The model watcher polls every 2 s — the same mtime+size
   snapshot rules the CLI's watcher runs, with the baseline taken
   before the first publish (a file written during it is a change, not

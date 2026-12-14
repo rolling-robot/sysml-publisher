@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- The preview renders the model's views (EX-9, EX-10): the
+  service-written renderers (mermaid, plantuml, d2) render in the
+  engine, the page's mermaid.js drawing the mermaid rendering; dot and
+  drawio render through a renderer bridge the extension host runs —
+  its `dot -Tsvg` and draw.io's export, named by the `dotPath` and
+  `drawioPath` settings, the command line's `-dot` and `-drawio`. A
+  dot that cannot run or fails fails its macro with the reason; a
+  drawio that cannot run or fails is the source it is (MC-21).
+
 ## 0.7.0 — 2026-12-15
 
 ### Changed
