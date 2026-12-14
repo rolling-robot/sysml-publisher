@@ -72,11 +72,12 @@ module SysmlPublisher
       site_opts = Site::Options.new(title: settings[:title], base_url:)
       if opts[:serve]
         Serve.new(publish: -> { publish(settings[:model], api, settings[:out], opts[:dot],
-                                        site_opts, settings[:macros]) },
+                                        site_opts, settings[:macros], drawio_cmd: opts[:drawio]) },
                   model_dir: settings[:model], out_dir: settings[:out],
                   port: opts[:serve], logger: @logger).run
       else
-        publish(settings[:model], api, settings[:out], opts[:dot], site_opts, settings[:macros])
+        publish(settings[:model], api, settings[:out], opts[:dot], site_opts, settings[:macros],
+                drawio_cmd: opts[:drawio])
       end
       ExitOK
     rescue Interrupt
@@ -112,7 +113,7 @@ module SysmlPublisher
     # given" from its value. -h prints the usage and is no error.
     def parse(argv)
       opts = { api: "", model: "./model", out: "./site", config: nil,
-               verbose: false, log_format: "text", dot: "dot", macros: [],
+               verbose: false, log_format: "text", dot: "dot", drawio: "drawio", macros: [],
                serve: nil }
       given = {}
       value_flags = {
@@ -122,6 +123,7 @@ module SysmlPublisher
         config: ->(v) { opts[:config] = v; given[:config] = true },
         log_format: ->(v) { opts[:log_format] = v; given[:log_format] = true },
         dot: ->(v) { opts[:dot] = v; given[:dot] = true },
+        drawio: ->(v) { opts[:drawio] = v; given[:drawio] = true },
         macros: ->(v) { opts[:macros] << v; given[:macros] = true },
         serve: ->(v) { opts[:serve] = serve_port(v); given[:serve] = true }
       }
@@ -173,7 +175,7 @@ module SysmlPublisher
     # usage is the -h text and the flag list.
     def usage
       <<~USAGE
-        Usage: sysml-publish -api ADDR [-config FILE] [-model DIR] [-out DIR] [-serve PORT] [-v] [-log-format text|json] [-dot CMD] [-macros FILE]...
+        Usage: sysml-publish -api ADDR [-config FILE] [-model DIR] [-out DIR] [-serve PORT] [-v] [-log-format text|json] [-dot CMD] [-drawio CMD] [-macros FILE]...
 
         Builds a static HTML page tree from the AsciiDoc textual representations of a SysML v2 model, parsed by a sysml-grpc service.
 
@@ -186,6 +188,7 @@ module SysmlPublisher
           -v           also log debug records: the duration of every stage and page
           -log-format  format of the log on stderr: text or json
           -dot CMD     Graphviz's dot command, which lays out a sysml-view whose renderer is dot (the default)
+          -drawio CMD  draw.io's export command, which draws a sysml-view whose renderer is drawio as an image; without it the rendering is the source
       USAGE
     end
 
@@ -252,9 +255,10 @@ module SysmlPublisher
 
     # publish builds the site of the model in model_dir into out_dir; the
     # model is parsed by the SysML service at api (DS-1, CLI-9), dot_cmd
-    # lays out the diagrams sysml-view shows (views), and site_opts carry
-    # the config file's site title and base URL (CFG-4, CFG-5).
-    def publish(model_dir, api, out_dir, dot_cmd, site_opts, macros = [])
+    # lays out the diagrams sysml-view shows and drawio_cmd exports its
+    # drawio ones (views), and site_opts carry the config file's site
+    # title and base URL (CFG-4, CFG-5).
+    def publish(model_dir, api, out_dir, dot_cmd, site_opts, macros = [], drawio_cmd: "drawio")
       started = monotonic
 
       stage = monotonic
@@ -275,7 +279,8 @@ module SysmlPublisher
       end
 
       stage = monotonic
-      s = Site.render(tree: t, logger: @logger, views: Views::InProcess.new(model: m, dot: dot_cmd),
+      s = Site.render(tree: t, logger: @logger,
+                      views: Views::InProcess.new(model: m, dot: dot_cmd, drawio_cmd: drawio_cmd),
                       options: site_opts, macros: macros)
       @logger.debug("pages rendered", pages: t.pages.length + 1, duration: elapsed(stage))
       # Warnings are records with their fields kept apart (CLI-6): the

@@ -1117,11 +1117,16 @@ The `renderer` attribute names how the view is written:
 * `dot` (the default) writes Graphviz DOT, which `sysml-publish` lays out
   with Graphviz's `dot`; a diagram becomes an SVG picture in the page (an
   image block, so the stylesheet styles it as one). Only `dot` needs a
-  program.
+  program for the diagram itself.
 * `mermaid` writes Mermaid source, put in the page in a `pre` of class
   `mermaid` that the site's mermaid.js draws in the browser, as `sysml-fig`
   figures are.
-* `plantuml`, `d2` and `drawio` write their source, put in the page as a
+* `drawio` is drawn as an SVG picture by draw.io's export command — the
+  `-drawio` command line option names it (`drawio` from `PATH` when
+  omitted). A machine without it shows the rendering's source, as a
+  listing, where the image would be: the listing is the rendering either
+  way.
+* `plantuml` and `d2` write their source, put in the page as a
   listing (a source block whose language is the renderer's name), for you to
   copy or for a later output to render.
 
@@ -1178,9 +1183,9 @@ The page of `aircraft` shows the interconnection diagram of `engine` and
 imports (`Views`, `StandardViewDefinitions`) make the `render` kinds known.
 
 `sysml-view::wiring[renderer=mermaid]` shows the same view drawn by the
-browser, with no Graphviz at build time; `[renderer=plantuml]`,
-`[renderer=d2]` and `[renderer=drawio]` put the renderer's source in a
-listing instead.
+browser, with no Graphviz at build time; `[renderer=drawio]` shows it drawn
+by draw.io's export, when the machine has one; `[renderer=plantuml]` and
+`[renderer=d2]` put the renderer's source in a listing instead.
 
 == Requirement macros
 

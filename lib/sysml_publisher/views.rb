@@ -4,11 +4,14 @@
 # The views module renders SysML v2 views, for the sysml-view macro
 # (requirement MC-21): the Service writes a view with
 # Model#render_view in the renderer the macro names. dot, the default,
-# is laid out as SVG by Graphviz's dot; mermaid is the source the page's
-# mermaid.js draws; plantuml, d2 and drawio are their source text, which the
-# page shows as a listing. Only dot needs a program, and a table view is
-# shown as a table only by it: the table and matrix forms (markdown, csv,
-# tsv) are not renderers sysml-view offers.
+# is laid out as SVG by Graphviz's dot; drawio is exported as SVG by
+# draw.io's own export command; mermaid is the source the page's
+# mermaid.js draws; plantuml and d2 are their source text, which the
+# page shows as a listing. Only dot needs a program for the diagram
+# itself, and a table view is shown as a table only by it: the table
+# and matrix forms (markdown, csv, tsv) are not renderers sysml-view
+# offers. Without draw.io's export the drawio rendering is shown as
+# the source it is.
 #
 #	reg.set_views(SysmlPublisher::Views::InProcess.new(model: m))
 module SysmlPublisher
@@ -50,14 +53,18 @@ module SysmlPublisher
       # model is the open model whose views these are; the Service holds
       # the model and writes the views while the client is open. dot is
       # Graphviz's dot command, which lays a dot rendering out; "" runs
-      # "dot" from PATH. Only the dot renderer needs it: the others are
-      # their source, and a table is written from the rows the rendering
-      # gives.
+      # "dot" from PATH. drawio_cmd is draw.io's export command, which
+      # draws a drawio rendering as SVG; "" runs "drawio" from PATH.
+      # Only the dot renderer needs dot for the diagram itself, and only
+      # the dot renderer shows a table; without drawio_cmd the drawio
+      # rendering is its source.
       attr_writer :dot
+      attr_writer :drawio_cmd
 
-      def initialize(model:, dot: "")
+      def initialize(model:, dot: "", drawio_cmd: "drawio")
         @model = model
         @dot = dot
+        @drawio_cmd = drawio_cmd
         @mu = Mutex.new
         @cache = {}
       end
@@ -70,10 +77,11 @@ module SysmlPublisher
       end
 
       # render_with renders the view with that qualified name with the
-      # named renderer (Macros.renderers): dot as render does, mermaid,
-      # plantuml, d2 and drawio as their source, for the page to draw or
-      # show. A view the renderer is not written in fails with the
-      # renderer's message; no other form is written in its place.
+      # named renderer (Macros.renderers): dot as render does, drawio as
+      # SVG drawn by draw.io's export, mermaid, plantuml and d2 as their
+      # source, for the page to draw or show. A view the renderer is not
+      # written in fails with the renderer's message; no other form is
+      # written in its place.
       def render_with(qualified_name, renderer)
         renderer = renderer.to_s.strip.downcase
         renderer = Macros::RendererDOT if renderer.empty?
@@ -94,11 +102,12 @@ module SysmlPublisher
       private
 
       # render_now asks the service for the view in the renderer's form:
-      # dot is laid out as SVG, the others answer their source. The dot
-      # renderer also shows a table view, from its data form: a table is
-      # refused a diagram form, and only the data says that the view is
-      # one. The other renderers write graph views only, so a table or
-      # matrix view fails with the renderer's message.
+      # dot is laid out as SVG, drawio is exported as SVG by draw.io,
+      # the others answer their source. The dot renderer also shows a
+      # table view, from its data form: a table is refused a diagram
+      # form, and only the data says that the view is one. The other
+      # renderers write graph views only, so a table or matrix view
+      # fails with the renderer's message.
       def render_now(qn, renderer, form)
         raise Error, "no model to render views from" unless @model
 
@@ -109,10 +118,17 @@ module SysmlPublisher
           err = e
         end
         if rv && !rv.text.empty?
-          if renderer == Macros::RendererDOT
-            return diagram(rv.text)
-          end
+          return diagram(rv.text) if renderer == Macros::RendererDOT
+          return source(rv.text, renderer) if renderer != Macros::RendererDrawio
 
+          # drawio: an image where draw.io's export runs, the source it
+          # is otherwise — the listing is the rendering either way, so
+          # a draw.io the machine lacks is no failure (MC-21).
+          svg = export_drawio(rv.text)
+          if svg
+            return Result.new(rendering: Rendering.new(svg: svg, table: nil, source: "", renderer: ""),
+                              error: nil)
+          end
           return source(rv.text, renderer)
         end
         err = Error.new("the #{renderer} rendering is empty") if err.nil?
@@ -148,6 +164,34 @@ module SysmlPublisher
         run(program, "dot", ["-Tsvg"], dot_text)
       end
 
+      # export_drawio draws a draw.io rendering as SVG with draw.io's
+      # export command, the way the desktop application writes a file
+      # out: the rendering to a temporary .drawio, `-x -f svg` into a
+      # temporary .svg, the SVG read back and both files deleted. nil
+      # when the export cannot run or fails: the rendering is shown as
+      # the source it is, and a draw.io the machine lacks is no failure
+      # (MC-21).
+      def export_drawio(xml)
+        require "tempfile"
+        program = @drawio_cmd.empty? ? "drawio" : @drawio_cmd
+        src = Tempfile.create(["sysml-publish", ".drawio"])
+        out = Tempfile.create(["sysml-publish", ".svg"])
+        src.write(xml)
+        src.close
+        out.close
+        run(program, "drawio", ["-x", "-f", "svg", "-o", out.path, src.path])
+        svg = File.read(out.path)
+        svg.empty? ? nil : svg
+      rescue Error
+        nil
+      ensure
+        [src, out].each do |f|
+          next unless f
+          f.close unless f.closed?
+          File.delete(f.path) if File.exist?(f.path)
+        end
+      end
+
       # view_message is a rendering the service refused, in the macro's
       # words: the service's own message, naming the view when the
       # service's does not.
@@ -162,9 +206,10 @@ module SysmlPublisher
       # run runs the program with stdin and returns its stdout. A program
       # that cannot be started is an error naming it; one that fails is an
       # error of the last line it wrote to stderr.
-      def run(program, label, argv, stdin)
+      def run(program, label, argv, stdin = nil)
         require "open3"
-        out, err, status = Open3.capture3(program, *argv, stdin_data: stdin)
+        opts = stdin.nil? ? {} : { stdin_data: stdin }
+        out, err, status = Open3.capture3(program, *argv, **opts)
         return out if status.success?
 
         raise Error, "#{label}: #{last_line(err, label, status)}"

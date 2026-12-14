@@ -6,6 +6,9 @@
 # out is skipped where it is not installed.
 require_relative "test_helper"
 
+require "fileutils"
+require "tempfile"
+
 module SysmlPublisher
   module Views
     class InProcessTest < Minitest::Test
@@ -65,6 +68,41 @@ module SysmlPublisher
           v.render("V::sys::interfaces")
         end
         assert err.message.start_with?("cannot run dot: "), err.message
+      end
+
+      # MC-21, CLI-8: a drawio rendering is an image, drawn by the drawio
+      # command -drawio names. A stub export (writes an SVG, whatever it
+      # is asked to export) proves the path: the rendering carries the
+      # stub's SVG, no source.
+      def test_drawio_draws_an_image
+        stub = File.join(Dir.mktmpdir, "drawio")
+        File.write(stub, <<~SH)
+          #!/bin/sh
+          # The stub export: writes a fixed SVG beside the -o argument.
+          out=""
+          prev=""
+          for a in "$@"; do
+            if [ "$prev" = "-o" ]; then out="$a"; fi
+            prev="$a"
+          done
+          printf '<svg xmlns="http://www.w3.org/2000/svg"><title>stub drawio</title></svg>' > "$out"
+        SH
+        FileUtils.chmod("+x", stub)
+        r = InProcess.new(model: @model, drawio_cmd: stub).render_with("V::sys::interfaces", "drawio")
+        assert_includes r.svg, "<title>stub drawio</title>"
+        assert_empty r.source
+      ensure
+        FileUtils.remove_entry(File.dirname(stub)) if stub && File.exist?(File.dirname(stub))
+      end
+
+      # Without a drawio the machine lacks, the drawio rendering is the
+      # source it is: no failure, the listing the page showed before.
+      def test_drawio_without_the_program_is_its_source
+        v = InProcess.new(model: @model, drawio_cmd: "/nonexistent/drawio")
+        r = v.render_with("V::sys::interfaces", "drawio")
+        assert_nil r.svg
+        assert_includes r.source, "<mxfile"
+        assert_equal "drawio", r.renderer
       end
 
       # Renderings are kept, failures included, so a view shown on several
