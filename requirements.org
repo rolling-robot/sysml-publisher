@@ -415,6 +415,17 @@
   measured: =server started= and =engine booted= carry their
   =duration= (DEBUG), and =preview stopped= carries the session's
   totals — publishes, failures, and how long the preview served.
+- EX-9 :: The preview shall render the views =sysml-view= names (MC-21),
+  as the command line's publish does: the renderers the Service writes
+  (=mermaid=, =plantuml=, =d2=) shall render in the engine — they are
+  only a RenderView call, and the page's mermaid.js draws the mermaid
+  rendering — while the renderers that need a program (=dot= for the
+  diagram and the table, =drawio= for its export) shall render through
+  the extension host (EX-10), which runs programs where the engine
+  cannot. Until the host's programs render one, =dot= fails its macro
+  with the way out (the command line's =-dot=) and a =drawio= rendering
+  is the source it is (MC-21's fallback) — the placeholder and the
+  warning of any failing macro (MC-19).
 
 * After MVP
 - AM-1 :: (First step after the MVP.) The =doc= text of an element shall

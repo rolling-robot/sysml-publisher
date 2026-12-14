@@ -196,6 +196,16 @@ suite("SysML Preview over the real stack", () => {
     const pageUrl = `${url}${(m.pages[0] as { href: string }).href}`;
     assert.strictEqual(await probe(pageUrl), 200, "a page of the site is served");
 
+    // EX-9: the preview renders the views the service writes without a
+    // program. The mermaid renderer's pre is on the page, and the
+    // page's mermaid.js comes with the site to draw it.
+    const viewPage = path.join(site(), "P", "S", "index.html");
+    await waitFor("the mermaid view's page", () => fs.existsSync(viewPage), 30000);
+    const html = fs.readFileSync(viewPage, "utf8");
+    assert.ok(html.includes('<pre class="mermaid">'), "the mermaid rendering is a pre the page draws");
+    assert.ok(html.includes("assets/mermaid.min.js"), "the page loads the site's mermaid.js");
+    console.log("[test] the mermaid view rendered");
+
     // EX-5: the service goes down with the preview — it is the
     // preview's own, not a shared external one.
     await vscode.commands.executeCommand("sysml-preview.stopPreview");

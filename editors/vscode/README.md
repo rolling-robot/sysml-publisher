@@ -50,9 +50,13 @@ Settings:
 - `sysml-preview.port` — the port the preview server listens on
   (default `0`: pick a free one automatically).
 - `sysml-preview.verbose` — the engine's DEBUG records join the run's
-  output (the command line's `-v`): which service served the run (its
+  records when it is set (EX-8): which service served the run (its
   address, version and capabilities, ER-1), slow model reads, and each
   stage's and page's duration.
+- The preview renders the model's views (EX-9) as the published site
+  does: the renderers that need no program (mermaid, plantuml, d2)
+  render in the engine, the page's mermaid.js drawing the mermaid
+  rendering; dot and drawio need programs (EX-10's bridge).
 
 A `sysml-publish.toml` in the workspace sets the site folder and title
 (`[site] dir`, `[site] title`) as the command line's config file does.

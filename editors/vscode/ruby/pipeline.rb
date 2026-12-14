@@ -31,9 +31,12 @@ $stderr.sync = true
 
 # The pure path: no generated stubs, no native gems. The load paths are
 # the extension's bundled assets (/app): the tool's lib and the two
-# gems the pipeline needs (asciidoctor, connectrpc). Views are nil (no
-# dot process in WASM): a sysml-view fails as any failing macro does —
-# a placeholder and a warning (MC-19).
+# gems the pipeline needs (asciidoctor, connectrpc). The views render
+# with the service's own answers where they can (EX-9): mermaid,
+# plantuml and d2 are only RenderView calls; dot and drawio need
+# programs, which the engine runs none of — their sysml-view fails as
+# any failing macro does, a placeholder and a warning (MC-19), until
+# the extension host's bridge runs the programs (EX-10).
 $LOAD_PATH.unshift "/app/lib"
 Dir["/app/gems/*/lib"].each { |path| $LOAD_PATH.unshift path }
 
@@ -48,6 +51,7 @@ Dir["/app/gems/*/lib"].each { |path| $LOAD_PATH.unshift path }
   sysml_publisher/icon
   sysml_publisher/macros
   sysml_publisher/render
+  sysml_publisher/views
   sysml_publisher/site
 ].each { |file| require file }
 
@@ -61,6 +65,12 @@ module SysmlPreview
   TITLE = ENV["SYSML_TITLE"].to_s.empty? ? "Model documentation" : ENV["SYSML_TITLE"].to_s
   BASE_URL = ENV["SYSML_BASE_URL"].to_s
   PREVIEW_URL = ENV["SYSML_PREVIEW_URL"].to_s
+  # The views' procs (EX-9): the engine runs no programs, so dot's
+  # layout fails naming the way out and a drawio rendering is its
+  # source; the service-written renderers (mermaid, plantuml, d2)
+  # render through the service. The extension host's bridge replaces
+  # NoPrograms when its address is set (EX-10).
+  VIEWS_PROCS = SysmlPublisher::Views::NoPrograms.new
   # The workspace's plugins directory (EX-7): every .rb in it, sorted,
   # is a user macros file (CLI-10, MC-35), evaluated with the macros'
   # registry as its context; none when the directory is absent. A file
@@ -130,7 +140,8 @@ module SysmlPreview
     tree.warnings.each { |w| log("warn", w) }
 
     site = SysmlPublisher::Site.render(
-      tree:, logger: LOGGER, views: nil,
+      tree:, logger: LOGGER,
+      views: SysmlPublisher::Views::InProcess.new(model:, procs: VIEWS_PROCS),
       options: SysmlPublisher::Site::Options.new(title: TITLE, base_url: BASE_URL),
       macros:
     )

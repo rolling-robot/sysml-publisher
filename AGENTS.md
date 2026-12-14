@@ -627,7 +627,13 @@ What is worth knowing to change it:
   same shape (`emit`: `service started`/`service stopped`, `preview
   failed`; EX-8): a consumer of the stream sees the service boundary,
   and a service that died between publishes is reported with its own
-  last words (the tail `SysmlService.logTail` keeps).
+  last words (the tail `SysmlService.logTail` keeps). The views
+  render in the engine where they need no program (EX-9): the driver
+  passes a `Views::InProcess` with `NoPrograms` for procs — mermaid,
+  plantuml and d2 are the service's RenderView answers, the page's
+  mermaid.js drawing the mermaid rendering — while dot and drawio
+  fail their macro (MC-19) until the extension host's bridge runs
+  their programs (EX-10).
   The model watcher polls every 2 s — the same mtime+size
   snapshot rules the CLI's watcher runs, with the baseline taken
   before the first publish (a file written during it is a change, not
