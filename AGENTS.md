@@ -606,13 +606,18 @@ Ruby side into `ruby/` — the npm package's own `ruby+stdlib.wasm`
 (matched ABI, the `js` gem included), the pure-Ruby gems (asciidoctor,
 connectrpc) from the repo's `vendor/bundle`, the tool's `lib/` — and
 the packaged `.vsix` carries it (EX-5: no Ruby, gems or launcher on the
-machine; the sysml-grpc stays external, named by `sysml-preview.api`).
+machine; the sysml-grpc is the extension's own — started and stopped
+with the preview, from the binary `sysml-preview.sysmlGrpcPath`
+names, the API setting gone).
 What is worth knowing to change it:
 
 - **The pipeline** (`src/pipeline.ts`): `start` resolves the settings
-  (api, modelDir — the model folder, default the workspace folder
-  itself; macrosDir, port — port 0 means the kernel picks, so
-  CLI-11's port-0 refusal stays), preflights the service with plain
+  (sysmlGrpcPath, modelDir — the model folder, default the workspace
+  folder itself; macrosDir, port — port 0 means the kernel picks, so
+  CLI-11's port-0 refusal stays), starts the service (`src/service.ts`:
+  the Ruby `Service.serve`'s shape — spawn with `-port 0
+  -report-address -health-port 0`, the first stdout line is the
+  address, TERM then KILL on stop), preflights it with plain
   `node:http` (any HTTP answer counts; a dead address fails as a
   message), serves the site folder (`src/serve.ts`), boots the VM, and
   publishes. The model watcher polls every 2 s — the same mtime+size
@@ -663,14 +668,16 @@ What is worth knowing to change it:
   type-only and elided), integration over the real stack
   (`test/extension.test.js`, the committed `test-workspace`, the
   Servicetest skip rule; the JSON reporter writes `test-results.json`
-  because this host swallows the spec output). The suite starts its
-  external service itself (`test/service_start.rb` via `bundle exec
-  ruby -Ilib`, the repo's own `Service.start`; the trap must only
-  `exit` — the stop lambda cannot run inside a trap context, and
-  `Service.start`'s at_exit does it), points the `api` setting at it,
-  and pins the EX rules: publish and serve, stop closes the server
-  while the external service and the site stay; a broken model lands
-  in Problems while the published site stays. Two lessons pinned
+  because this host swallows the spec output). The suite names the
+  binary by `sysmlGrpcPath` — `test/service_binary.rb` via `bundle
+  exec ruby -Ilib` prints the repo's own `Service.service_binary`
+  (PATH, else the checkout's cached build); no service runs in the
+  suite — starting one is the extension's own act (EX-5), and the
+  first test counts `sysml-grpc` processes before and after the
+  preview's stop to pin it. The tests pin the EX rules: publish and
+  serve, stop closes the server and stops the service while the site
+  stays; a broken model lands in Problems while the published site
+  stays. Two lessons pinned
   there: **a timed-out mocha test's `finally` does not run** — the
   suite clears its own leftovers in the setup/teardown hooks — and the
   test workspace is opened by `launchArgs`, not the `workspace` key.

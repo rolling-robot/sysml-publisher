@@ -46,10 +46,10 @@
     "configuration": {
       "title": "SysML Preview",
       "properties": {
-        "sysml-preview.api": {
+        "sysml-preview.sysmlGrpcPath": {
           "type": "string",
-          "default": "",
-          "description": "The address of the sysml-grpc service the model is parsed by, e.g. localhost:50051. The engine runs the publisher in-process (WASM Ruby); the service itself runs where you start it."
+          "default": "sysml-grpc",
+          "description": "The sysml-grpc the extension starts and stops with the preview: an absolute or workspace-relative path to the binary, or a name looked up on PATH. Run it where the model is parsed; the extension passes it the address and dials it itself."
         },
         "sysml-preview.modelDir": {
           "type": "string",

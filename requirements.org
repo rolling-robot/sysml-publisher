@@ -313,8 +313,9 @@
 - EX-1 :: The extension (editors/vscode) shall run the pipeline it
   previews in-process, under WASM Ruby (EX-5): the publish loop is the
   Ruby driver's, the tool's own modules over the Connect client (DS-5),
-  publishing the workspace's model to an external SysML service named
-  by the =api= setting. The records the driver reports are the CLI's
+  publishing the workspace's model to a sysml-grpc the extension
+  starts itself, from the binary the =sysmlGrpcPath= setting names.
+  The records the driver reports are the CLI's
   own (CLI-6, the same vocabulary: =site published=, =site
   republished=, =preview served=, =model error=, =model warning=,
   macro warnings, =publishing failed=, =republishing failed=), and the
@@ -348,12 +349,15 @@
   pure-Ruby gems the pipeline needs (asciidoctor, connectrpc), and the
   tool's =lib= shall be bundled in the extension package, needing no
   Ruby, gems or launcher installed (DS-5: no native code). The SysML
-  service stays external — the user names it by address and runs it
-  where they like; the engine shall reach the service before anything
-  boots (plain HTTP, so a dead address fails as a message) and shall
-  reach it again before every republish. Stopping the preview shall
-  close the server and release the engine while the external service
-  and the published site stay.
+  service shall be the extension's own: the extension shall start a
+  =sysml-grpc= when the preview starts, from the binary the
+  =sysmlGrpcPath= setting names (a path, or a name looked up on
+  PATH), run with kernel-chosen ports, and dial the address it
+  reports; the service shall be reached before anything boots (plain
+  HTTP, so a dead address fails as a message) and shall be reached
+  again before every republish. Stopping the preview shall close the
+  server, release the engine and stop the service, while the
+  published site stays.
 - EX-6 :: The preview shall serve the site folder it published: static
   files, a folder path answering its =index.html=, the rest 404, no
   caching. While the preview is served, the model files shall be

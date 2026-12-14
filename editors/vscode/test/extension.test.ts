@@ -1,13 +1,15 @@
 // The extension over the real stack (EX-5, EX-6; the Servicetest
 // rule): the WASM engine publishes this workspace's small model
-// (test-workspace/model) through an external sysml-grpc the suite
-// starts and stops, the extension serves the site folder, and the
-// tests drive it by command — publish and serve, then stop, which
-// closes the server and the VM while the external service stays; and
-// a broken model must land in the Problems panel while the published
-// site stays (CLI-11's rule, the engine's own).
+// (test-workspace) through a sysml-grpc the extension starts itself,
+// from the binary the sysmlGrpcPath setting names — the repo's own
+// service_binary rule finds or builds it. The extension serves the
+// site folder, and the tests drive it by command — publish and serve,
+// then stop, which closes the server, the VM and the service (the
+// service is the preview's own, EX-5); and a broken model must land in
+// the Problems panel while the published site stays (CLI-11's rule,
+// the engine's own).
 //
-// Nothing to obtain a service from and the suite skips, naming the
+// Nothing to obtain a binary from and the suite skips, naming the
 // reason — the same rule Servicetest.api runs by.
 import * as assert from "node:assert";
 import * as cp from "child_process";
@@ -27,32 +29,53 @@ const workspace = () => vscode.workspace.workspaceFolders![0];
 const site = () => path.join(workspace().uri.fsPath, "site");
 const manifest = () => path.join(site(), "site.json");
 
-let serviceProc: cp.ChildProcess | undefined;
-let serviceApi = "";
-
-// startService runs the repo's own service-start logic (the CLI's -api
-// local, Service.start): one sysml-grpc, its address on stdout, stopped
-// by SIGTERM. The service is the tests' external one — the extension
-// never owns it.
-async function startService(): Promise<string> {
-  const proc = cp.spawn("bundle", ["exec", "ruby", "-Ilib", "editors/vscode/test/service_start.rb"], {
+// grpcBinary answers the sysml-grpc binary to name by sysmlGrpcPath:
+// the repo's own service_binary rule (PATH, else the OpenSysML
+// checkout's cached build), printed by the helper. No service runs
+// here — starting one is the extension's own act.
+function grpcBinary(): Promise<string> {
+  const proc = cp.spawn("bundle", ["exec", "ruby", "-Ilib", "editors/vscode/test/service_binary.rb"], {
     cwd: REPO,
     stdio: ["ignore", "pipe", "pipe"],
   });
   const stderr: string[] = [];
   proc.stderr!.setEncoding("utf8");
   proc.stderr!.on("data", (chunk: string) => stderr.push(chunk));
-  const address = await new Promise<string>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error(`the service helper was slow to answer: ${stderr.join("")}`)), 60000);
+  return new Promise<string>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(`the binary helper was slow to answer: ${stderr.join("")}`)), 120000);
     proc.stdout!.setEncoding("utf8");
     proc.stdout!.once("data", (chunk: string) => {
       clearTimeout(timer);
-      resolve(chunk.trim());
+      const bin = chunk.trim();
+      if (bin === "") {
+        reject(new Error(`the binary helper answered nothing: ${stderr.join("").slice(0, 400)}`));
+        return;
+      }
+      resolve(bin);
     });
-    proc.once("exit", (code) => reject(new Error(`the service helper exited (${code}): ${stderr.join("").slice(0, 400)}`)));
+    proc.once("exit", (code) => {
+      if (code !== 0) {
+        reject(new Error(`the binary helper exited (${code}): ${stderr.join("").slice(0, 400)}`));
+      }
+    });
   });
-  serviceProc = proc;
-  return address;
+}
+
+// sysmlGrpcCount is how many running processes carry the extension's
+// service command shape (`-report-address` is the spawn's own flag,
+// so unrelated sysml-grpc runs are not counted). The tests count
+// before a preview and after its stop: EX-5's rule that the service
+// the extension started goes down with it.
+function sysmlGrpcCount(): Promise<number> {
+  return new Promise((resolve) => {
+    cp.exec("ps -eo args=", (err, stdout) => {
+      const n = (err ? "" : stdout)
+        .split("\n")
+        .filter((l) => l.includes("sysml-grpc") && l.includes("-report-address"))
+        .length;
+      resolve(n);
+    });
+  });
 }
 
 // freePort is a port the kernel just found free, for the port setting.
@@ -97,16 +120,15 @@ async function waitFor(what: string, ok: () => boolean | Promise<boolean>, ms = 
 suite("SysML Preview over the real stack", () => {
   suiteSetup(async function (this: Mocha.Context) {
     this.timeout(120000);
-    let api: string;
+    let binary: string;
     try {
-      api = await startService();
+      binary = await grpcBinary();
     } catch (e) {
-      console.log(`[test] no service: ${String(e).slice(0, 200)}`);
+      console.log(`[test] no sysml-grpc binary: ${String(e).slice(0, 200)}`);
       this.skip();
       return;
     }
-    serviceApi = api;
-    console.log(`[test] service at ${api}`);
+    console.log(`[test] sysml-grpc at ${binary}`);
     let port: number;
     try {
       port = await freePort();
@@ -116,7 +138,7 @@ suite("SysML Preview over the real stack", () => {
       return;
     }
     const cfg = vscode.workspace.getConfiguration("sysml-preview", workspace().uri);
-    await cfg.update("api", api, vscode.ConfigurationTarget.Workspace);
+    await cfg.update("sysmlGrpcPath", binary, vscode.ConfigurationTarget.Workspace);
     await cfg.update("port", port, vscode.ConfigurationTarget.Workspace);
   });
 
@@ -125,15 +147,11 @@ suite("SysML Preview over the real stack", () => {
       return; // the suite skipped; there is nothing to undo
     }
     const cfg = vscode.workspace.getConfiguration("sysml-preview", workspace().uri);
-    await cfg.update("api", undefined, vscode.ConfigurationTarget.Workspace);
+    await cfg.update("sysmlGrpcPath", undefined, vscode.ConfigurationTarget.Workspace);
     await cfg.update("port", undefined, vscode.ConfigurationTarget.Workspace);
-    if (serviceProc?.pid) {
-      try {
-        process.kill(serviceProc.pid, "SIGTERM");
-      } catch {
-        // already gone
-      }
-    }
+    // A timed-out test's finally does not run (the suite's own rule),
+    // so the preview is stopped here too — the service with it.
+    await vscode.commands.executeCommand("sysml-preview.stopPreview");
   });
 
   setup(() => {
@@ -150,16 +168,20 @@ suite("SysML Preview over the real stack", () => {
     await vscode.commands.executeCommand("sysml-preview.stopPreview");
   });
 
-  test("preview publishes and serves, and stop closes the server but not the service", async function () {
+  test("preview publishes and serves, and stop stops the service the extension started", async function () {
     this.timeout(300000);
     console.log("[test] test 1: issuing previewSite");
     const cfg = vscode.workspace.getConfiguration("sysml-preview", workspace().uri);
     const port = cfg.get<number>("port")!;
     const url = `http://127.0.0.1:${port}/`;
 
+    const before = await sysmlGrpcCount();
     await vscode.commands.executeCommand("sysml-preview.previewSite");
     await waitFor("the site manifest", () => fs.existsSync(manifest()));
     console.log("[test] manifest written");
+    // EX-5: the extension started its own sysml-grpc from the setting.
+    await waitFor("the service the extension started", async () => (await sysmlGrpcCount()) > before);
+    console.log("[test] the extension's service is running");
     const m = JSON.parse(fs.readFileSync(manifest(), "utf8"));
     assert.ok(Array.isArray(m.pages) && m.pages.length > 0, "the manifest describes the site");
     // EX-2: the entries name the model's files as the workspace reads
@@ -174,11 +196,13 @@ suite("SysML Preview over the real stack", () => {
     const pageUrl = `${url}${(m.pages[0] as { href: string }).href}`;
     assert.strictEqual(await probe(pageUrl), 200, "a page of the site is served");
 
-    // The external service is untouched by the preview's own stop.
+    // EX-5: the service goes down with the preview — it is the
+    // preview's own, not a shared external one.
     await vscode.commands.executeCommand("sysml-preview.stopPreview");
     await waitFor("the server closed", async () => (await probe(url)) === "refused", 30000);
     console.log("[test] stopped, server closed");
-    assert.ok(serviceProc?.pid && alive(serviceProc.pid), "the external service is still running");
+    await waitFor("the service stopped", async () => (await sysmlGrpcCount()) === before, 30000);
+    console.log("[test] the extension's service is stopped");
     // The published site stays after a stop.
     assert.ok(fs.existsSync(manifest()), "the site the run published stays on disk");
   });
@@ -278,13 +302,3 @@ suite("SysML Preview over the real stack", () => {
     }, 120000);
   });
 });
-
-// alive is whether a process answers signal 0.
-function alive(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch {
-    return false;
-  }
-}

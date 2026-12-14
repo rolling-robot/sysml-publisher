@@ -8,8 +8,11 @@ The engine is self-contained (EX-5): the extension runs the publisher
 in-process, under WASM Ruby — the tool's own Ruby modules, Asciidoctor
 and the Connect client are bundled in the package — so the machine
 needs no Ruby, no gems and no launcher. The one external piece is the
-SysML service itself (`sysml-grpc` from OpenSysML): you run it where
-you like and name it by address.
+sysml-grpc binary: the extension starts it itself when the preview
+starts, from the binary the `sysmlGrpcPath` setting names, and stops
+it when the preview stops — you point the setting at a `sysml-grpc`
+built from OpenSysML and the extension runs it where the model is
+parsed.
 
 `SysML: Preview Site` publishes the workspace's model and serves the
 site on a port it picks; `SysML: Stop Preview` and `SysML: Restart
@@ -27,9 +30,12 @@ rules, the engine's own).
 
 Settings:
 
-- `sysml-preview.api` — the address of the sysml-grpc service the model
-  is parsed by, e.g. `localhost:50051` (required: the engine runs the
-  publisher, not the service).
+- `sysml-preview.sysmlGrpcPath` — the sysml-grpc the extension starts
+  and stops with the preview: an absolute or workspace-relative path
+  to the binary, or a name looked up on `PATH` (default
+  `sysml-grpc`). The extension runs it with kernel-chosen ports and
+  dials the address it reports; a binary it cannot find or start
+  fails the preview with the reason.
 - `sysml-preview.modelDir` — the model folder, relative to the
   workspace (default `.`: the workspace folder itself, every `.sysml`
   and `.kerml` file under it).
@@ -65,12 +71,13 @@ manifest (tens of MB, the WASM module among them).
 Tests: `npm test` — unit tests in plain node (`npm run test:unit`: the
 log parser, the manifest resolver), and integration over the real
 stack (`npm run test:integration`: `@vscode/test-cli` opens the
-committed `test-workspace`, starts a sysml-grpc of the repo's own
-`Service.start` for the engine to publish through, and checks the
-publish, the serve, the stop and the diagnostics against it). Without
-the service obtainable — no OpenSysML checkout beside the repo — the
-integration suite skips and says why. Results also land in
-`test-results.json`.
+committed `test-workspace`, names the sysml-grpc binary the repo's
+service_binary rule finds or builds by the `sysmlGrpcPath` setting,
+and checks the publish, the serve, the diagnostics — and that the
+service the extension started goes down with the preview — against
+them). Without the binary obtainable — no sysml-grpc on PATH, no
+OpenSysML checkout beside the repo — the integration suite skips and
+says why. Results also land in `test-results.json`.
 
 The packaged artifact itself is verified the same way:
 `SYSML_PREVIEW_VSIX=$PWD/sysml-preview-<version>.vsix npx vscode-test`

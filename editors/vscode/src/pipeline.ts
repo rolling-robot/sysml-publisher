@@ -1,11 +1,11 @@
 // The pipeline manager (EX-5, EX-6): it runs the publish loop the
 // extension is built around — a WASM Ruby VM in this host publishes the
-// workspace's model over the Connect surface to an external
-// sysml-grpc, writes the site folder, and reports; the manager serves
-// the site folder statically, watches the model for changes, parses
-// the records the driver writes to stdout, and turns them into state
-// and events for the status bar, the preview panel and the
-// diagnostics. The record vocabulary and the publish rules are the
+// workspace's model over the Connect surface to a sysml-grpc the
+// extension starts itself, writes the site folder, and reports; the
+// manager serves the site folder statically, watches the model for
+// changes, parses the records the driver writes to stdout, and turns
+// them into state and events for the status bar, the preview panel and
+// the diagnostics. The record vocabulary and the publish rules are the
 // command line's own (CLI-6, CLI-11): a failed republish keeps the
 // published site and reports its model errors; only the first publish
 // can fail the preview.
@@ -20,6 +20,7 @@ import * as path from "path";
 import * as vscode from "vscode";
 import { LogRecord, parseRecord, rawLines } from "./log";
 import { siteConfigFor } from "./manifest";
+import { startService, SysmlService } from "./service";
 import { startServer, Served } from "./serve";
 import { startRuby, RubyRuntime } from "./wasm";
 
@@ -60,6 +61,7 @@ export class PipelineManager implements vscode.Disposable {
   private pendingPublish = false;
   private attempts = 0;
   private api = "";
+  private service?: SysmlService;
   private readonly modelDirDefault: string;
   private readonly macrosDirDefault: string;
 
@@ -103,20 +105,33 @@ export class PipelineManager implements vscode.Disposable {
     const gen = ++this.generation;
     this.stopping = false;
     const cfg = vscode.workspace.getConfiguration("sysml-preview", workspace.uri);
-    const api = cfg.get<string>("api") ?? "";
-    this.api = api;
-    if (api === "" || api === "local") {
-      this.fail("the engine needs a running sysml-grpc: set sysml-preview.api to its address");
+    const grpcSetting = cfg.get<string>("sysmlGrpcPath") ?? "sysml-grpc";
+    // The service is the extension's own (EX-5): started here, from the
+    // setting's binary, stopped with the preview. It runs with
+    // kernel-chosen ports and reports the address on its stdout.
+    let service: SysmlService;
+    try {
+      service = await startService(grpcSetting);
+    } catch (e) {
+      this.fail(`${message(e)}`);
       return;
     }
+    if (gen !== this.generation) {
+      await service.stop();
+      return;
+    }
+    this.service = service;
+    this.api = service.address;
     // The service is reached before anything boots, with plain http:
     // the extension host's global fetch ends the host on a refused
     // connection (Electron's proxy handling), and a dead service would
     // otherwise surface as exactly that. Any HTTP answer — even the
     // 404 a GET of / carries — means something serves the address;
     // Connect needs no more before the model's first read.
-    if (!(await serviceAnswers(api))) {
-      this.fail(`the SysML service at ${api} answers nothing: start a sysml-grpc and set sysml-preview.api to its address`);
+    if (!(await serviceAnswers(this.api))) {
+      await service.stop();
+      this.service = undefined;
+      this.fail(`the SysML service the extension started at ${this.api} answers nothing: its log said it was starting, but nothing serves the address`);
       return;
     }
     let port: number;
@@ -139,12 +154,13 @@ export class PipelineManager implements vscode.Disposable {
       server = await startServer(siteDir, port);
       if (gen !== this.generation) {
         await server.close();
+        await service.stop();
         return;
       }
       this.server = server;
       const runtime = await startRuby(this.extensionPath, {
         workspace: workspace.uri.fsPath,
-        api,
+        api: this.api,
         modelDir,
         siteDir: siteConfig.dir,
         title: siteConfig.title,
@@ -154,6 +170,7 @@ export class PipelineManager implements vscode.Disposable {
       });
       if (gen !== this.generation) {
         runtime.dispose();
+        await service.stop();
         return;
       }
       this.runtime = runtime;
@@ -163,6 +180,8 @@ export class PipelineManager implements vscode.Disposable {
       this.pumpTimer = setInterval(() => this.runtime?.pump((chunk) => this.chunk(chunk)), 250);
     } catch (e) {
       this.fail(`the engine failed to start: ${message(e)}`);
+      await service.stop();
+      this.service = undefined;
       return;
     }
 
@@ -189,10 +208,12 @@ export class PipelineManager implements vscode.Disposable {
   }
 
   // stop ends the preview: the server closes, the watcher stops, the
-  // VM is let go; the site it published stays on disk. Stopping a
-  // stopped preview does nothing.
+  // VM is let go, and the sysml-grpc the extension started (EX-5) is
+  // stopped — it is the preview's own, not a shared external one; the
+  // site it published stays on disk. Stopping a stopped preview does
+  // nothing.
   async stop(): Promise<void> {
-    if (!this.runtime && !this.server && !this.watch) {
+    if (!this.runtime && !this.server && !this.watch && !this.service) {
       return;
     }
     this.generation++;
@@ -212,7 +233,13 @@ export class PipelineManager implements vscode.Disposable {
     }
     this.runtime?.dispose();
     this.runtime = undefined;
+    const service = this.service;
+    this.service = undefined;
+    if (service) {
+      await service.stop();
+    }
     this.address = undefined;
+    this.api = "";
     this.setState("stopped");
   }
 
@@ -270,13 +297,14 @@ export class PipelineManager implements vscode.Disposable {
       return false;
     }
     // The service is reached again before every republish, with plain
-    // http (the preflight's reason): a service that died between
-    // publishes fails the attempt as a report, not a crash.
+    // http (the preflight's reason): the extension's own service that
+    // died between publishes fails the attempt as a report, not a
+    // crash.
     if (n > 1 && !(await serviceAnswers(this.api))) {
       this.line(JSON.stringify({
         level: "warn", time: new Date().toISOString().replace(/\.\d+Z$/, "Z"),
         msg: "republishing failed; the published site stays (CLI-11)",
-        error: `the SysML service at ${this.api} answers nothing`,
+        error: `the SysML service at ${this.api} answers nothing: restart the preview to start it again`,
       }));
       return false;
     }
