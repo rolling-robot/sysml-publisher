@@ -61,10 +61,19 @@ module SysmlPublisher
       attr_writer :dot
       attr_writer :drawio_cmd
 
-      def initialize(model:, dot: "", drawio_cmd: "drawio")
+      # procs is the host's runner of the two program renders: it answers
+      # layout_dot(dot_text) -> svg, and export_drawio(xml) -> svg or nil
+      # (the source listing, MC-21). It is how an engine that cannot run
+      # programs renders views at all — WASM Ruby in the extension — and
+      # how a host elsewhere runs its programs its own way. nil runs the
+      # programs here (Open3), the command line's way.
+      attr_writer :procs
+
+      def initialize(model:, dot: "", drawio_cmd: "drawio", procs: nil)
         @model = model
         @dot = dot
         @drawio_cmd = drawio_cmd
+        @procs = procs
         @mu = Mutex.new
         @cache = {}
       end
@@ -158,20 +167,25 @@ module SysmlPublisher
                    error: nil)
       end
 
-      # layout lays DOT out as SVG with dot -Tsvg.
+      # layout lays DOT out as SVG with dot -Tsvg, the procs' way when one
+      # was given, else the program here.
       def layout(dot_text)
+        return @procs.layout_dot(dot_text) if @procs
+
         program = @dot.empty? ? "dot" : @dot
         run(program, "dot", ["-Tsvg"], dot_text)
       end
 
-      # export_drawio draws a draw.io rendering as SVG with draw.io's
-      # export command, the way the desktop application writes a file
-      # out: the rendering to a temporary .drawio, `-x -f svg` into a
-      # temporary .svg, the SVG read back and both files deleted. nil
-      # when the export cannot run or fails: the rendering is shown as
-      # the source it is, and a draw.io the machine lacks is no failure
-      # (MC-21).
+      # export_drawio draws a draw.io rendering as SVG, the procs' way
+      # when one was given, else with draw.io's export command here, the
+      # way the desktop application writes a file out: the rendering to a
+      # temporary .drawio, `-x -f svg` into a temporary .svg, the SVG read
+      # back and both files deleted. nil when the export cannot run or
+      # fails: the rendering is shown as the source it is, and a draw.io
+      # the machine lacks is no failure (MC-21).
       def export_drawio(xml)
+        return @procs.export_drawio(xml) if @procs
+
         require "tempfile"
         program = @drawio_cmd.empty? ? "drawio" : @drawio_cmd
         src = Tempfile.create(["sysml-publish", ".drawio"])
@@ -226,6 +240,23 @@ module SysmlPublisher
         return status.to_s if last.empty?
 
         last.delete_prefix("#{program}: ")
+      end
+    end
+
+    # NoPrograms is the procs of an engine that runs no programs: WASM
+    # Ruby, the extension's engine, has no fork and no exec. dot's layout
+    # fails with the way out; drawio's export is refused (nil), which
+    # leaves the drawio rendering the source it is — the machine lacks no
+    # draw.io here, the engine runs nothing (MC-21's fallback is the
+    # answer either way).
+    class NoPrograms
+      def layout_dot(_dot_text)
+        raise Error, "dot is unavailable: this engine runs no programs; " \
+                     "render the dot views with the command line's -dot"
+      end
+
+      def export_drawio(_xml)
+        nil
       end
     end
   end

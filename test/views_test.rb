@@ -105,6 +105,41 @@ module SysmlPublisher
         assert_equal "drawio", r.renderer
       end
 
+      # The service-written renderers need no program at all: mermaid is
+      # the source the page's mermaid.js draws, plantuml and d2 the source
+      # shown as a listing (MC-21). They render with no procs either way —
+      # this is the path the preview's engine takes (EX-9).
+      def test_the_source_renderers_need_no_program
+        %w[mermaid plantuml d2].each do |renderer|
+          r = InProcess.new(model: @model, procs: NoPrograms.new)
+                        .render_with("V::sys::interfaces", renderer)
+          assert_nil r.svg, renderer
+          assert_equal renderer, r.renderer
+          refute_empty r.source, renderer
+        end
+      end
+
+      # NoPrograms, the procs of an engine that runs no programs (WASM
+      # Ruby, the extension's): dot's layout fails naming the way out, and
+      # the drawio rendering is the source it is — no failure, the
+      # listing (MC-21); a table still renders, needing no program.
+      def test_no_programs
+        v = InProcess.new(model: @model, procs: NoPrograms.new)
+
+        err = assert_raises(Error) do
+          v.render("V::sys::interfaces")
+        end
+        assert_equal "dot is unavailable: this engine runs no programs; " \
+                     "render the dot views with the command line's -dot",
+                     err.message
+
+        r = v.render_with("V::sys::interfaces", "drawio")
+        assert_nil r.svg
+        assert_includes r.source, "<mxfile"
+
+        assert_equal 6, v.render("V::partsTable").table.length
+      end
+
       # Renderings are kept, failures included, so a view shown on several
       # pages is rendered once (MC-3).
       def test_the_renderings_are_kept
