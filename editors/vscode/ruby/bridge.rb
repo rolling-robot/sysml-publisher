@@ -53,10 +53,14 @@ module SysmlPreview
       return resp.body if resp.status == 200 && !resp.body.empty?
 
       raise SysmlPublisher::Error, resp.body.empty? ? "the renderer bridge answered #{resp.status}" : resp.body
-    rescue ConnectRPC::Error, SystemCallError, SocketError, IOError => e
+    rescue ConnectRPC::Error, SystemCallError, IOError => e
       # The transport's refusal: a fetch carries its own ConnectRPC::Error
       # (ConnectWasm::Fetch), Net::HTTP a SystemCallError — the reason
-      # either way is that nothing answers the bridge.
+      # either way is that nothing answers the bridge. No SocketError
+      # here: the WASM engine loads no socket, the constant does not
+      # exist in its VM, and Ruby resolves a rescue list's constants at
+      # match time — an undefined one would turn every refused answer
+      # into a NameError that masks the bridge's message.
       raise SysmlPublisher::Error, "the renderer bridge is unreachable: #{e.message}"
     end
 

@@ -87,6 +87,24 @@ module SysmlPublisher
       end
     end
 
+    # A refused answer under the WASM constant set: the engine loads no
+    # socket, so SocketError does not exist in its VM — and Ruby resolves
+    # a rescue list's constants at match time, so naming it turned every
+    # non-200 answer into `uninitialized constant ... SocketError`,
+    # masking the bridge's message. The message passes through now.
+    def test_a_refused_answer_without_socket
+      address = start_server(500, 'dot: Error: Layout type: "neato" not recognized')
+      saved = Object.const_defined?(:SocketError) ? Object.const_get(:SocketError) : nil
+      Object.send(:remove_const, :SocketError) if saved
+      err = assert_raises(Error) do
+        SysmlPreview::Bridge.new(address).layout_dot("digraph {}")
+      end
+      assert_equal 'dot: Error: Layout type: "neato" not recognized', err.message
+    ensure
+      Object.const_set(:SocketError, saved) if saved
+      stop_server
+    end
+
     # An empty answer is no SVG: the dot layout fails, the drawio export
     # falls back to its source.
     def test_an_empty_answer_is_no_svg

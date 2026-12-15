@@ -49,8 +49,10 @@ function answer(req: http.IncomingMessage, res: http.ServerResponse, dot: string
     const src = Buffer.concat(chunks).toString("utf8");
     if (req.url === "/dot") {
       // The diagram: dot -Tsvg, the rendering on stdin, the SVG on
-      // stdout (the CLI's layout, Open3.capture3's shape).
-      runProgram(dot, ["-Tsvg"], src)
+      // stdout (the CLI's layout, Open3.capture3's shape). The label
+      // and the messages are the CLI's, so a failure names the same
+      // reason the command line's macro warning does (MC-21, EX-10).
+      runProgram("dot", dot, ["-Tsvg"], src)
         .then((svg) => ok(res, svg))
         .catch((e: RenderError) => fail(res, e));
     } else if (req.url === "/drawio") {
@@ -86,10 +88,12 @@ interface RenderError {
 }
 
 // runProgram runs the program with the source on stdin and answers its
-// stdout. A program that cannot be started is 503's cannot-run; one
-// that fails is 500's failed-run, its last stderr line the reason (the
-// CLI's last_line rule).
-function runProgram(program: string, argv: string[], stdin = ""): Promise<string> {
+// stdout. A program that cannot be started is 503's cannot-run, the
+// CLI's wording — the system error's own phrase and the command as
+// given ("No such file or directory - /usr/bin/dot"); one that fails is
+// 500's failed-run, its last stderr line the reason, the program's own
+// "name: " prefix stripped, as the CLI's last_line strips it.
+function runProgram(label: string, program: string, argv: string[], stdin = ""): Promise<string> {
   return new Promise((resolve, reject) => {
     // A spawn that throws is invalid arguments; a missing program is an
     // error event, handled below.
@@ -99,22 +103,39 @@ function runProgram(program: string, argv: string[], stdin = ""): Promise<string
     child.stdout.on("data", (c: Buffer) => (out += c.toString("utf8")));
     child.stderr.on("data", (c: Buffer) => (err += c.toString("utf8")));
     child.on("error", (e: Error & { code?: string }) => {
-      reject({ kind: "cannot-run", message: `cannot run ${path.basename(program)}: ${e.message}` });
+      const phrase = CannotRun[e.code ?? ""] ?? e.message;
+      reject({ kind: "cannot-run", message: `cannot run ${label}: ${phrase} - ${program}` });
     });
     child.on("close", (code: number | null) => {
       if (code === 0) {
         resolve(out);
         return;
       }
-      const last = err.trim().split("\n").pop() ?? "";
-      reject({
-        kind: "failed",
-        message: `${path.basename(program)}: ${last || `exit status ${code}`}`,
-      });
+      reject({ kind: "failed", message: `${label}: ${lastLine(err, program, code)}` });
     });
     child.stdin.on("error", () => { /* the close carries the failure */ });
     child.stdin.end(stdin);
   });
+}
+
+// CannotRun is the strerror phrase of the spawn errors a missing or
+// unrunnable program gets, the CLI's Errno messages.
+const CannotRun: Record<string, string> = {
+  ENOENT: "No such file or directory",
+  EACCES: "Permission denied",
+  EPERM: "Operation not permitted",
+};
+
+// lastLine is what the failing program wrote to stderr, its non-empty
+// lines with the command's own "name: " prefix stripped and joined with
+// "; ", or its exit status when it wrote nothing — the CLI's
+// stderr_reason (EX-10): the informative first line is kept, never only
+// the last.
+function lastLine(stderr: string, program: string, code: number | null): string {
+  const lines = stderr.trim().split("\n")
+    .map((l) => l.trim().startsWith(`${program}: `) ? l.trim().slice(`${program}: `.length) : l.trim())
+    .filter((l) => l !== "");
+  return lines.length ? lines.join("; ") : `exit status ${code}`;
 }
 
 // exportDrawio draws a draw.io rendering as SVG the way the desktop
@@ -125,7 +146,7 @@ function exportDrawio(program: string, xml: string): Promise<string | null> {
   const src = path.join(dir, "rendering.drawio");
   const out = path.join(dir, "rendering.svg");
   fs.writeFileSync(src, xml);
-  return runProgram(program, ["-x", "-f", "svg", "-o", out, src])
+  return runProgram("drawio", program, ["-x", "-f", "svg", "-o", out, src])
     .then(() => {
       const svg = fs.readFileSync(out, "utf8");
       return svg.length ? svg : null;

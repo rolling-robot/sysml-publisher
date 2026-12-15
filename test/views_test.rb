@@ -58,7 +58,9 @@ module SysmlPublisher
       end
 
       # Only a diagram needs a program: with no dot to run, a table still
-      # renders and a diagram is named as failing to run.
+      # renders and a diagram is named as failing to run. The message is
+      # the CLI's own, and the bridge's (EX-10): the system error's
+      # phrase and the command as given.
       def test_a_table_needs_no_program
         v = InProcess.new(model: @model, dot: "/nonexistent/dot")
         r = v.render("V::partsTable")
@@ -67,7 +69,45 @@ module SysmlPublisher
         err = assert_raises(Error) do
           v.render("V::sys::interfaces")
         end
-        assert err.message.start_with?("cannot run dot: "), err.message
+        assert_equal "cannot run dot: No such file or directory - /nonexistent/dot", err.message
+      end
+
+      # A layout engine that runs and fails names its own reason, its
+      # last stderr line: here Graphviz's own word for an unknown layout.
+      # The extension's renderer bridge answers the same message (MC-21,
+      # EX-10), so the preview's warning is the command line's.
+      def test_a_failing_engine_names_its_reason
+        stub = File.join(Dir.mktmpdir, "dot")
+        File.write(stub, "#!/bin/sh\necho 'Error: Layout type: \"neato\" not recognized' >&2\nexit 1\n")
+        FileUtils.chmod("+x", stub)
+        err = assert_raises(Error) do
+          InProcess.new(model: @model, dot: stub).render("V::sys::interfaces")
+        end
+        assert_equal 'dot: Error: Layout type: "neato" not recognized', err.message
+      ensure
+        FileUtils.remove_entry(File.dirname(stub)) if stub && File.exist?(File.dirname(stub))
+      end
+
+      # A program that writes several stderr lines keeps them all, the
+      # informative first among them: Graphviz's two errors for an
+      # unknown layout — "Layout was not done.  Missing layout plugins?"
+      # is the generic second, and a last-line rule named only it.
+      def test_a_failing_engine_keeps_its_lines
+        stub = File.join(Dir.mktmpdir, "dot")
+        File.write(stub, <<~SH)
+          #!/bin/sh
+          echo 'Error: Layout type: "neato" not recognized. Use one of: dot' >&2
+          echo 'Error: Layout was not done.  Missing layout plugins?' >&2
+          exit 2
+        SH
+        FileUtils.chmod("+x", stub)
+        err = assert_raises(Error) do
+          InProcess.new(model: @model, dot: stub).render("V::sys::interfaces")
+        end
+        assert_equal 'dot: Error: Layout type: "neato" not recognized. Use one of: dot; ' \
+                     "Error: Layout was not done.  Missing layout plugins?", err.message
+      ensure
+        FileUtils.remove_entry(File.dirname(stub)) if stub && File.exist?(File.dirname(stub))
       end
 
       # MC-21, CLI-8: a drawio rendering is an image, drawn by the drawio

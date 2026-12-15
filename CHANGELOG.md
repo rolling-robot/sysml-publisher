@@ -9,6 +9,19 @@
   page the panel shows otherwise. The refresh used to ride the editor
   sync, so with the preview itself in focus, or a caret over a
   document no page shows, a regenerated site kept the pane stale.
+- A layout engine's failure names its whole reason now (MC-21, EX-10):
+  a failing program's stderr is kept line by line, joined with `; ` —
+  Graphviz writes `Error: Layout type: … not recognized` and only then
+  the generic `Layout was not done.  Missing layout plugins?`, and the
+  warning named only the misleading last line. The extension's
+  renderer bridge answers the command line's messages, the same words
+  on both tools.
+- The extension's bridge client no longer names `SocketError` in its
+  rescue list — the WASM engine loads no socket, the constant does not
+  exist in its VM, and Ruby resolves a rescue list's constants at
+  match time, so a non-200 bridge answer raised `uninitialized
+  constant ... SocketError` instead of the bridge's message. The
+  message passes through now.
 
 ## 0.8.0 — 2026-12-15
 

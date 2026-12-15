@@ -721,7 +721,12 @@ Rules every AsciiDoc macro of the tool follows; AM-1 is the first macro.
   A target that names no view, a macro's element that is not a view, a
   renderer the macro does not take, a program that cannot be run and a view
   the renderer cannot render shall fail the macro (MC-19), with the message
-  the renderer gives.
+  the renderer gives: a program's reason is what it wrote to stderr —
+  every non-empty line, the informative first among them kept, never only
+  the last (Graphviz writes =Error: Layout type: … not recognized= and
+  only then the generic =Layout was not done.  Missing layout plugins?=) —
+  and the extension's renderer bridge (EX-10) answers the command line's
+  messages, the preview's warning naming the same reason.
 - MC-23 :: The block macro =sysml-ifaces::[<element>][]= shall be replaced by
   a bullet list of the interfaces and connections the target is on: every
   =ConnectionUsage= and =InterfaceUsage= of the whole model whose ends

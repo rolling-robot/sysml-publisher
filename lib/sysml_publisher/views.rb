@@ -218,28 +218,43 @@ module SysmlPublisher
       end
 
       # run runs the program with stdin and returns its stdout. A program
-      # that cannot be started is an error naming it; one that fails is an
-      # error of the last line it wrote to stderr.
+      # that cannot be started is an error naming it; one that fails is
+      # an error of what it wrote to stderr — every non-empty line,
+      # joined with "; ", the informative first among them kept: Graphviz
+      # writes "Error: Layout type: … not recognized" and only then the
+      # generic "Layout was not done.  Missing layout plugins?", and a
+      # last-line rule would name the misleading one.
       def run(program, label, argv, stdin = nil)
         require "open3"
         opts = stdin.nil? ? {} : { stdin_data: stdin }
         out, err, status = Open3.capture3(program, *argv, **opts)
         return out if status.success?
 
-        raise Error, "#{label}: #{last_line(err, label, status)}"
+        raise Error, "#{label}: #{stderr_reason(err, program, status)}"
       rescue Errno::ENOENT, Errno::EACCES => e
         raise Error, "cannot run #{label}: #{e.message}"
       end
 
-      # last_line is the last line a failing program wrote to stderr,
-      # without its "program: " prefix, or its exit status when it wrote
-      # nothing.
-      def last_line(stderr, program, status)
-        lines = stderr.strip.split("\n")
-        last = lines.last.to_s.strip
-        return status.to_s if last.empty?
+      # stderr_reason is what a failing program wrote to stderr, its
+      # non-empty lines with the command's own "name: " prefix stripped,
+      # joined with "; " — or the exit status when it wrote nothing.
+      # The extension's renderer bridge answers the same (EX-10).
+      def stderr_reason(stderr, program, status)
+        lines = stderr.strip.split("\n").map { |l| l.strip.delete_prefix("#{program}: ") }.reject(&:empty?)
+        return status.to_s if lines.empty?
 
-        last.delete_prefix("#{program}: ")
+        lines.join("; ")
+      end
+
+      # stderr_reason is what a failing program wrote to stderr, its
+      # non-empty lines with the command's own "name: " prefix stripped,
+      # joined with "; " — or the exit status when it wrote nothing.
+      # The extension's renderer bridge answers the same (EX-10).
+      def stderr_reason(stderr, program, status)
+        lines = stderr.strip.split("\n").map { |l| l.strip.delete_prefix("#{program}: ") }.reject(&:empty?)
+        return status.to_s if lines.empty?
+
+        lines.join("; ")
       end
     end
 
