@@ -684,7 +684,10 @@ What is worth knowing to change it:
 - **The panel** (`src/panel.ts`): a webview whose content is one
   iframe on the served URL, `retainContextWhenHidden`; navigation is a
   cache-busting reload, since a src set to the URL it already has does
-  not reload.
+  not reload. A republish refreshes the panel (EX-2): the active
+  model editor's page when one resolves, the page the panel shows
+  otherwise — a republish is never left on display stale, whatever has
+  the focus.
 - **The diagnostics** (`src/diagnostics.ts`): the EX-3 rule — attempt
   buffers per publish, applied on the success records or on the
   failure ones; a location-less macro warning is left off.

@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- The preview pane follows a republish now (EX-2): after every `site
+  published` or `site republished` record the panel shows the site as
+  it now is — the active model editor's page when one resolves, the
+  page the panel shows otherwise. The refresh used to ride the editor
+  sync, so with the preview itself in focus, or a caret over a
+  document no page shows, a regenerated site kept the pane stale.
+
 ## 0.8.0 — 2026-12-15
 
 ### Added

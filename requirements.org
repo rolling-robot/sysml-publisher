@@ -342,7 +342,10 @@
   in tree order among pages sharing a location; a document no page
   shows leaves the panel alone. After every =site published= or =site
   republished= record the panel shall show the site as it now is
-  (PT-7: the host re-reads the manifest, never caches).
+  (PT-7: the host re-reads the manifest, never caches) — the resolved
+  page when an editor resolves one, the page the panel shows
+  otherwise: the refresh is never left to the editor's sync, and a
+  republish is never on display stale.
 - EX-3 :: The run's log records shall become diagnostics on the model
   documents: =model error= as errors, =model warning= and macro
   warnings as warnings, each at the file and line the record names

@@ -63,6 +63,20 @@ export class PreviewPanel {
     this.load(this.currentHref);
   }
 
+  // reloadCurrent re-renders the page the panel shows — the landing
+  // page before any navigation — on the base URL now serving. It is
+  // the republish's refresh (EX-2: after every site published or site
+  // republished record the panel shows the site as it now is), taken
+  // when no model editor resolves to carry the reload: the panel is
+  // never left showing the site as it was.
+  reloadCurrent(baseUrl: string): void {
+    if (!this.panel) {
+      return;
+    }
+    this.baseUrl = baseUrl;
+    this.load(this.currentHref);
+  }
+
   close(): void {
     this.panel?.dispose();
     this.panel = undefined;

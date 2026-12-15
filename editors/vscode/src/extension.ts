@@ -29,32 +29,36 @@ export function activate(context: vscode.ExtensionContext): void {
 
   // sync points the panel at the active editor's page, when the
   // preview serves: the manifest (PT-7) resolves the document, and the
-  // caret line picks among the elements one file documents.
-  const sync = (refresh = false): void => {
+  // caret line picks among the elements one file documents. It answers
+  // whether it pointed the panel — false when nothing resolved, so a
+  // caller that must show the site as it now is can fall back to
+  // reloading the page the panel shows.
+  const sync = (refresh = false): boolean => {
     if (!baseUrl || !manager.url) {
-      return;
+      return false;
     }
     const ws = workspace();
     if (!ws) {
-      return;
+      return false;
     }
     const editor = vscode.window.activeTextEditor;
     if (!editor || !isModelDocument(editor.document.uri)) {
-      return;
+      return false;
     }
     const m = loadManifest(path.join(ws.uri.fsPath, siteDirFor(ws)));
     if (!m) {
-      return;
+      return false;
     }
     const page = resolvePage(m, editor.document.uri.fsPath, editor.selection.active.line + 1);
     if (!page) {
-      return; // this document shows no page; the panel keeps its own
+      return false; // this document shows no page; the panel keeps its own
     }
     if (refresh) {
       panel.reload(manager.url, page.href);
     } else {
       panel.navigate(manager.url, page.href);
     }
+    return true;
   };
 
   const setState = (state: State, detail?: string) => {
@@ -94,9 +98,15 @@ export function activate(context: vscode.ExtensionContext): void {
       onState: setState,
       onPublished: () => {
         // The published site changed (the success records were already
-        // turned into diagnostics): the panel re-syncs, in case the
-        // caret's page is now elsewhere or gone.
-        sync(true);
+        // turned into diagnostics): the panel shows the site as it now
+        // is (EX-2). When the active editor is a model document that
+        // resolves, the refresh is its page; when nothing resolves —
+        // the preview itself in focus, or a document no page shows —
+        // the panel reloads the page it shows, so a republish is never
+        // left on display stale.
+        if (!sync(true) && manager.url) {
+          panel.reloadCurrent(manager.url);
+        }
       },
       onRecords: (records) => {
         const ws = workspace();

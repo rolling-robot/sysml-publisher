@@ -20,7 +20,9 @@ Preview` manage the preview, and the status bar shows its state. The
 preview panel opens beside the editor once the site is served: the page
 of the active editor's document, following the caret through the site
 manifest (`site.json`, PT-7) — a file that documents several elements
-changes page as the caret moves among them; a republish re-syncs.
+changes page as the caret moves among them; a republish re-syncs, and
+the pane is never left stale: when no model editor resolves — the
+preview itself in focus, say — the panel reloads the page it shows.
 `SysML: Reveal Current Page` points the panel at the active document's
 page (or starts the preview first). The model's errors and warnings
 land in the Problems panel: a successful publish shows that publish's
