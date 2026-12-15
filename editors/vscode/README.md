@@ -7,12 +7,28 @@ warnings in the Problems panel.
 The engine is self-contained (EX-5): the extension runs the publisher
 in-process, under WASM Ruby — the tool's own Ruby modules, Asciidoctor
 and the Connect client are bundled in the package — so the machine
-needs no Ruby, no gems and no launcher. The one external piece is the
-sysml-grpc binary: the extension starts it itself when the preview
-starts, from the binary the `sysmlGrpcPath` setting names, and stops
-it when the preview stops — you point the setting at a `sysml-grpc`
-built from OpenSysML and the extension runs it where the model is
-parsed.
+needs no Ruby, no gems and no launcher. What the machine does need:
+
+- **The sysml-grpc binary**: the extension starts it itself when the
+  preview starts, from the binary the `sysmlGrpcPath` setting names
+  (default: `sysml-grpc` from `PATH`), and stops it when the preview
+  stops — point the setting at a `sysml-grpc` built from the OpenSysML
+  repository (a Go toolchain, where you build it), and the extension
+  runs it where the model is parsed.
+- **Graphviz `dot`** for `sysml-view`'s default renderer, named by
+  `dotPath` (default: `dot` from `PATH`); on Ubuntu install the `neato`
+  layout plugin beside it (`sudo apt install libgvplugin-neato-layout8`)
+  — OpenSysML's view DOT asks for the `neato` layout, and Ubuntu splits
+  Graphviz's plugins out of the base package. The root README's
+  [renderers' dependencies](../../README.md#renderers-dependencies-optional)
+  carry the same list for the command line.
+- **draw.io's export** only for `renderer=drawio`, named by
+  `drawioPath` (default: `drawio` from `PATH`); a machine without it
+  shows the rendering's source, as the command line does. On a
+  display-less machine wrap the export in `xvfb-run` and name the
+  wrapper.
+
+Everything else — mermaid, plantuml, d2 — needs no program.
 
 `SysML: Preview Site` publishes the workspace's model and serves the
 site on a port it picks; `SysML: Stop Preview` and `SysML: Restart

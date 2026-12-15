@@ -292,6 +292,37 @@ bundle exec rake test     # optional: starts a sysml-grpc and runs the fixtures 
 `bin/sysml-publish` is a launcher that puts `lib/` on Ruby's load path;
 it needs no installation step.
 
+### Renderers' dependencies (optional)
+
+Everything renders without extra programs but the two that need one, and
+those degrade exactly as documented: a missing `dot` fails that macro's
+rendering, a missing draw.io shows the rendering's source instead of an
+image.
+
+- **Graphviz `dot`** — needed by `sysml-view`'s default renderer (the
+  diagram and every table view). Debian/Ubuntu:
+  `sudo apt install graphviz`; macOS: `brew install graphviz`.
+  On Ubuntu the layout plugins are split out of the base package, and
+  OpenSysML's view DOT asks for the `neato` layout (it lays the view out
+  on the service and lets Graphviz draw the pre-positioned nodes), so a
+  view that works everywhere else can fail here with
+  `dot: Error: Layout type: "neato" not recognized` — install the plugin
+  beside the base package:
+  `sudo apt install libgvplugin-neato-layout8`. Other distributions
+  usually ship the plugins with `graphviz` itself.
+- **draw.io's export** — needed only by `renderer=drawio`. Install the
+  [draw.io desktop application](https://github.com/jgraph/drawio-desktop/releases)
+  (a `.deb` on Debian/Ubuntu; its export command is what runs). On a
+  display-less server the export needs a virtual display: wrap it, as in
+  a two-line script `#!/bin/sh\nexec xvfb-run -a drawio "$@"`, and name
+  the script with `-drawio CMD` (the extension's `drawioPath`).
+- **`mermaid`, `plantuml`, `d2`** — nothing to install: mermaid is drawn
+  in the browser by the site's own `mermaid.js`, plantuml and d2 are
+  shown as their source.
+- The **sysml-grpc service** itself is a Go program from the OpenSysML
+  repository (see [Quick start](#quick-start)) — a Go toolchain to build
+  it, or a service someone else serves.
+
 ## Documenting the model
 
 Documentation lives in the model, in textual representations whose language is
@@ -464,7 +495,7 @@ the element that owns the representation.
 | `sysml-ifaces::[<element>][name=short\|long]` | block | the interfaces and connections the element's ports are on: `i1 -> y`, or `i3 -> y, z` for the other parts |
 | `sysml-metadata-table::<metadata def>[]` | block | a table of that metadata's attributes on the element |
 | `sysml-value-table::[<element>][filter=<expression>]` | block | a table of the element's attributes and their values, its own first then those it inherits (the page's element without a target); `filter` keeps the rows the element-filter expression admits, as `sysml-member-list`'s does |
-| `sysml-view::[<view>][renderer=dot\|mermaid\|plantuml\|d2\|drawio]` | block | the view as OpenSysML renders it, in the renderer named: `dot` (the default) as an SVG picture, laid out by Graphviz's `dot`; `mermaid` in a `pre` the site's mermaid.js draws; `plantuml`, `d2` and `drawio` as a listing of their source. A table view is shown as a table by `dot` only |
+| `sysml-view::[<view>][renderer=dot\|mermaid\|plantuml\|d2\|drawio]` | block | the view as OpenSysML renders it, in the renderer named: `dot` (the default) as an SVG picture, laid out by Graphviz's `dot`; `mermaid` in a `pre` the site's mermaid.js draws; `plantuml` and `d2` as a listing of their source; `drawio` as an SVG picture drawn by draw.io's export, its source where the machine has none. A table view is shown as a table by `dot` only |
 | `sysml-fig::[<element>][]` | block | a Mermaid figure of an interface or a part: an interface's ends' common ancestor as the frame with an edge per pair of ends, or a part with its owned ports and the connections they are on; a part without ports fails with a placeholder |
 
 Inline macros go anywhere in text; block macros go on a line of their own.
@@ -709,12 +740,15 @@ docker run --rm -p 8080:8080 -v "$PWD/model:/model:ro" -v "$PWD/site:/site" \
 pipeline: it runs the publisher **in-process, under WASM Ruby** — the
 extension package is self-contained (the tool's Ruby modules,
 Asciidoctor and the Connect client bundled; no Ruby or gems to
-install), the only external piece being the sysml-grpc service the
-model is parsed by, named by address. It opens the site beside the
-editor in a panel, follows the active editor's document and its caret
-through the site manifest (`site.json`, PT-7), and puts the model's
-errors and warnings into the Problems panel. Its commands, settings,
-tests and packaging are documented in
+install). The external pieces are the sysml-grpc service the model is
+parsed by, which the extension starts and stops itself, and — for
+`sysml-view` — the Graphviz `dot` and draw.io's export that its
+renderer bridge runs where the WASM engine cannot
+([the extension's dependencies](editors/vscode/README.md)). It opens
+the site beside the editor in a panel, follows the active editor's
+document and its caret through the site manifest (`site.json`, PT-7),
+and puts the model's errors and warnings into the Problems panel. Its
+commands, settings, tests and packaging are documented in
 [editors/vscode/README.md](editors/vscode/README.md).
 
 
@@ -757,8 +791,12 @@ This is a first version.
   planned.
 - Views (`sysml-view`) are rendered by OpenSysML in process in the renderer
   named; the default `dot` is laid out by Graphviz, which must be installed
-  where the site is built, while `mermaid` is drawn in the browser and
-  `plantuml`, `d2` and `drawio` are shown as their source.
+  where the site is built — with the `neato` layout plugin on an Ubuntu
+  split-package install (see
+  [Requirements and building](#requirements-and-building)) —, `mermaid` is
+  drawn in the browser, `plantuml` and `d2` are shown as their source, and
+  `drawio` is an image where draw.io's export runs, its source where the
+  machine has none.
 - A failing macro leaves a placeholder and a warning; the run carries on.
 - The tool reads models through OpenSysML's SysML v2 API queries and element
   reads, which are not in an OpenSysML release yet: it is built against a
