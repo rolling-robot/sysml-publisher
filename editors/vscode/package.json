@@ -25,22 +25,22 @@
       {
         "command": "sysml-preview.previewSite",
         "title": "Preview Site",
-        "category": "SysML"
+        "category": "Sysml-Preview"
       },
       {
         "command": "sysml-preview.stopPreview",
         "title": "Stop Preview",
-        "category": "SysML"
+        "category": "Sysml-Preview"
       },
       {
         "command": "sysml-preview.restartPreview",
         "title": "Restart Preview",
-        "category": "SysML"
+        "category": "Sysml-Preview"
       },
       {
         "command": "sysml-preview.revealCurrentPage",
         "title": "Reveal Current Page",
-        "category": "SysML"
+        "category": "Sysml-Preview"
       }
     ],
     "configuration": {

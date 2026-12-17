@@ -30,8 +30,8 @@ needs no Ruby, no gems and no launcher. What the machine does need:
 
 Everything else — mermaid, plantuml, d2 — needs no program.
 
-`SysML: Preview Site` publishes the workspace's model and serves the
-site on a port it picks; `SysML: Stop Preview` and `SysML: Restart
+`Sysml-Preview: Preview Site` publishes the workspace's model and serves the
+site on a port it picks; `Sysml-Preview: Stop Preview` and `Sysml-Preview: Restart
 Preview` manage the preview, and the status bar shows its state. The
 preview panel opens beside the editor once the site is served: the page
 of the active editor's document, following the caret through the site
@@ -39,7 +39,7 @@ manifest (`site.json`, PT-7) — a file that documents several elements
 changes page as the caret moves among them; a republish re-syncs, and
 the pane is never left stale: when no model editor resolves — the
 preview itself in focus, say — the panel reloads the page it shows.
-`SysML: Reveal Current Page` points the panel at the active document's
+`Sysml-Preview: Reveal Current Page` points the panel at the active document's
 page (or starts the preview first). The model's errors and warnings
 land in the Problems panel: a successful publish shows that publish's
 own warnings; a failed republish adds its model errors beside the last
