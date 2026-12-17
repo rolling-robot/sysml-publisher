@@ -787,6 +787,9 @@ commands, settings, tests and packaging are documented in
 
 This is a first version.
 
+- A line written directly under a representation's document title is
+  Asciidoctor's document-header metadata, not content: write a blank
+  line after the title.
 - Models are read from files only; reading from a SysML v2 API server is
   planned.
 - Views (`sysml-view`) are rendered by OpenSysML in process in the renderer

@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Changed
+- PG-11 is dropped: a line written directly under a representation's
+  document title is Asciidoctor's document-header metadata again, and
+  is swallowed silently — the renderer no longer separates the title
+  from what follows with the blank line the header parse wants. Write
+  a blank line after the title (the README's limitations name it). No
+  fixture or example model carries the pattern, so no rendered output
+  changes.
+
 ### Fixed
 - The preview pane follows a republish now (EX-2): after every `site
   published` or `site republished` record the panel shows the site as

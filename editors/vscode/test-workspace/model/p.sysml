@@ -5,6 +5,7 @@ package P {
 
   part def Wheel {
     rep language "adoc" /* = Wheel page
+
     Wheels roll.
     */
   }
@@ -21,6 +22,7 @@ package P {
       render asInterconnectionDiagram;
     }
     rep language "adoc" /* = S page
+
     sysml-view::vw[renderer=mermaid]
 
     sysml-view::vw[renderer=dot]

@@ -322,7 +322,10 @@ header's author metadata — its own revision check matches nearly every
 line, so it could not be spared — and swallowed a macro or paragraph
 written there. The renderer now inserts the blank line the header
 needs (`Renderer#body_of`), and `Sources#inserted` moves the warning
-lines back so locations stay exact (MC-19).
+lines back so locations stay exact (MC-19). (Dropped later — see the
+changelog of December 2026: the requirement is gone, the renderer
+inserts nothing, and a line directly under the title is Asciidoctor
+header metadata again.)
 
 Lessons pinned:
 - **A plugin macro's `call.element` is `Macros::Element(id,

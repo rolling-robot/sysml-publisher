@@ -196,14 +196,6 @@
 - PG-10 :: The representation that gives the page its title shall not
   repeat that title in its body; the document titles of the page's other
   representations shall be shown in their bodies.
-- PG-11 :: A line written directly under a representation's document
-  title (no blank line between) shall be rendered as the content it is:
-  Asciidoctor's header parse reads the line after a doctitle as the
-  header's author metadata, which would swallow it — a macro, a
-  paragraph. The renderer separates the title from what follows with
-  the blank line the header needs; an attribute entry after the title
-  stays header metadata, and the separation keeps the warnings' model
-  locations (MC-19).
 - PG-12 :: Every page shall begin with its =<!DOCTYPE html>= and carry
   nothing before it — text there (the template's old copyright lines)
   puts browsers in quirks mode — and every page shall carry the

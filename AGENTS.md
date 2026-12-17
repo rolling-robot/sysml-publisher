@@ -299,10 +299,7 @@ take the same converted pages: `render.rb` converts and titles,
   own, then inherited) with an AsciiDoc header (`= Title`) supplies the
   page title; later ones are converted with `showtitle` so their titles
   stay visible (PG-10). Only a header title counts — Asciidoctor's
-  doctitle would fall back to the first section. The body Asciidoctor
-  loads is the model's text with a blank line inserted after the
-  document title when content follows it directly (PG-11); `Sources`
-  maps the moved lines back for the warnings.
+  doctitle would fall back to the first section.
 - **Pass 2** (`assign_titles`): per sibling group — document title, else
   `untitled-N`; empty ancestor pages use the element name; duplicates get
   `-N` (PG-8, PG-9). A title has an HTML form (heading, keeps inline
@@ -929,10 +926,12 @@ sysml-grpc):
   revision check matches nearly every line, so sparing revision lines
   would spare nothing): a macro or a paragraph written directly under a
   rep body's `= Title` line is swallowed and never rendered, without a
-  warning (PG-11). `Renderer#body_of` inserts the blank line the header
-  needs before the content and `Sources#inserted` moves the warning
-  lines back (MC-19); an attribute entry after the title stays header
-  metadata, as Asciidoctor reads one.
+  warning. PG-11 used to have the renderer insert the blank line the
+  header needs and `Sources#inserted` map the warning lines back; the
+  requirement is dropped now, the renderer inserts nothing — write a
+  blank line after the title, as an AsciiDoc document header wants (the
+  README's limitations name it). An attribute entry after the title
+  stays header metadata, as Asciidoctor reads one.
 - **`Asciidoctor::LoggerManager.logger = ...`** replaces Asciidoctor's
   logger per conversion; `AsciidocLog` is that handler, routing in `#add`
   because Ruby 3.4's `Logger.new(IO::NULL)` leaves `@logdev` nil — a

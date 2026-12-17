@@ -312,7 +312,12 @@ printf '<svg xmlns="http://www.w3.org/2000/svg"><title>stub drawio</title></svg>
     fs.writeFileSync(model, [
       "package P {",
       "  part def Wheel {",
+      // The blank line after the title: Asciidoctor reads the next line
+      // as the header's author metadata otherwise, and the macro would
+      // be swallowed silently (the limitation PG-11 used to work
+      // around, dropped).
       "    rep language \"adoc\" /* = Wheel page",
+      "",
       "    greeting::[]",
       "    */",
       "  }",
